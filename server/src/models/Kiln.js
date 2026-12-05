@@ -75,6 +75,37 @@ const kilnSchema = new mongoose.Schema(
         type: Boolean,
         default: false,
       },
+      maxNikashiQuantityPerEntry: {
+        type: Number,
+        default: 100000,
+        min: 1,
+        validate: {
+          validator: Number.isInteger,
+          message: 'maxNikashiQuantityPerEntry must be an integer',
+        },
+      },
+      allowJamadarNikashi: {
+        type: Boolean,
+        default: false,
+      },
+      maxKharabaQuantityPerEntry: {
+        type: Number,
+        default: 100000,
+        min: 1,
+        validate: {
+          validator: Number.isInteger,
+          message: 'maxKharabaQuantityPerEntry must be an integer',
+        },
+      },
+      maxReportRangeDays: {
+        type: Number,
+        default: 366,
+        min: 1,
+        validate: {
+          validator: Number.isInteger,
+          message: 'maxReportRangeDays must be an integer',
+        },
+      },
     },
   },
   {

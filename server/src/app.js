@@ -19,6 +19,10 @@ const gherRoutes = require('./routes/gher.routes');
 const mittiEntryRoutes = require('./routes/mittiEntry.routes');
 const kachiBharayeeRoutes = require('./routes/kachiBharayee.routes');
 const kachiMittiReportRoutes = require('./routes/kachiMittiReport.routes');
+const chakkaRoutes = require('./routes/chakka.routes');
+const nikashiRoutes = require('./routes/nikashi.routes');
+const kharabaRoutes = require('./routes/kharaba.routes');
+const nikashiKharabaReportRoutes = require('./routes/nikashiKharabaReport.routes');
 const brand = require('../../shared/brand.json');
 
 function createApp() {
@@ -60,6 +64,10 @@ function createApp() {
   app.use('/api/v1/mitti-entries', mittiEntryRoutes);
   app.use('/api/v1/kachi-bharayee', kachiBharayeeRoutes);
   app.use('/api/v1/reports', kachiMittiReportRoutes);
+  app.use('/api/v1/chakkas', chakkaRoutes);
+  app.use('/api/v1/nikashi', nikashiRoutes);
+  app.use('/api/v1/kharaba', kharabaRoutes);
+  app.use('/api/v1/reports', nikashiKharabaReportRoutes);
 
   app.use((req, res) => {
     res.status(404).json({

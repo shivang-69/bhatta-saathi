@@ -20,6 +20,10 @@ const updateKilnSchema = z.object({
   staleEntryDays: z.number().int().positive().optional(),
   maxKachiQuantityPerEntry: z.number().int().positive().optional(),
   allowJamadarKachi: z.boolean().optional(),
+  maxNikashiQuantityPerEntry: z.number().int().positive().optional(),
+  allowJamadarNikashi: z.boolean().optional(),
+  maxKharabaQuantityPerEntry: z.number().int().positive().optional(),
+  maxReportRangeDays: z.number().int().positive().optional(),
 });
 
 router.use(authenticate, scopeToKiln);
@@ -47,6 +51,10 @@ router.get('/', async (req, res, next) => {
             staleEntryDays: kiln.settings?.staleEntryDays ?? 30,
             maxKachiQuantityPerEntry: kiln.settings?.maxKachiQuantityPerEntry ?? 100000,
             allowJamadarKachi: Boolean(kiln.settings?.allowJamadarKachi),
+            maxNikashiQuantityPerEntry: kiln.settings?.maxNikashiQuantityPerEntry ?? 100000,
+            allowJamadarNikashi: Boolean(kiln.settings?.allowJamadarNikashi),
+            maxKharabaQuantityPerEntry: kiln.settings?.maxKharabaQuantityPerEntry ?? 100000,
+            maxReportRangeDays: kiln.settings?.maxReportRangeDays ?? 366,
           },
         },
       },
@@ -91,6 +99,22 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
       kiln.settings = kiln.settings || {};
       kiln.settings.allowJamadarKachi = req.body.allowJamadarKachi;
     }
+    if (req.body.maxNikashiQuantityPerEntry !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.maxNikashiQuantityPerEntry = req.body.maxNikashiQuantityPerEntry;
+    }
+    if (req.body.allowJamadarNikashi !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.allowJamadarNikashi = req.body.allowJamadarNikashi;
+    }
+    if (req.body.maxKharabaQuantityPerEntry !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.maxKharabaQuantityPerEntry = req.body.maxKharabaQuantityPerEntry;
+    }
+    if (req.body.maxReportRangeDays !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.maxReportRangeDays = req.body.maxReportRangeDays;
+    }
     await kiln.save();
 
     await recordAudit({
@@ -120,6 +144,10 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
             staleEntryDays: kiln.settings?.staleEntryDays ?? 30,
             maxKachiQuantityPerEntry: kiln.settings?.maxKachiQuantityPerEntry ?? 100000,
             allowJamadarKachi: Boolean(kiln.settings?.allowJamadarKachi),
+            maxNikashiQuantityPerEntry: kiln.settings?.maxNikashiQuantityPerEntry ?? 100000,
+            allowJamadarNikashi: Boolean(kiln.settings?.allowJamadarNikashi),
+            maxKharabaQuantityPerEntry: kiln.settings?.maxKharabaQuantityPerEntry ?? 100000,
+            maxReportRangeDays: kiln.settings?.maxReportRangeDays ?? 366,
           },
         },
       },

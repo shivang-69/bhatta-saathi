@@ -10,6 +10,7 @@ const REF_TYPES = [
   'settlement',
   'pather_entry',
   'kachi_bharayee_entry',
+  'nikashi_entry',
 ];
 
 const transactionSchema = new mongoose.Schema(
