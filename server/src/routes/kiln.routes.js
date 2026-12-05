@@ -14,6 +14,7 @@ const updateKilnSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   kilnType: z.enum(KILN_TYPES).optional(),
   location: z.string().trim().max(200).optional(),
+  advanceLimitPaise: z.number().int().positive().nullable().optional(),
 });
 
 router.use(authenticate, scopeToKiln);
@@ -32,6 +33,11 @@ router.get('/', async (req, res, next) => {
           name: kiln.name,
           kilnType: kiln.kilnType,
           location: kiln.location,
+          settings: {
+            currency: kiln.settings?.currency || 'INR',
+            timezone: kiln.settings?.timezone || 'Asia/Kolkata',
+            advanceLimitPaise: kiln.settings?.advanceLimitPaise ?? null,
+          },
         },
       },
     });
@@ -51,6 +57,10 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
     if (req.body.name !== undefined) kiln.name = req.body.name;
     if (req.body.kilnType !== undefined) kiln.kilnType = req.body.kilnType;
     if (req.body.location !== undefined) kiln.location = req.body.location;
+    if (req.body.advanceLimitPaise !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.advanceLimitPaise = req.body.advanceLimitPaise;
+    }
     await kiln.save();
 
     await recordAudit({
@@ -71,6 +81,11 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
           name: kiln.name,
           kilnType: kiln.kilnType,
           location: kiln.location,
+          settings: {
+            currency: kiln.settings?.currency || 'INR',
+            timezone: kiln.settings?.timezone || 'Asia/Kolkata',
+            advanceLimitPaise: kiln.settings?.advanceLimitPaise ?? null,
+          },
         },
       },
     });

@@ -31,6 +31,15 @@ const kilnSchema = new mongoose.Schema(
     settings: {
       currency: { type: String, default: 'INR' },
       timezone: { type: String, default: 'Asia/Kolkata' },
+      advanceLimitPaise: {
+        type: Number,
+        default: null,
+        min: 1,
+        validate: {
+          validator: (v) => v === null || v === undefined || Number.isInteger(v),
+          message: 'advanceLimitPaise must be an integer',
+        },
+      },
     },
   },
   {
