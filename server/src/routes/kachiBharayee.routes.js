@@ -12,7 +12,7 @@ const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
 const { validate } = require('../middleware/validate');
 const { recordAudit } = require('../services/audit.service');
-const { getTodayIST, runAtomic } = require('../services/ledger.service');
+const { getTodayIST, runAtomic, validateEntryDateForRole } = require('../services/ledger.service');
 const { computePerThousandWagePaise } = require('../utils/wage');
 const { hashRequestPayload } = require('../utils/idempotency');
 const {
@@ -189,7 +189,7 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
     const staleDays = kilnSettings.staleEntryDays ?? 30;
 
     const warnings = [];
-    const staleWarning = validateEntryDate(entryDate, staleDays);
+    const staleWarning = validateEntryDateForRole(entryDate, req.role, staleDays);
     if (staleWarning) warnings.push(staleWarning);
 
     const [gher, item] = await Promise.all([

@@ -3,7 +3,7 @@ const { createApp } = require('../app');
 const { NikashiEntry } = require('../models/NikashiEntry');
 const { KharabaEntry } = require('../models/KharabaEntry');
 const { Transaction } = require('../models/Transaction');
-const { getTodayIST } = require('../services/ledger.service');
+const { getTodayIST, getYesterdayIST } = require('../services/ledger.service');
 
 const app = createApp();
 
@@ -612,5 +612,121 @@ describe('Nikashi & Kharaba API', () => {
 
     await expect(NikashiEntry.find({})).rejects.toThrow(/Tenant scope violation/);
     await expect(KharabaEntry.find({})).rejects.toThrow(/Tenant scope violation/);
+  });
+
+  test('munshi can create entries only for today or yesterday IST; 2+ days ago returns 403 DATE_NOT_ALLOWED_FOR_ROLE across all 5 modules', async () => {
+    const yesterday = getYesterdayIST();
+    const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toLocaleDateString('en-CA', {
+      timeZone: 'Asia/Kolkata',
+    });
+
+    const patherLocId = (
+      await request(app)
+        .post('/api/v1/pather-locations')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Pather 1' })
+    ).body.data.location.id;
+
+    const mittiSrcId = (
+      await request(app)
+        .post('/api/v1/mitti-sources')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Field 1' })
+    ).body.data.source.id;
+
+    const kachiId = (
+      await request(app)
+        .post('/api/v1/labour')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          name: 'Kachi W',
+          labourType: 'kachi_bharayee',
+          wageType: 'per_thousand',
+          defaultRatePaise: 40000,
+        })
+    ).body.data.labour.id;
+
+    // Munshi yesterday is allowed (201)
+    const yestKharaba = await request(app)
+      .post('/api/v1/kharaba')
+      .set('Authorization', `Bearer ${munshiToken}`)
+      .send({
+        entryDate: yesterday,
+        stage: 'nikashi',
+        reason: 'broken',
+        productItemId: grade1Id,
+        quantity: 10,
+      });
+    expect(yestKharaba.status).toBe(201);
+
+    // Munshi 2 days ago rejected with 403 DATE_NOT_ALLOWED_FOR_ROLE on all 5 modules
+    const checks = [
+      request(app)
+        .post('/api/v1/pather-entries/bulk')
+        .set('Authorization', `Bearer ${munshiToken}`)
+        .send({
+          entryDate: twoDaysAgo,
+          patherLocationId: patherLocId,
+          productItemId: grade1Id,
+          entries: [{ labourId: patheraId, quantity: 100 }],
+        }),
+      request(app)
+        .post('/api/v1/kachi-bharayee/bulk')
+        .set('Authorization', `Bearer ${munshiToken}`)
+        .send({
+          entryDate: twoDaysAgo,
+          gherId,
+          productItemId: grade1Id,
+          entries: [{ labourId: kachiId, quantity: 100 }],
+        }),
+      request(app)
+        .post('/api/v1/mitti-entries')
+        .set('Authorization', `Bearer ${munshiToken}`)
+        .send({
+          entryDate: twoDaysAgo,
+          mittiSourceId: mittiSrcId,
+          materialType: 'mitti',
+          quantity: 1,
+          unit: 'trolley',
+        }),
+      request(app)
+        .post('/api/v1/nikashi/bulk')
+        .set('Authorization', `Bearer ${munshiToken}`)
+        .send({
+          entryDate: twoDaysAgo,
+          gherId,
+          productItemId: grade1Id,
+          entries: [{ labourId: nikashi1Id, quantity: 100 }],
+        }),
+      request(app)
+        .post('/api/v1/kharaba')
+        .set('Authorization', `Bearer ${munshiToken}`)
+        .send({
+          entryDate: twoDaysAgo,
+          stage: 'nikashi',
+          reason: 'broken',
+          productItemId: grade1Id,
+          quantity: 10,
+        }),
+    ];
+
+    const results = await Promise.all(checks);
+    for (const r of results) {
+      expect(r.status).toBe(403);
+      expect(r.body.error.code).toBe('DATE_NOT_ALLOWED_FOR_ROLE');
+    }
+
+    // Owner can still create for 2 days ago (201)
+    const ownerOld = await request(app)
+      .post('/api/v1/kharaba')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        entryDate: twoDaysAgo,
+        stage: 'nikashi',
+        reason: 'broken',
+        productItemId: grade1Id,
+        quantity: 10,
+      });
+    expect(ownerOld.status).toBe(201);
   });
 });

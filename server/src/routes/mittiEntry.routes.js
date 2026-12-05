@@ -9,7 +9,7 @@ const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
 const { validate } = require('../middleware/validate');
 const { createWithAudit, updateWithAudit, softDeleteWithAudit } = require('../services/audit.service');
-const { getTodayIST } = require('../services/ledger.service');
+const { getTodayIST, validateEntryDateForRole } = require('../services/ledger.service');
 const { hashRequestPayload } = require('../utils/idempotency');
 const {
   parseQuantityToMilli,
@@ -116,7 +116,7 @@ router.post('/', validate(createMittiEntrySchema), async (req, res, next) => {
 
     const kiln = await Kiln.findById(req.kilnId).select('settings.staleEntryDays').lean();
     const warnings = [];
-    const staleWarning = validateDate(entryDate, kiln?.settings?.staleEntryDays ?? 30);
+    const staleWarning = validateEntryDateForRole(entryDate, req.role, kiln?.settings?.staleEntryDays ?? 30);
     if (staleWarning) warnings.push(staleWarning);
 
     const source = await MittiSource.findOne({

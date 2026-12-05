@@ -10,7 +10,7 @@ const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
 const { validate } = require('../middleware/validate');
 const { createWithAudit, updateWithAudit, softDeleteWithAudit } = require('../services/audit.service');
-const { getTodayIST } = require('../services/ledger.service');
+const { getTodayIST, validateEntryDateForRole } = require('../services/ledger.service');
 const { hashRequestPayload } = require('../utils/idempotency');
 const {
   createKharabaSchema,
@@ -143,7 +143,7 @@ router.post('/', validate(createKharabaSchema), async (req, res, next) => {
     }
 
     const warnings = [];
-    const staleWarning = validateDate(entryDate, kiln?.settings?.staleEntryDays ?? 30);
+    const staleWarning = validateEntryDateForRole(entryDate, req.role, kiln?.settings?.staleEntryDays ?? 30);
     if (staleWarning) warnings.push(staleWarning);
 
     const [item, gher] = await Promise.all([

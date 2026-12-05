@@ -1,10 +1,37 @@
 const mongoose = require('mongoose');
+const AppError = require('../utils/AppError');
 const { Transaction } = require('../models/Transaction');
 
 function getTodayIST() {
   const now = new Date();
   const istString = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   return istString; // YYYY-MM-DD
+}
+
+function getYesterdayIST() {
+  const now = new Date(Date.now() - 86400000);
+  return now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
+
+function validateEntryDateForRole(entryDate, role, staleEntryDays = 30) {
+  const today = getTodayIST();
+  if (entryDate > today) {
+    throw new AppError('Future entryDate is not allowed', 400, 'FUTURE_DATE_NOT_ALLOWED');
+  }
+  const ageDays = Math.round(
+    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${entryDate}T00:00:00Z`)) / 86400000
+  );
+  if (role === 'munshi' && ageDays > 1) {
+    throw new AppError(
+      'मुंशी केवल आज या कल की एंट्री कर सकते हैं / Munshi can only create entries for today or yesterday',
+      403,
+      'DATE_NOT_ALLOWED_FOR_ROLE'
+    );
+  }
+  if (ageDays > staleEntryDays) {
+    return { code: 'STALE_ENTRY_DATE', entryDate, ageDays, staleEntryDays };
+  }
+  return null;
 }
 
 function isTransactionUnsupportedError(err) {
@@ -191,6 +218,8 @@ async function getLabourLedgerPaginated({
 
 module.exports = {
   getTodayIST,
+  getYesterdayIST,
+  validateEntryDateForRole,
   runAtomic,
   computeLabourBalance,
   computeBalancesForLabours,
