@@ -757,4 +757,79 @@ describe('Step 6A: Stock Ledger API', () => {
       .set('Authorization', `Bearer ${f.ownerToken}`);
     expect(summary.body.data.totals.kacha).toBe(460 * 100 + 300 - 50);
   });
+
+  test('POST /stock/rebuild leaves sale_line movements untouched and stock reconciliation equals production minus sold after sale creates, edits, and deletes', async () => {
+    const f = await setupKilnFixture('97100014');
+    const today = getTodayIST();
+
+    // Nikashi produces 1000 pakka bricks
+    await request(app)
+      .post('/api/v1/nikashi/bulk')
+      .set('Authorization', `Bearer ${f.ownerToken}`)
+      .send({
+        entryDate: today,
+        gherId: f.gherId,
+        chakkaId: f.chakka1Id,
+        productItemId: f.item1Id,
+        entries: [{ labourId: f.nikashiId, quantity: 1000 }],
+      });
+
+    const partiesRes = await request(app)
+      .get('/api/v1/parties')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    const cashPartyId = partiesRes.body.data.parties[0].id;
+
+    // Create 2 sales: 300 + 200 = 500 sold
+    const s1 = await request(app)
+      .post('/api/v1/sales')
+      .set('Authorization', `Bearer ${f.ownerToken}`)
+      .send({
+        entryDate: today,
+        partyId: cashPartyId,
+        lines: [{ productItemId: f.item1Id, chakkaId: f.chakka1Id, quantity: 300, ratePerThousandPaise: 700000 }],
+      });
+    const s2 = await request(app)
+      .post('/api/v1/sales')
+      .set('Authorization', `Bearer ${f.ownerToken}`)
+      .send({
+        entryDate: today,
+        partyId: cashPartyId,
+        lines: [{ productItemId: f.item1Id, chakkaId: f.chakka1Id, quantity: 200, ratePerThousandPaise: 700000 }],
+      });
+    expect(s1.status).toBe(201);
+    expect(s2.status).toBe(201);
+
+    // Edit s1 (300 -> 350) and delete s2 (200)
+    await request(app)
+      .patch(`/api/v1/sales/${s1.body.data.sale.id}`)
+      .set('Authorization', `Bearer ${f.ownerToken}`)
+      .send({
+        lines: [{ productItemId: f.item1Id, chakkaId: f.chakka1Id, quantity: 350, ratePerThousandPaise: 700000 }],
+      });
+    await request(app)
+      .delete(`/api/v1/sales/${s2.body.data.sale.id}`)
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+
+    // Run rebuild twice: sale_line movements must stay untouched and pakka = 1000 - 350 = 650
+    const rb1 = await request(app)
+      .post('/api/v1/stock/rebuild')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    expect(rb1.status).toBe(200);
+    expect(rb1.body.data).toEqual({ batches: 0, created: 0, corrected: 0, removed: 0 });
+
+    const rb2 = await request(app)
+      .post('/api/v1/stock/rebuild')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    expect(rb2.status).toBe(200);
+    expect(rb2.body.data).toEqual({ batches: 0, created: 0, corrected: 0, removed: 0 });
+
+    const saleMovs = await StockMovement.find({ kilnId: f.kilnId, refType: 'sale_line' });
+    expect(saleMovs).toHaveLength(1);
+    expect(saleMovs[0].quantity).toBe(-350);
+
+    const summary = await request(app)
+      .get('/api/v1/stock/summary')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    expect(summary.body.data.totals.pakka).toBe(650);
+  });
 });
