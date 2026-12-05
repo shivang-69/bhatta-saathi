@@ -3,8 +3,14 @@ const softDeletePlugin = require('../db/softDeletePlugin');
 const { tenantPlugin } = require('../db/tenantPlugin');
 
 const STOCK_TYPES = ['kacha', 'pakka'];
-const MOVEMENT_TYPES = ['production', 'adjustment', 'opening'];
-const REF_TYPES = ['pather_entry', 'kachi_bharayee_entry', 'nikashi_entry', 'kharaba_entry'];
+const MOVEMENT_TYPES = ['production', 'adjustment', 'opening', 'sale'];
+const REF_TYPES = [
+  'pather_entry',
+  'kachi_bharayee_entry',
+  'nikashi_entry',
+  'kharaba_entry',
+  'sale_line',
+];
 
 const stockMovementSchema = new mongoose.Schema(
   {
@@ -112,7 +118,7 @@ stockMovementSchema.index(
   {
     unique: true,
     partialFilterExpression: {
-      movementType: 'production',
+      refType: { $type: 'string' },
       isDeleted: false,
     },
   }
