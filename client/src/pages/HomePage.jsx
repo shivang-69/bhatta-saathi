@@ -8,6 +8,7 @@ import {
   Tractor,
   PackageCheck,
   Trash2,
+  Boxes,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -26,6 +27,7 @@ export default function HomePage() {
   const [todayWastageBricks, setTodayWastageBricks] = useState(null);
   const [todayJalayee, setTodayJalayee] = useState(null);
   const [labourTotalPaise, setLabourTotalPaise] = useState(null);
+  const [stockTotals, setStockTotals] = useState(null);
 
   useEffect(() => {
     apiRequest('/pather-entries/today-summary')
@@ -64,6 +66,12 @@ export default function HomePage() {
           if (typeof d.totalAdvancesOutstandingPaise === 'number') {
             setLabourTotalPaise(d.totalAdvancesOutstandingPaise);
           }
+        })
+        .catch(() => {});
+
+      apiRequest('/stock/summary')
+        .then((d) => {
+          if (d?.totals) setStockTotals(d.totals);
         })
         .catch(() => {});
     }
@@ -153,17 +161,36 @@ export default function HomePage() {
         />
       </Link>
 
-      {/* Money row: owner/accountant only */}
+      {/* Money & Stock rows: owner/accountant only */}
       {!isMunshi && (
-        <Link to="/labour" className="block">
-          <StatCard
-            titleKey="home.labourAdvances"
-            subKey="vocab.advance"
-            value={labourTotalPaise !== null ? formatRupees(labourTotalPaise) : '₹ —'}
-            icon={Wallet}
-            tone="yellow"
-          />
-        </Link>
+        <div className="space-y-2.5">
+          <Link to="/labour" className="block">
+            <StatCard
+              titleKey="home.labourAdvances"
+              subKey="vocab.advance"
+              value={labourTotalPaise !== null ? formatRupees(labourTotalPaise) : '₹ —'}
+              icon={Wallet}
+              tone="yellow"
+            />
+          </Link>
+
+          <Link to="/stock" className="grid grid-cols-2 gap-2.5">
+            <StatCard
+              compact
+              titleKey="stock.totalKacha"
+              value={stockTotals ? formatIndianNumber(stockTotals.kacha) : '—'}
+              icon={Boxes}
+              tone={stockTotals && stockTotals.kacha < 0 ? 'red' : 'green'}
+            />
+            <StatCard
+              compact
+              titleKey="stock.totalPakka"
+              value={stockTotals ? formatIndianNumber(stockTotals.pakka) : '—'}
+              icon={Boxes}
+              tone={stockTotals && stockTotals.pakka < 0 ? 'red' : 'green'}
+            />
+          </Link>
+        </div>
       )}
 
       {/* Entry buttons in real kiln work order */}

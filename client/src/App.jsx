@@ -32,6 +32,9 @@ import JalayeeEntryPage from './pages/JalayeeEntryPage';
 import JalayeeEntriesPage from './pages/JalayeeEntriesPage';
 import JalayeeReportsPage from './pages/JalayeeReportsPage';
 import FuelTypeMastersPage from './pages/FuelTypeMastersPage';
+import StockSummaryPage from './pages/StockSummaryPage';
+import StockLedgerPage from './pages/StockLedgerPage';
+import StockAdjustPage from './pages/StockAdjustPage';
 
 const FINANCE_ROLES = ['owner', 'accountant'];
 
@@ -151,6 +154,30 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={FINANCE_ROLES}>
                     <FuelTypeMastersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/stock"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <StockSummaryPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/stock/ledger"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <StockLedgerPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/stock/adjust"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <StockAdjustPage />
                   </ProtectedRoute>
                 }
               />

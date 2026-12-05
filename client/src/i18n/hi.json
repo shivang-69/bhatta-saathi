@@ -313,5 +313,41 @@
       "tonne": "टन",
       "other": "अन्य"
     }
+  },
+  "stock": {
+    "title": "माल (स्टॉक)",
+    "summaryTitle": "माल सारांश",
+    "ledgerTitle": "माल खाता (लेजर)",
+    "adjustTitle": "ओपनिंग / सुधार",
+    "kacha": "कच्चा माल",
+    "pakka": "पक्का माल",
+    "chakka": "चक्का",
+    "noChakka": "बिना चक्का",
+    "totalKacha": "कुल कच्चा माल",
+    "totalPakka": "कुल पक्का माल",
+    "negativeExplanation": "नोट: लाल रंग में माइनस स्टॉक दर्शाता है कि भराई या खराबा की एंट्री पहले दर्ज हो गई है।",
+    "openingBalance": "शुरुआती माल",
+    "closingBalance": "अंतिम माल",
+    "runningBalance": "बकाया माल",
+    "movementType": "प्रकार",
+    "opening": "ओपनिंग माल",
+    "adjustment": "स्टॉक सुधार",
+    "production": "उत्पादन",
+    "reason": "कारण",
+    "reasonRequired": "कारण लिखना ज़रूरी है",
+    "addStock": "बढ़ाएं (+)",
+    "reduceStock": "घटाएं (-)",
+    "quantity": "ईंट संख्या",
+    "savedSuccess": "माल एंट्री सेव हो गई",
+    "rebuildButton": "एंट्री से माल दोबारा जोड़ें",
+    "rebuildConfirmHi": "क्या सभी उत्पादन एंट्री से कच्चा/पक्का माल दोबारा मिलाना है? ओपनिंग और सुधार नहीं बदलेंगे।",
+    "rebuildConfirmEn": "Rebuild kacha/pakka stock from production entries? Opening and adjustments will not be touched.",
+    "rebuildDone": "रीबिल्ड पूरा हुआ",
+    "reasons": {
+      "opening": "सीज़न शुरुआत / ओपनिंग",
+      "countDiff": "गिनती में फर्क",
+      "damage": "टूट-फूट / नुकसान",
+      "other": "अन्य कारण"
+    }
   }
 }

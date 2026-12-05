@@ -313,5 +313,41 @@
       "tonne": "Tonne",
       "other": "Other"
     }
+  },
+  "stock": {
+    "title": "Stock",
+    "summaryTitle": "Stock Summary",
+    "ledgerTitle": "Stock Ledger",
+    "adjustTitle": "Opening / Adjustment",
+    "kacha": "Kacha Stock",
+    "pakka": "Pakka Stock",
+    "chakka": "Chakka",
+    "noChakka": "No chakka",
+    "totalKacha": "Total Kacha",
+    "totalPakka": "Total Pakka",
+    "negativeExplanation": "Note: Negative stock in red means loading or wastage entries were recorded out of order.",
+    "openingBalance": "Opening Balance",
+    "closingBalance": "Closing Balance",
+    "runningBalance": "Balance",
+    "movementType": "Type",
+    "opening": "Opening Stock",
+    "adjustment": "Stock Adjustment",
+    "production": "Production",
+    "reason": "Reason",
+    "reasonRequired": "Reason is required",
+    "addStock": "Add (+)",
+    "reduceStock": "Reduce (-)",
+    "quantity": "Brick Quantity",
+    "savedSuccess": "Stock Entry Saved",
+    "rebuildButton": "Rebuild stock from entries",
+    "rebuildConfirmHi": "क्या सभी उत्पादन एंट्री से कच्चा/पक्का माल दोबारा मिलाना है? ओपनिंग और सुधार नहीं बदलेंगे।",
+    "rebuildConfirmEn": "Rebuild kacha/pakka stock from production entries? Opening and adjustments will not be touched.",
+    "rebuildDone": "Rebuild complete",
+    "reasons": {
+      "opening": "Season Opening",
+      "countDiff": "Physical Count Difference",
+      "damage": "Breakage / Damage",
+      "other": "Other Reason"
+    }
   }
 }
