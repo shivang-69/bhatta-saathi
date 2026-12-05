@@ -44,3 +44,10 @@ export function formatRupees(paise) {
   const suffix = rem === 0 ? '' : `.${String(rem).padStart(2, '0')}`;
   return `${negative ? '-' : ''}₹ ${formattedWhole}${suffix}`;
 }
+
+export function computePerThousandPaise(quantity, ratePerThousandPaise) {
+  const q = BigInt(Math.trunc(Number(quantity) || 0));
+  const r = BigInt(Math.trunc(Number(ratePerThousandPaise) || 0));
+  if (q <= 0n || r <= 0n) return 0;
+  return Number((q * r + 500n) / 1000n);
+}

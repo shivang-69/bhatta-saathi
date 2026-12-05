@@ -349,5 +349,52 @@
       "damage": "Breakage / Damage",
       "other": "Other Reason"
     }
+  },
+  "parties": {
+    "title": "Parties / Customers",
+    "listTitle": "Party List",
+    "addParty": "Add Party",
+    "name": "Party Name",
+    "mobile": "Mobile (Optional)",
+    "village": "Village / Address (Optional)",
+    "partyType": "Party Type",
+    "openingBalance": "Opening Balance (₹)",
+    "creditLimit": "Credit Limit (₹, Optional)",
+    "due": "Due",
+    "advance": "Advance",
+    "settled": "Settled",
+    "ledgerTitle": "Party Ledger",
+    "receiveMoney": "Receive Money",
+    "refundMoney": "Refund",
+    "pendingMoney": "Pending Money",
+    "totalAdvanceHeld": "Advance Held",
+    "outstandingTitle": "Outstanding Parties",
+    "savedSuccess": "Party Saved",
+    "paymentSaved": "Payment Saved",
+    "types": {
+      "customer": "Customer",
+      "supplier": "Supplier",
+      "both": "Both"
+    }
+  },
+  "sales": {
+    "title": "Sale",
+    "newTitle": "New Sale",
+    "listTitle": "Sales List",
+    "reportsTitle": "Sales & Dues Reports",
+    "soldToday": "Sold today",
+    "selectParty": "Select Party",
+    "addItem": "Add Item",
+    "grade": "Brick Grade / Item",
+    "ratePerThousand": "Rate per 1000 (₹)",
+    "vehicleNo": "Vehicle No. (Optional)",
+    "discount": "Discount (₹, Optional)",
+    "receivedNow": "Received Now (₹, Optional)",
+    "totalAmount": "Total Bill",
+    "remainingDue": "Remaining Due",
+    "savedSuccess": "Sale Saved",
+    "dailyReport": "Daily Sale",
+    "next": "Next",
+    "back": "Back"
   }
 }

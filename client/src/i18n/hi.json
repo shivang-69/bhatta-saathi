@@ -349,5 +349,52 @@
       "damage": "टूट-फूट / नुकसान",
       "other": "अन्य कारण"
     }
+  },
+  "parties": {
+    "title": "पार्टी / ग्राहक",
+    "listTitle": "पार्टी सूची",
+    "addParty": "नई पार्टी जोड़ें",
+    "name": "पार्टी का नाम",
+    "mobile": "मोबाइल नंबर (वैकल्पिक)",
+    "village": "गाँव / पता (वैकल्पिक)",
+    "partyType": "पार्टी प्रकार",
+    "openingBalance": "शुरुआती बकाया (₹)",
+    "creditLimit": "उधार सीमा (₹, वैकल्पिक)",
+    "due": "बाकी (लेना है)",
+    "advance": "अग्रिम जमा",
+    "settled": "हिसाब बराबर",
+    "ledgerTitle": "पार्टी खाता",
+    "receiveMoney": "पैसा मिला",
+    "refundMoney": "पैसा लौटाया",
+    "pendingMoney": "बाकी पैसा",
+    "totalAdvanceHeld": "जमा अग्रिम",
+    "outstandingTitle": "बाकी पैसा रिपोर्ट",
+    "savedSuccess": "पार्टी सेव हो गई",
+    "paymentSaved": "लेन-देन सेव हो गया",
+    "types": {
+      "customer": "ग्राहक",
+      "supplier": "सप्लायर",
+      "both": "दोनों"
+    }
+  },
+  "sales": {
+    "title": "बिक्री",
+    "newTitle": "नई बिक्री",
+    "listTitle": "बिक्री सूची",
+    "reportsTitle": "बिक्री व बाकी रिपोर्ट",
+    "soldToday": "आज बिक्री",
+    "selectParty": "पार्टी चुनें",
+    "addItem": "ईंट जोड़ें",
+    "grade": "ईंट ग्रेड / आइटम",
+    "ratePerThousand": "दर प्रति 1000 (₹)",
+    "vehicleNo": "गाड़ी नंबर (वैकल्पिक)",
+    "discount": "छूट (₹, वैकल्पिक)",
+    "receivedNow": "अभी मिला पैसा (₹, वैकल्पिक)",
+    "totalAmount": "कुल बिल",
+    "remainingDue": "बाकी उधार",
+    "savedSuccess": "बिक्री सेव हो गई",
+    "dailyReport": "दैनिक बिक्री",
+    "next": "आगे",
+    "back": "पीछे"
   }
 }

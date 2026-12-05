@@ -1,0 +1,197 @@
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { ArrowLeft } from 'lucide-react';
+import { apiRequest } from '../api/client';
+import { formatRupees, rupeesToPaise } from '../utils/money';
+import BiText from '../components/BiText';
+import NumericKeypad from '../components/NumericKeypad';
+import ConfirmActionModal from '../components/ConfirmActionModal';
+
+function getTodayIST() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
+
+function makeUuid() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export default function PartyPaymentPage() {
+  const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+
+  const [type, setType] = useState(searchParams.get('type') === 'refund' ? 'refund' : 'receipt');
+  const [party, setParty] = useState(null);
+  const [amountRupees, setAmountRupees] = useState('');
+  const [mode, setMode] = useState('cash');
+  const [entryDate, setEntryDate] = useState(getTodayIST);
+  const [note, setNote] = useState('');
+
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+  const reqRef = useRef(null);
+
+  useEffect(() => {
+    apiRequest(`/parties/${id}`)
+      .then((d) => setParty(d.party))
+      .catch(() => {});
+  }, [id]);
+
+  let amountPaise = 0;
+  try {
+    amountPaise = amountRupees ? rupeesToPaise(amountRupees) : 0;
+  } catch {
+    amountPaise = 0;
+  }
+
+  const handleConfirm = async () => {
+    setSubmitting(true);
+    setError('');
+    try {
+      const payload = {
+        entryDate,
+        partyId: id,
+        type,
+        amountPaise,
+        mode,
+        note: note.trim(),
+      };
+      const sig = JSON.stringify(payload);
+      if (!reqRef.current || reqRef.current.sig !== sig) {
+        reqRef.current = { sig, id: makeUuid() };
+      }
+
+      await apiRequest('/party-payments', {
+        method: 'POST',
+        body: JSON.stringify({ ...payload, clientRequestId: reqRef.current.id }),
+      });
+
+      setConfirmOpen(false);
+      setSaved(true);
+      setTimeout(() => navigate(`/parties/${id}`), 1000);
+    } catch (err) {
+      setError(err.message || t('common.errorGeneric'));
+      setConfirmOpen(false);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (saved) {
+    return (
+      <section className="rounded-2xl border-2 border-green-700 bg-green-50 p-6 text-center">
+        <BiText k="parties.paymentSaved" hiClassName="text-xl font-extrabold text-green-900" enClassName="text-sm font-bold text-green-800" />
+      </section>
+    );
+  }
+
+  const titleKey = type === 'refund' ? 'parties.refundMoney' : 'parties.receiveMoney';
+  const summaryHi = `${party?.name || ''} · ${formatRupees(amountPaise)} (${mode})`;
+  const summaryEn = `${party?.name || ''} · ${formatRupees(amountPaise)} (${mode})`;
+
+  return (
+    <section className="space-y-4">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => navigate(`/parties/${id}`)}
+          className="flex min-h-[48px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <BiText k={titleKey} hiClassName="text-xl font-extrabold text-slate-900" enClassName="text-[13px] font-semibold text-slate-600" />
+      </div>
+
+      {error && (
+        <div className="rounded-xl border-2 border-red-300 bg-red-50 px-3 py-2 text-base font-bold text-red-800">
+          {error}
+        </div>
+      )}
+
+      <div className="space-y-3 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
+        <div className="grid grid-cols-2 gap-2">
+          {['receipt', 'refund'].map((pt) => (
+            <button
+              key={pt}
+              type="button"
+              onClick={() => setType(pt)}
+              className={`min-h-[48px] rounded-xl border-2 px-2 py-2 ${
+                type === pt ? 'border-green-800 bg-green-800 text-white' : 'border-slate-300 text-slate-900'
+              }`}
+            >
+              <BiText
+                k={pt === 'receipt' ? 'parties.receiveMoney' : 'parties.refundMoney'}
+                layout="inline"
+                hiClassName="text-base font-bold"
+                enClassName={`text-[13px] ${type === pt ? 'text-green-100' : 'text-slate-600'}`}
+              />
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-4 gap-2">
+          {['cash', 'upi', 'bank', 'other'].map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={`min-h-[48px] rounded-xl border-2 px-2 py-1.5 uppercase ${
+                mode === m ? 'border-amber-600 bg-amber-50 font-extrabold text-amber-950' : 'border-slate-200 font-semibold text-slate-800'
+              }`}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+
+        <input
+          type="date"
+          value={entryDate}
+          onChange={(e) => setEntryDate(e.target.value)}
+          className="min-h-[48px] w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-base font-bold"
+        />
+
+        <input
+          type="text"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder={t('labour.note')}
+          className="min-h-[48px] w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-base"
+        />
+      </div>
+
+      <div className="space-y-3 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-center justify-between rounded-xl border-2 border-green-700 bg-green-50 px-4 py-3">
+          <BiText k="labour.amount" layout="inline" />
+          <span className="text-3xl font-black tabular-nums text-green-950">
+            ₹ {amountRupees || '0'}
+          </span>
+        </div>
+        <NumericKeypad value={amountRupees} onChange={setAmountRupees} allowDecimal />
+      </div>
+
+      <button
+        type="button"
+        disabled={amountPaise <= 0 || submitting}
+        onClick={() => setConfirmOpen(true)}
+        className="flex min-h-[54px] w-full items-center justify-center rounded-xl bg-green-800 px-4 py-3 text-white shadow disabled:opacity-50"
+      >
+        <BiText k="common.save" layout="inline" hiClassName="text-lg font-extrabold" enClassName="text-[13px] text-green-50" />
+      </button>
+
+      <ConfirmActionModal
+        open={confirmOpen}
+        summaryHi={summaryHi}
+        summaryEn={summaryEn}
+        submitting={submitting}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={handleConfirm}
+      />
+    </section>
+  );
+}
