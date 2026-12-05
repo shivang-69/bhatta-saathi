@@ -18,6 +18,8 @@ const updateKilnSchema = z.object({
   maxPatherQuantityPerEntry: z.number().int().positive().optional(),
   allowJamadarPather: z.boolean().optional(),
   staleEntryDays: z.number().int().positive().optional(),
+  maxKachiQuantityPerEntry: z.number().int().positive().optional(),
+  allowJamadarKachi: z.boolean().optional(),
 });
 
 router.use(authenticate, scopeToKiln);
@@ -43,6 +45,8 @@ router.get('/', async (req, res, next) => {
             maxPatherQuantityPerEntry: kiln.settings?.maxPatherQuantityPerEntry ?? 100000,
             allowJamadarPather: Boolean(kiln.settings?.allowJamadarPather),
             staleEntryDays: kiln.settings?.staleEntryDays ?? 30,
+            maxKachiQuantityPerEntry: kiln.settings?.maxKachiQuantityPerEntry ?? 100000,
+            allowJamadarKachi: Boolean(kiln.settings?.allowJamadarKachi),
           },
         },
       },
@@ -79,6 +83,14 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
       kiln.settings = kiln.settings || {};
       kiln.settings.staleEntryDays = req.body.staleEntryDays;
     }
+    if (req.body.maxKachiQuantityPerEntry !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.maxKachiQuantityPerEntry = req.body.maxKachiQuantityPerEntry;
+    }
+    if (req.body.allowJamadarKachi !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.allowJamadarKachi = req.body.allowJamadarKachi;
+    }
     await kiln.save();
 
     await recordAudit({
@@ -106,6 +118,8 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
             maxPatherQuantityPerEntry: kiln.settings?.maxPatherQuantityPerEntry ?? 100000,
             allowJamadarPather: Boolean(kiln.settings?.allowJamadarPather),
             staleEntryDays: kiln.settings?.staleEntryDays ?? 30,
+            maxKachiQuantityPerEntry: kiln.settings?.maxKachiQuantityPerEntry ?? 100000,
+            allowJamadarKachi: Boolean(kiln.settings?.allowJamadarKachi),
           },
         },
       },

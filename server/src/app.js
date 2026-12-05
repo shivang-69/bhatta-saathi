@@ -14,6 +14,11 @@ const productItemRoutes = require('./routes/productItem.routes');
 const patherLocationRoutes = require('./routes/patherLocation.routes');
 const patherEntryRoutes = require('./routes/patherEntry.routes');
 const patherReportRoutes = require('./routes/patherReport.routes');
+const mittiSourceRoutes = require('./routes/mittiSource.routes');
+const gherRoutes = require('./routes/gher.routes');
+const mittiEntryRoutes = require('./routes/mittiEntry.routes');
+const kachiBharayeeRoutes = require('./routes/kachiBharayee.routes');
+const kachiMittiReportRoutes = require('./routes/kachiMittiReport.routes');
 const brand = require('../../shared/brand.json');
 
 function createApp() {
@@ -50,6 +55,11 @@ function createApp() {
   app.use('/api/v1/pather-locations', patherLocationRoutes);
   app.use('/api/v1/pather-entries', patherEntryRoutes);
   app.use('/api/v1/reports/pather', patherReportRoutes);
+  app.use('/api/v1/mitti-sources', mittiSourceRoutes);
+  app.use('/api/v1/ghers', gherRoutes);
+  app.use('/api/v1/mitti-entries', mittiEntryRoutes);
+  app.use('/api/v1/kachi-bharayee', kachiBharayeeRoutes);
+  app.use('/api/v1/reports', kachiMittiReportRoutes);
 
   app.use((req, res) => {
     res.status(404).json({

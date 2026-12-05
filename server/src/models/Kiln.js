@@ -62,6 +62,19 @@ const kilnSchema = new mongoose.Schema(
           message: 'staleEntryDays must be an integer',
         },
       },
+      maxKachiQuantityPerEntry: {
+        type: Number,
+        default: 100000,
+        min: 1,
+        validate: {
+          validator: Number.isInteger,
+          message: 'maxKachiQuantityPerEntry must be an integer',
+        },
+      },
+      allowJamadarKachi: {
+        type: Boolean,
+        default: false,
+      },
     },
   },
   {
