@@ -106,6 +106,16 @@ const kilnSchema = new mongoose.Schema(
           message: 'maxReportRangeDays must be an integer',
         },
       },
+      allowJamadarJalayee: {
+        type: Boolean,
+        default: false,
+      },
+      maxFuelQuantityMilliPerEntryByUnit: {
+        kg: { type: Number, default: 50000000, min: 1 },
+        quintal: { type: Number, default: 500000, min: 1 },
+        tonne: { type: Number, default: 50000, min: 1 },
+        other: { type: Number, default: 100000000, min: 1 },
+      },
     },
   },
   {

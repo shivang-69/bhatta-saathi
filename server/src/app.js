@@ -23,6 +23,9 @@ const chakkaRoutes = require('./routes/chakka.routes');
 const nikashiRoutes = require('./routes/nikashi.routes');
 const kharabaRoutes = require('./routes/kharaba.routes');
 const nikashiKharabaReportRoutes = require('./routes/nikashiKharabaReport.routes');
+const fuelTypeRoutes = require('./routes/fuelType.routes');
+const jalayeeRoutes = require('./routes/jalayee.routes');
+const jalayeeReportRoutes = require('./routes/jalayeeReport.routes');
 const brand = require('../../shared/brand.json');
 
 function createApp() {
@@ -68,6 +71,9 @@ function createApp() {
   app.use('/api/v1/nikashi', nikashiRoutes);
   app.use('/api/v1/kharaba', kharabaRoutes);
   app.use('/api/v1/reports', nikashiKharabaReportRoutes);
+  app.use('/api/v1/fuel-types', fuelTypeRoutes);
+  app.use('/api/v1/jalayee', jalayeeRoutes);
+  app.use('/api/v1/reports/jalayee', jalayeeReportRoutes);
 
   app.use((req, res) => {
     res.status(404).json({

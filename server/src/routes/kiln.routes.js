@@ -24,6 +24,15 @@ const updateKilnSchema = z.object({
   allowJamadarNikashi: z.boolean().optional(),
   maxKharabaQuantityPerEntry: z.number().int().positive().optional(),
   maxReportRangeDays: z.number().int().positive().optional(),
+  allowJamadarJalayee: z.boolean().optional(),
+  maxFuelQuantityMilliPerEntryByUnit: z
+    .object({
+      kg: z.number().int().positive().optional(),
+      quintal: z.number().int().positive().optional(),
+      tonne: z.number().int().positive().optional(),
+      other: z.number().int().positive().optional(),
+    })
+    .optional(),
 });
 
 router.use(authenticate, scopeToKiln);
@@ -55,6 +64,13 @@ router.get('/', async (req, res, next) => {
             allowJamadarNikashi: Boolean(kiln.settings?.allowJamadarNikashi),
             maxKharabaQuantityPerEntry: kiln.settings?.maxKharabaQuantityPerEntry ?? 100000,
             maxReportRangeDays: kiln.settings?.maxReportRangeDays ?? 366,
+            allowJamadarJalayee: Boolean(kiln.settings?.allowJamadarJalayee),
+            maxFuelQuantityMilliPerEntryByUnit: {
+              kg: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.kg ?? 50000000,
+              quintal: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.quintal ?? 500000,
+              tonne: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.tonne ?? 50000,
+              other: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.other ?? 100000000,
+            },
           },
         },
       },
@@ -115,6 +131,20 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
       kiln.settings = kiln.settings || {};
       kiln.settings.maxReportRangeDays = req.body.maxReportRangeDays;
     }
+    if (req.body.allowJamadarJalayee !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.allowJamadarJalayee = req.body.allowJamadarJalayee;
+    }
+    if (req.body.maxFuelQuantityMilliPerEntryByUnit !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.maxFuelQuantityMilliPerEntryByUnit = {
+        kg: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.kg ?? 50000000,
+        quintal: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.quintal ?? 500000,
+        tonne: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.tonne ?? 50000,
+        other: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.other ?? 100000000,
+        ...req.body.maxFuelQuantityMilliPerEntryByUnit,
+      };
+    }
     await kiln.save();
 
     await recordAudit({
@@ -148,6 +178,13 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
             allowJamadarNikashi: Boolean(kiln.settings?.allowJamadarNikashi),
             maxKharabaQuantityPerEntry: kiln.settings?.maxKharabaQuantityPerEntry ?? 100000,
             maxReportRangeDays: kiln.settings?.maxReportRangeDays ?? 366,
+            allowJamadarJalayee: Boolean(kiln.settings?.allowJamadarJalayee),
+            maxFuelQuantityMilliPerEntryByUnit: {
+              kg: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.kg ?? 50000000,
+              quintal: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.quintal ?? 500000,
+              tonne: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.tonne ?? 50000,
+              other: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.other ?? 100000000,
+            },
           },
         },
       },
