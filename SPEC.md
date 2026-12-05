@@ -1,0 +1,114 @@
+# Bhatta Saathi (भट्टा साथी) — Technical Specification
+
+> **Source of Truth**: Keep this document updated as modules are designed and built.
+> **Feature Backlog**: See [FEATURES.md](./FEATURES.md) for detailed feature requirements and acceptance criteria.
+> **Branding**: Product name, Hindi name, and tagline live in a single config file: [`shared/brand.json`](./shared/brand.json).
+
+---
+
+## 1. Goal & Target Users
+A mobile-first, installable PWA for Indian brick kiln (*bhatta*) owners and their *munshis* (supervisors), designed for low-literacy and semi-literate users. Manages labour, brick production (*pather*, *kachi bharayee*, *jalayee*, *nikashi*, *kharaba*), stock, sales/purchases, and accounts across multiple kilns (multi-tenant).
+
+---
+
+## 2. Stack
+- **Frontend (`/client`)**: React + Vite, React Router, Tailwind CSS, `vite-plugin-pwa` (installable PWA), `react-i18next`, Vitest + Testing Library.
+- **Backend (`/server`)**: Node.js + Express, MongoDB + Mongoose, JWT (access + refresh), `zod`, `helmet`, `express-rate-limit`, `bcryptjs` + HMAC-SHA256 (`PIN_PEPPER`), Jest + Supertest + `mongodb-memory-server`.
+- **Monorepo**: `/client`, `/server`, `/shared/brand.json`.
+
+---
+
+## 3. Language & UI Rules
+- **Bilingual on the SAME screen**: Every label, button, and heading renders Hindi as the main text (larger, bolder) with English below or beside it (smaller, lighter), via `<BiText k="..." />` backed by `hi.json` and `en.json`. Zero hardcoded UI strings.
+- **3 User Display Modes** (stored per user):
+  1. `bilingual` — Hindi + English (default)
+  2. `hi` — Hindi only
+  3. `en` — English only
+- **Brick Kiln Vocabulary**:
+  - खाता (`Ledger`)
+  - पेशगी (`Advance`)
+  - माल (`Stock`)
+  - पाथर (`Pather` / brick moulding)
+  - कच्ची भराई (`Kachi Bharayee` / kiln loading)
+  - जलाई (`Jalayee` / firing)
+  - निकासी (`Nikashi` / unloading)
+  - खराबा (`Kharaba` / wastage)
+- **Simplicity & Colour Semantics**:
+  - Minimum `48px` touch targets, large fonts, high contrast, icon + short bilingual text, one task per screen.
+  - Fixed colour meaning: **Green** = OK / received / production, **Red** = due / loss / pending money, **Yellow** = attention / advance.
+
+---
+
+## 4. Hard Rules & Architecture
+1. **Multi-Tenancy & Membership**:
+   - `User` has a globally unique `mobile` number and does **not** embed `kilnId`/`role` directly.
+   - `Membership` (`{ userId, kilnId, role }`) links users to one or more kilns. Login returns the user's memberships; the active kiln is selected and `req.kilnId` + `req.role` are derived strictly from the verified `Membership` in the database (never from `req.body`).
+   - All tenant-scoped models use `tenantPlugin`, which **fails closed**: any `find`, `findOne`, `countDocuments`, `findOneAndUpdate`, `updateOne`, `aggregate`, or `populate` query without `kilnId` throws an error.
+2. **Money as Integer Paise**:
+   - All monetary values are stored as integers in **paise** (₹1 = 100 paise). Never use floating-point numbers for money.
+3. **Soft Deletes & Append-Only AuditLog**:
+   - No hard deletes for business data. `softDeletePlugin` adds `isDeleted`, `deletedBy`, `deletedAt` and filters out deleted records across `find`, `findOne`, `countDocuments`, `findOneAndUpdate`, `updateOne`, `aggregate`, and `populate`.
+   - `AuditLog` records `{ kilnId, actorId, action, entity, entityId, before, after, createdAt }` for every create/update/soft-delete.
+   - `AuditLog` is **append-only** (updates/deletes blocked at schema and API level) and automatically **redacts** sensitive fields (`pinHash`, `passwordHash`, `refreshTokens`, `tokens`, `pin`, `password`).
+4. **Dates — `entryDate` (IST) vs `createdAt` (UTC)**:
+   - Every operational/financial entry stores `entryDate` (business date in IST, e.g., `YYYY-MM-DD` string or IST midnight Date representing the kiln workday) separately from `createdAt` / `updatedAt` (system UTC timestamps).
+5. **Roles & Permissions (Backend Enforced)**:
+   - `owner`: Full access to kiln settings, staff management, all operational entries, accounts, and reports.
+   - `munshi`: Can create operational entries only (cannot view full accounts/reports or manage staff/settings).
+   - *Future rule (planned)*: `munshi` may edit their own operational entries on the **same business day (`entryDate`)** with mandatory `AuditLog` tracking.
+   - `accountant`: Access to accounts, ledgers, sales/purchases, and reports.
+6. **Security**:
+   - `helmet`, IP rate limiting on `/api/v1/auth/*`, Zod validation, `.env` for all secrets.
+   - 4-digit PIN is HMAC-SHA256 hashed with server-side `PIN_PEPPER` before `bcrypt`.
+   - Per-account escalating lockout after 5 failed login attempts (5m -> 15m -> 60m).
+   - Refresh tokens stored hashed in a capped array (`max 5` per user) with token family tracking; reuse of a rotated/revoked token revokes the entire token family.
+   - *Future plan*: Move refresh tokens from JSON body to `httpOnly`, `Secure`, `SameSite=Strict` cookies with CSRF protection.
+7. **Kiln Type Setting**:
+   - `kilnType` enum: `BTK`, `zigzag`, `high_draft`, `vertical_shaft`, `hoffman`, `other`.
+
+---
+
+## 5. Planned Modules (In Order)
+1. **Core, Auth, Membership, Audit & Shell** *(Current Step)*
+2. **Labour & Advances (`Labour`, `Advance`)**
+3. **Production (`PatherEntry`, `KachiBharayee`, `Jalayee`, `Nikashi`, `Kharaba`)**
+4. **Stock (`StockItem`)**
+5. **Parties, Sales & Purchases (`Party`, `Sale`, `Purchase`)**
+6. **Accounts & Common Ledger (`Transaction`)**
+7. **Reports & Owner Dashboard**
+
+---
+
+## 6. Common `Transaction` / Ledger Design (Planned)
+All money-impacting modules (Labour advances/payouts, Sales, Purchases, Expenses) post standardized ledger entries into `Transaction` so accounts stay unified without duplicating balance math:
+- `kilnId`, `entryDate` (IST), `createdAt` (UTC)
+- `sourceType`: `'advance' | 'labour_payout' | 'sale' | 'purchase' | 'expense' | 'manual'`
+- `sourceId`: ObjectId of the originating document
+- `partyId` / `labourId` (optional counterparty reference)
+- `direction`: `'credit' | 'debit'` (from kiln's cash/bank perspective)
+- `amountPaise`: integer (> 0)
+- `paymentMode`: `'cash' | 'upi' | 'bank' | 'credit'`
+- `notes`, `createdBy`, `isDeleted`
+
+---
+
+## 7. Data Model Draft
+
+| Collection | Key Fields | Notes |
+|---|---|---|
+| **Kiln** | `name`, `kilnType` (`BTK\|zigzag\|high_draft\|vertical_shaft\|hoffman\|other`), `location`, `ownerUserId`, `settings`, soft-delete | Tenant root |
+| **User** | `name`, `mobile` (globally unique), `pinHash`, `passwordHash?`, `displayMode` (`bilingual\|hi\|en`), `failedLoginAttempts`, `lockoutLevel`, `lockedUntil`, `refreshTokens[]`, soft-delete | Global identity |
+| **Membership** | `userId`, `kilnId`, `role` (`owner\|munshi\|accountant`), `isActive`, soft-delete | Links User <-> Kiln |
+| **Labour** | `kilnId`, `name`, `mobile?`, `roleType` (`pather\|bharayee\|jalayee\|nikashi\|other`), `ratePaise`, `unit`, soft-delete | Worker master |
+| **Advance** | `kilnId`, `labourId`, `entryDate`, `amountPaise`, `type` (`given\|recovered`), `notes`, `createdBy`, soft-delete | पेशगी |
+| **PatherEntry** | `kilnId`, `labourId`, `entryDate`, `rawBricksCount`, `ratePaise`, `totalPaise`, `createdBy`, soft-delete | पाथर |
+| **KachiBharayee** | `kilnId`, `labourId?`, `entryDate`, `chamberNo`, `bricksLoaded`, `createdBy`, soft-delete | कच्ची भराई |
+| **Jalayee** | `kilnId`, `entryDate`, `chamberNo`, `coalKg`, `woodKg`, `status`, `createdBy`, soft-delete | जलाई |
+| **Nikashi** | `kilnId`, `entryDate`, `chamberNo`, `gradeCounts` (`avval`, `doyam`, `seyyam`, `chatka`), `createdBy`, soft-delete | निकासी |
+| **Kharaba** | `kilnId`, `entryDate`, `stage`, `bricksWasted`, `reason`, `createdBy`, soft-delete | खराबा |
+| **StockItem** | `kilnId`, `category` (`raw_brick\|fired_brick\|coal\|other`), `grade?`, `quantity`, `unit`, `updatedAt`, soft-delete | माल |
+| **Party** | `kilnId`, `name`, `mobile?`, `type` (`customer\|supplier\|both`), `address?`, soft-delete | Buyer/Supplier |
+| **Sale** | `kilnId`, `partyId`, `entryDate`, `items[]` (grade, qty, ratePaise), `totalPaise`, `paidPaise`, `duePaise`, `createdBy`, soft-delete | Brick sales |
+| **Purchase** | `kilnId`, `partyId`, `entryDate`, `itemName`, `quantity`, `unit`, `totalPaise`, `paidPaise`, `duePaise`, `createdBy`, soft-delete | Coal/material purchase |
+| **Transaction** | `kilnId`, `entryDate`, `sourceType`, `sourceId`, `direction`, `amountPaise`, `paymentMode`, `createdBy`, soft-delete | खाता / Common ledger |
+| **AuditLog** | `kilnId`, `actorId`, `action`, `entity`, `entityId`, `before`, `after`, `createdAt` | Append-only, redacted |
