@@ -31,7 +31,7 @@ All UI is bilingual (Hindi main + English sub). Mark [x] when done.
 - [x] Labour pay auto-calculated from production entries *(done for Pather, Kachi Bharayee & Nikashi `per_thousand`; Jalayee in later step)*
 
 ## Phase 4 — Stock & parties
-- [ ] Stock: kacha and pakka separate, grade/item-wise, location/stack-wise, stock ledger
+- [x] Stock: kacha and pakka separate, grade/item-wise, stack (chakka)-wise, stock ledger, opening/adjustments, and rebuild *(location-wise kacha stock, sale reducing pakka stock, pather balance, and rupee valuation deferred)*
 - [ ] Raw material stock (coal, sand, etc.) with requirement/low-stock estimate
 - [ ] Party master (customers, suppliers, agents) with ledger
 - [ ] Debtors / creditors list

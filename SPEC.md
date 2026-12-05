@@ -75,7 +75,18 @@ A mobile-first, installable PWA for Indian brick kiln (*bhatta*) owners and thei
 4. **Production Part B — Mitti/Sand & Kachi Bharayee (`MittiSource`, `MittiEntry`, `Gher`, `KachiBharayeeEntry`)** *(Done — Phase 3B; Mitti `quantityMilli` 1/1000 unit, summary grouped by `source x material x unit`, `KachiBharayeeEntry` posting `kachi_bharayee_entry` credit `Transaction`s; supplier ledger for Mitti deferred)*
 5. **Production Part C — Nikashi & Kharaba (`Chakka`, `NikashiEntry`, `KharabaEntry`)** *(Done — Phase 3C; `NikashiEntry` posting `nikashi_entry` credit `Transaction`s, largest-remainder integer `basisPoints` grade-percentage, `munshi` today/yesterday IST date rule; stock postings from nikashi, pather/kiln balance, and dispatch deferred)*
 6. **Production Part D — Jalayee / Phukayee & Fuel (`FuelType`, `JalayeeEntry`)** *(Done — Phase 3D; BTK kiln / `Gher`-based firing stages `started|ongoing|completed`, milli-unit fuel quantities with per-unit caps `maxFuelQuantityMilliPerEntryByUnit`, optional `fuelCostPaise` hidden from `munshi`, no auto-posted `Transaction` since jalayee labour is monthly/daily; fuel stock/ledger, excess-burn alerts, and per-round jalayee wages deferred)*
-4. **Stock (`StockItem`)**
+7. **Stock Ledger (`StockMovement`)** *(Done — Phase 4A)*
+   - `StockMovement` is the single source of truth for kacha and pakka brick stock; balances are always aggregated from movements, never stored as mutable counters.
+   - Automatic movements written inside the same `runAtomic` transaction/session as source entries & `AuditLog`:
+     - `PatherEntry`: `+quantity` `kacha` for `productItemId` *(pather quantity is total raw bricks made; pather-stage kharaba is deducted from it)*.
+     - `KachiBharayeeEntry`: `-quantity` `kacha` for `productItemId`.
+     - `NikashiEntry`: `+quantity` `pakka` for `productItemId` (grade) and `chakkaId` (`null` grouped under `"No chakka / बिना चक्का"`).
+     - `KharabaEntry`: `pather` or `kachi_bharayee` stage deducts `-quantity` `kacha`; `jalayee`, `nikashi`, and `other` stages create no stock movement for now *(record-only assumption)*.
+   - Kacha items and pakka grades are separate ledgers with no automatic conversion/mapping between them.
+   - Partial unique index on `(kilnId, refType, refId)` where `movementType = "production"` and `isDeleted = false` prevents duplicate active movements on retries/rebuilds.
+   - Negative stock is allowed (out-of-order entries) with non-blocking warnings (`STOCK_NEGATIVE` with balance for `owner`/`accountant`; generic `STOCK_CHECK_NEEDED` without quantities/balances for `munshi`).
+   - Manual `opening` / `adjustment` movements require `owner`/`accountant`, non-zero integer `quantity`, and mandatory `reason`. `POST /stock/rebuild` (`owner`-only) reconciles production movements in ~200-item batches via diff without touching manual movements.
+   - *Deferred*: sale reducing pakka stock, fuel/raw-material stock, pather balance, location-wise kacha stock, stock valuation in rupees.
 5. **Parties, Sales & Purchases (`Party`, `Sale`, `Purchase`)**
 6. **Accounts & Common Ledger (`Transaction`)**
 7. **Reports & Owner Dashboard**
