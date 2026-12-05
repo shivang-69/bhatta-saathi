@@ -19,6 +19,8 @@ import KachiBulkEntryPage from './pages/KachiBulkEntryPage';
 import KachiEntriesPage from './pages/KachiEntriesPage';
 import MittiEntryPage from './pages/MittiEntryPage';
 import MittiEntriesPage from './pages/MittiEntriesPage';
+import KachiMittiReportsPage from './pages/KachiMittiReportsPage';
+import KachiMittiMastersPage from './pages/KachiMittiMastersPage';
 
 export default function App() {
   return (
@@ -48,6 +50,8 @@ export default function App() {
               <Route path="/pather/masters" element={<PatherMastersPage />} />
               <Route path="/kachi" element={<KachiEntriesPage />} />
               <Route path="/kachi/bulk" element={<KachiBulkEntryPage />} />
+              <Route path="/kachi/reports" element={<KachiMittiReportsPage />} />
+              <Route path="/kachi/masters" element={<KachiMittiMastersPage />} />
               <Route path="/mitti" element={<MittiEntriesPage />} />
               <Route path="/mitti/new" element={<MittiEntryPage />} />
               <Route path="/settings" element={<SettingsPage />} />

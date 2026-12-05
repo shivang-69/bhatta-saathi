@@ -1,0 +1,94 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { DisplayModeProvider } from '../context/DisplayModeContext';
+import KachiBulkEntryPage from '../pages/KachiBulkEntryPage';
+import MittiEntryPage from '../pages/MittiEntryPage';
+import * as apiClient from '../api/client';
+
+vi.mock('../api/client', async () => {
+  const actual = await vi.importActual('../api/client');
+  return {
+    ...actual,
+    apiRequest: vi.fn(),
+  };
+});
+
+describe('KachiBulkEntryPage & MittiEntryPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('KachiBulkEntryPage computes running total and shows Confirm modal', async () => {
+    apiClient.apiRequest.mockImplementation((path) => {
+      if (path.startsWith('/ghers')) {
+        return Promise.resolve({ ghers: [{ id: 'g1', name: 'Gher 1' }] });
+      }
+      if (path.startsWith('/product-items')) {
+        return Promise.resolve({
+          items: [{ id: 'item1', nameHi: 'अव्वल ईंट', nameEn: 'First Class Brick' }],
+        });
+      }
+      if (path.includes('labourType=kachi_bharayee')) {
+        return Promise.resolve({
+          labours: [{ id: 'k1', name: 'Gopal', labourType: 'kachi_bharayee' }],
+        });
+      }
+      if (path.includes('labourType=jamadar')) {
+        return Promise.resolve({ labours: [] });
+      }
+      return Promise.resolve({});
+    });
+
+    render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <KachiBulkEntryPage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText('Gopal')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gopal' }));
+    fireEvent.click(screen.getByRole('button', { name: '5' }));
+    fireEvent.click(screen.getByRole('button', { name: '0' }));
+    fireEvent.click(screen.getByRole('button', { name: '0' }));
+
+    expect(screen.getByTestId('running-total')).toHaveTextContent('500');
+
+    fireEvent.click(screen.getByText('सेव करें'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(/Gopal 500 — कुल 500 ईंट/)).toBeInTheDocument();
+  });
+
+  it('MittiEntryPage shows Confirm screen and hides cost field when not owner/accountant', async () => {
+    apiClient.apiRequest.mockImplementation((path) => {
+      if (path.startsWith('/mitti-sources')) {
+        return Promise.resolve({ sources: [{ id: 's1', name: 'East Field' }] });
+      }
+      return Promise.resolve({ entry: { id: 'm1' } });
+    });
+
+    render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <MittiEntryPage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText('East Field')).toBeInTheDocument());
+
+    // Cost input must NOT be rendered when role is not owner/accountant
+    expect(screen.queryByPlaceholderText(/लागत/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    fireEvent.click(screen.getByRole('button', { name: '.' }));
+    fireEvent.click(screen.getByRole('button', { name: '5' }));
+
+    fireEvent.click(screen.getByText('सेव करें'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(/East Field — 2.5 ट्रॉली मिट्टी/)).toBeInTheDocument();
+  });
+});

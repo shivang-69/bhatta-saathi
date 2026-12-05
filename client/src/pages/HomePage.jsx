@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame, Truck, Wallet, AlertCircle, Plus, ClipboardList } from 'lucide-react';
+import { Flame, Truck, Wallet, AlertCircle, Plus, ClipboardList, Layers, Tractor } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatIndianNumber, formatRupees } from '../utils/money';
@@ -12,14 +12,19 @@ export default function HomePage() {
   const isMunshi = activeRole === 'munshi';
 
   const [todayBricks, setTodayBricks] = useState(null);
+  const [todayLoadedBricks, setTodayLoadedBricks] = useState(null);
   const [labourTotalPaise, setLabourTotalPaise] = useState(null);
 
   useEffect(() => {
     apiRequest('/pather-entries/today-summary')
       .then((d) => {
-        if (typeof d.totalBricks === 'number') {
-          setTodayBricks(d.totalBricks);
-        }
+        if (typeof d.totalBricks === 'number') setTodayBricks(d.totalBricks);
+      })
+      .catch(() => {});
+
+    apiRequest('/kachi-bharayee/today-summary')
+      .then((d) => {
+        if (typeof d.totalBricks === 'number') setTodayLoadedBricks(d.totalBricks);
       })
       .catch(() => {});
 
@@ -44,29 +49,35 @@ export default function HomePage() {
         />
       </div>
 
-      {/* Quick actions for Pather */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Quick actions */}
+      <div className="grid grid-cols-2 gap-2.5">
         <Link
           to="/pather/bulk"
-          className="flex min-h-[54px] items-center justify-center gap-2 rounded-xl bg-green-700 px-3 py-2.5 text-white shadow"
+          className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-green-700 px-3 py-2 text-white shadow"
         >
           <Plus className="h-5 w-5 shrink-0" />
-          <BiText
-            k="pather.title"
-            hiClassName="text-sm font-extrabold"
-            enClassName="text-[11px] text-green-100"
-          />
+          <BiText k="pather.title" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-green-100" />
+        </Link>
+        <Link
+          to="/kachi/bulk"
+          className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-green-800 px-3 py-2 text-white shadow"
+        >
+          <Layers className="h-5 w-5 shrink-0" />
+          <BiText k="kachi.title" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-green-100" />
+        </Link>
+        <Link
+          to="/mitti/new"
+          className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm"
+        >
+          <Tractor className="h-5 w-5 shrink-0 text-green-700" />
+          <BiText k="mitti.title" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-slate-500" />
         </Link>
         <Link
           to="/pather"
-          className="flex min-h-[54px] items-center justify-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-slate-900 shadow-sm"
+          className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm"
         >
           <ClipboardList className="h-5 w-5 shrink-0 text-green-700" />
-          <BiText
-            k="pather.viewEntries"
-            hiClassName="text-sm font-extrabold"
-            enClassName="text-[11px] text-slate-500"
-          />
+          <BiText k="pather.viewEntries" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-slate-500" />
         </Link>
       </div>
 
@@ -77,6 +88,16 @@ export default function HomePage() {
             subKey="vocab.pather"
             value={todayBricks !== null ? formatIndianNumber(todayBricks) : '—'}
             icon={Flame}
+            tone="green"
+          />
+        </Link>
+
+        <Link to="/kachi" className="block">
+          <StatCard
+            titleKey="kachi.loadedToday"
+            subKey="vocab.kachi_bharayee"
+            value={todayLoadedBricks !== null ? formatIndianNumber(todayLoadedBricks) : '—'}
+            icon={Layers}
             tone="green"
           />
         </Link>

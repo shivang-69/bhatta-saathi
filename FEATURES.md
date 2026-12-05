@@ -22,13 +22,13 @@ All UI is bilingual (Hindi main + English sub). Mark [x] when done.
 - [ ] Bulk payment utility *(deferred)*
 
 ## Phase 3 — Production (उत्पादन)
-- [ ] Mitti / Sand record (location-wise, quantity, cost) *(deferred)*
+- [x] Mitti / Sand record (location-wise, quantity in milli-units + unit, optional cost) *(supplier ledger deferred)*
 - [x] Pather / Daily: bricks made per pathera, per agent/jamadar, per date, per pather location *(pather balance / bricks given vs taken to kiln deferred)*
-- [ ] Kachi Bharayee: kiln loading, per labour, per gher/line/pawa, kachi stock by shed/location *(deferred)*
+- [x] Kachi Bharayee: kiln loading, per labour, per gher, daily & by-labour reports *(kachi stock by shed/location deferred)*
 - [ ] Jalayee / Phukayee: daily firing lines, fuel (coal etc.) per round, excess-burn alert *(deferred)*
 - [ ] Nikashi: unloading per labour, item/grade-wise, stack (chakka) wise, percentage per day/gher/season *(deferred)*
 - [ ] Kharaba / Wastage: record incl. rain damage *(deferred)*
-- [x] Labour pay auto-calculated from production entries *(done for Pather `per_thousand`; Bharayee/Jalayee/Nikashi in later steps)*
+- [x] Labour pay auto-calculated from production entries *(done for Pather & Kachi Bharayee `per_thousand`; Jalayee/Nikashi in later steps)*
 
 ## Phase 4 — Stock & parties
 - [ ] Stock: kacha and pakka separate, grade/item-wise, location/stack-wise, stock ledger
