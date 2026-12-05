@@ -114,4 +114,70 @@ describe('MongoDB Replica Set Transactions & Compensating Fallback', () => {
     expect(compensate).toHaveBeenCalledTimes(1);
     startSpy.mockRestore();
   });
+
+  test('bulk pather resets createdEntries on TransientTransactionError retry so PATCH never 404s on aborted ID', async () => {
+    const reg = await request(app).post('/api/v1/auth/register').send({
+      kilnName: 'Retry Regression Bhatta',
+      kilnType: 'zigzag',
+      ownerName: 'Owner Retry',
+      mobile: '9890000002',
+      pin: '1111',
+    });
+    expect(reg.status).toBe(201);
+    const token = reg.body.data.accessToken;
+    const kilnId = reg.body.data.activeKiln.id;
+    const itemId = (await ProductItem.find({ kilnId }))[0].id;
+    const locId = (
+      await request(app)
+        .post('/api/v1/pather-locations')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'Pather Retry' })
+    ).body.data.location.id;
+    const patheraId = (
+      await request(app)
+        .post('/api/v1/labour')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'Pathera Retry', labourType: 'pathera', wageType: 'per_thousand', defaultRatePaise: 60000 })
+    ).body.data.labour.id;
+
+    const realStartSession = mongoose.startSession.bind(mongoose);
+    let attempts = 0;
+    const spy = jest.spyOn(mongoose, 'startSession').mockImplementationOnce(async () => {
+      const realSession = await realStartSession();
+      const origWithTx = realSession.withTransaction.bind(realSession);
+      realSession.withTransaction = async (fn) =>
+        origWithTx(async () => {
+          attempts += 1;
+          await fn();
+          if (attempts === 1) {
+            const err = new mongoose.mongo.MongoError('Simulated TransientTransactionError');
+            err.addErrorLabel('TransientTransactionError');
+            throw err;
+          }
+        });
+      return realSession;
+    });
+
+    const pRes = await request(app)
+      .post('/api/v1/pather-entries/bulk')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        entryDate: getTodayIST(),
+        patherLocationId: locId,
+        productItemId: itemId,
+        entries: [{ labourId: patheraId, quantity: 1000 }],
+      });
+    spy.mockRestore();
+
+    expect(attempts).toBe(2);
+    expect(pRes.status).toBe(201);
+    expect(pRes.body.data.entries).toHaveLength(1);
+
+    const editRes = await request(app)
+      .patch(`/api/v1/pather-entries/${pRes.body.data.entries[0].id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ quantity: 2000 });
+    expect(editRes.status).toBe(200);
+    expect(editRes.body.data.entry.wagePaise).toBe(120000);
+  });
 });

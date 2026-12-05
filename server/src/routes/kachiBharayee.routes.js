@@ -258,9 +258,13 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
 
     const createdEntries = [];
     const createdTxs = [];
+    const baseWarningsCount = warnings.length;
 
     await runAtomic(
       async (session) => {
+        createdEntries.length = 0;
+        createdTxs.length = 0;
+        warnings.length = baseWarningsCount;
         const opts = session ? { session } : {};
         const seenLaboursInRequest = new Set();
 
