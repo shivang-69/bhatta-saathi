@@ -26,6 +26,7 @@ const nikashiKharabaReportRoutes = require('./routes/nikashiKharabaReport.routes
 const fuelTypeRoutes = require('./routes/fuelType.routes');
 const jalayeeRoutes = require('./routes/jalayee.routes');
 const jalayeeReportRoutes = require('./routes/jalayeeReport.routes');
+const stockRoutes = require('./routes/stock.routes');
 const brand = require('../../shared/brand.json');
 
 function createApp() {
@@ -74,6 +75,7 @@ function createApp() {
   app.use('/api/v1/fuel-types', fuelTypeRoutes);
   app.use('/api/v1/jalayee', jalayeeRoutes);
   app.use('/api/v1/reports/jalayee', jalayeeReportRoutes);
+  app.use('/api/v1/stock', stockRoutes);
 
   app.use((req, res) => {
     res.status(404).json({
