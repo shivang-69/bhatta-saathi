@@ -1,8 +1,17 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame, Truck, Wallet, AlertCircle, Plus, Layers, Tractor, PackageCheck, Trash2 } from 'lucide-react';
+import {
+  Flame,
+  Wallet,
+  Plus,
+  Layers,
+  Tractor,
+  PackageCheck,
+  Trash2,
+} from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 import { formatIndianNumber, formatRupees } from '../utils/money';
 import BiText from '../components/BiText';
 import StatCard from '../components/StatCard';
@@ -53,60 +62,38 @@ export default function HomePage() {
     }
   }, [isMunshi]);
 
+  const entryButtons = [
+    { to: '/mitti/new', key: 'mitti.title', icon: Tractor, tone: 'primary' },
+    { to: '/pather/bulk', key: 'pather.title', icon: Plus, tone: 'primary' },
+    { to: '/kachi/bulk', key: 'kachi.title', icon: Layers, tone: 'primary' },
+    ...(FEATURE_FLAGS.jalayee
+      ? [{ to: '/jalayee/new', key: 'vocab.jalayee', icon: Flame, tone: 'primary' }]
+      : []),
+    { to: '/nikashi/bulk', key: 'nikashi.title', icon: PackageCheck, tone: 'primary' },
+    { to: '/kharaba/new', key: 'kharaba.title', icon: Trash2, tone: 'danger' },
+    { to: '/labour', key: 'labour.giveAdvance', icon: Wallet, tone: 'attention' },
+  ];
+
+  const buttonToneClass = {
+    primary: 'border-green-800 bg-green-800 text-white',
+    danger: 'border-red-700 bg-red-50 text-red-950',
+    attention: 'border-amber-600 bg-amber-50 text-amber-950',
+  };
+
   return (
-    <section className="space-y-4">
-      <div className="pt-1">
-        <BiText
-          k="home.title"
-          hiClassName="text-xl font-extrabold text-slate-900"
-          enClassName="text-xs font-semibold text-slate-600"
-        />
-      </div>
+    <section className="space-y-3.5">
+      <BiText
+        k="home.title"
+        hiClassName="text-xl font-extrabold text-slate-900"
+        enClassName="text-[13px] font-semibold text-slate-700"
+      />
 
-      {/* Quick actions */}
+      {/* Top 2x2 compact summary grid */}
       <div className="grid grid-cols-2 gap-2.5">
-        <Link
-          to="/pather/bulk"
-          className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-green-700 px-3 py-2 text-white shadow"
-        >
-          <Plus className="h-5 w-5 shrink-0" />
-          <BiText k="pather.title" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-green-100" />
-        </Link>
-        <Link
-          to="/kachi/bulk"
-          className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-green-800 px-3 py-2 text-white shadow"
-        >
-          <Layers className="h-5 w-5 shrink-0" />
-          <BiText k="kachi.title" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-green-100" />
-        </Link>
-        <Link
-          to="/nikashi/bulk"
-          className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-emerald-800 px-3 py-2 text-white shadow"
-        >
-          <PackageCheck className="h-5 w-5 shrink-0" />
-          <BiText k="nikashi.title" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-emerald-100" />
-        </Link>
-        <Link
-          to="/kharaba/new"
-          className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl border-2 border-red-300 bg-red-50 px-3 py-2 text-red-900 shadow-sm"
-        >
-          <Trash2 className="h-5 w-5 shrink-0 text-red-700" />
-          <BiText k="kharaba.title" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-red-700" />
-        </Link>
-        <Link
-          to="/mitti/new"
-          className="col-span-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm"
-        >
-          <Tractor className="h-5 w-5 shrink-0 text-green-700" />
-          <BiText k="mitti.title" layout="inline" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-slate-500" />
-        </Link>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3.5">
         <Link to="/pather" className="block">
           <StatCard
+            compact
             titleKey="home.bricksMadeToday"
-            subKey="vocab.pather"
             value={todayBricks !== null ? formatIndianNumber(todayBricks) : '—'}
             icon={Flame}
             tone="green"
@@ -115,8 +102,8 @@ export default function HomePage() {
 
         <Link to="/kachi" className="block">
           <StatCard
+            compact
             titleKey="kachi.loadedToday"
-            subKey="vocab.kachi_bharayee"
             value={todayLoadedBricks !== null ? formatIndianNumber(todayLoadedBricks) : '—'}
             icon={Layers}
             tone="green"
@@ -125,8 +112,8 @@ export default function HomePage() {
 
         <Link to="/nikashi" className="block">
           <StatCard
+            compact
             titleKey="nikashi.unloadedToday"
-            subKey="vocab.nikashi"
             value={todayUnloadedBricks !== null ? formatIndianNumber(todayUnloadedBricks) : '—'}
             icon={PackageCheck}
             tone="green"
@@ -135,41 +122,48 @@ export default function HomePage() {
 
         <Link to="/kharaba" className="block">
           <StatCard
+            compact
             titleKey="kharaba.wastageToday"
-            subKey="vocab.kharaba"
             value={todayWastageBricks !== null ? formatIndianNumber(todayWastageBricks) : '—'}
             icon={Trash2}
             tone="red"
           />
         </Link>
+      </div>
 
-        <StatCard
-          titleKey="home.soldToday"
-          subKey="vocab.stock"
-          value="—"
-          icon={Truck}
-          tone="green"
-        />
+      {/* Money row: owner/accountant only */}
+      {!isMunshi && (
+        <Link to="/labour" className="block">
+          <StatCard
+            titleKey="home.labourAdvances"
+            subKey="vocab.advance"
+            value={labourTotalPaise !== null ? formatRupees(labourTotalPaise) : '₹ —'}
+            icon={Wallet}
+            tone="yellow"
+          />
+        </Link>
+      )}
 
-        {!isMunshi && (
-          <Link to="/labour" className="block">
-            <StatCard
-              titleKey="home.labourAdvances"
-              subKey="vocab.advance"
-              value={labourTotalPaise !== null ? formatRupees(labourTotalPaise) : '₹ —'}
-              icon={Wallet}
-              tone="yellow"
+      {/* Entry buttons in real kiln work order */}
+      <div className="grid grid-cols-2 gap-2.5">
+        {entryButtons.map(({ to, key, icon: Icon, tone }) => (
+          <Link
+            key={to}
+            to={to}
+            className={`flex min-h-[52px] items-center gap-2 rounded-xl border-2 px-3 py-2 shadow-sm ${
+              buttonToneClass[tone]
+            }`}
+          >
+            <Icon className="h-5 w-5 shrink-0" />
+            <BiText
+              k={key}
+              hiClassName="text-base font-extrabold leading-tight"
+              enClassName={`text-[13px] font-semibold leading-tight ${
+                tone === 'primary' ? 'text-green-50' : ''
+              }`}
             />
           </Link>
-        )}
-
-        <StatCard
-          titleKey="home.pendingMoney"
-          subKey="vocab.ledger"
-          value="₹ —"
-          icon={AlertCircle}
-          tone="red"
-        />
+        ))}
       </div>
     </section>
   );
