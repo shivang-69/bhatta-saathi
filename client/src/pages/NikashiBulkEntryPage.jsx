@@ -1,0 +1,27 @@
+import BulkBrickSheet from '../components/BulkBrickSheet';
+
+export default function NikashiBulkEntryPage() {
+  return (
+    <BulkBrickSheet
+      labourType="nikashi"
+      locationEndpoint="/ghers?isActive=true"
+      locationResponseKey="ghers"
+      locationFieldName="gherId"
+      secondaryEndpoint="/chakkas?isActive=true"
+      secondaryResponseKey="chakkas"
+      secondaryFieldName="chakkaId"
+      secondaryLabel="nikashi.chakka"
+      submitEndpoint="/nikashi/bulk"
+      keys={{
+        locationLabel: 'kachi.gher',
+        noLocations: 'kachi.noGhers',
+        noWorkers: 'nikashi.noWorkers',
+        savedSuccess: 'nikashi.savedSuccess',
+        missingRateError: 'pather.missingRateRowError',
+        duplicateWarning: 'nikashi.duplicateWarning',
+        nonPerThousandWarning: 'pather.nonPerThousandWarning',
+        staleWarning: 'pather.staleWarning',
+      }}
+    />
+  );
+}

@@ -229,5 +229,44 @@
     "costRupees": "लागत / खर्च (₹, वैकल्पिक)",
     "savedSuccess": "मिट्टी / रेत एंट्री सेव हो गई",
     "summaryTitle": "मिट्टी / रेत रिपोर्ट"
+  },
+  "nikashi": {
+    "title": "निकासी एंट्री",
+    "entriesTitle": "निकासी सूची",
+    "unloadedToday": "आज निकासी",
+    "chakka": "चक्का / स्टैक",
+    "noWorkers": "कोई सक्रिय निकासी मज़दूर नहीं मिला",
+    "savedSuccess": "निकासी एंट्री सेव हो गई",
+    "duplicateWarning": "चेतावनी: इस मज़दूर की निकासी एंट्री पहले से मौजूद हो सकती है",
+    "reportsTitle": "निकासी व खराबा रिपोर्ट",
+    "mastersTitle": "चक्का मास्टर",
+    "addChakka": "नया चक्का जोड़ें",
+    "chakkaName": "चक्का नाम (जैसे: चक्का A)",
+    "byChakka": "चक्का अनुसार",
+    "byGrade": "ग्रेड अनुसार",
+    "gradePercentage": "ग्रेड प्रतिशत"
+  },
+  "kharaba": {
+    "title": "खराबा एंट्री",
+    "entriesTitle": "खराबा सूची",
+    "wastageToday": "आज खराबा",
+    "stage": "चरण (Stage)",
+    "reason": "कारण",
+    "savedSuccess": "खराबा एंट्री सेव हो गई",
+    "summaryTitle": "खराबा सारांश",
+    "stages": {
+      "pather": "पाथर",
+      "kachi_bharayee": "कच्ची भराई",
+      "jalayee": "जलाई",
+      "nikashi": "निकासी",
+      "other": "अन्य"
+    },
+    "reasons": {
+      "rain": "बारिश",
+      "broken": "टूटी ईंट",
+      "overburnt": "ज़्यादा पकी",
+      "underburnt": "कच्ची रह गई",
+      "other": "अन्य"
+    }
   }
 }

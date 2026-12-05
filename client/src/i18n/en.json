@@ -229,5 +229,44 @@
     "costRupees": "Cost (₹, Optional)",
     "savedSuccess": "Mitti / Sand Entry Saved",
     "summaryTitle": "Mitti / Sand Summary"
+  },
+  "nikashi": {
+    "title": "Nikashi Entry",
+    "entriesTitle": "Nikashi List",
+    "unloadedToday": "Unloaded today",
+    "chakka": "Chakka / Stack",
+    "noWorkers": "No active nikashi workers found",
+    "savedSuccess": "Nikashi Entries Saved",
+    "duplicateWarning": "Warning: Duplicate unloading entry may exist for a worker",
+    "reportsTitle": "Nikashi & Kharaba Reports",
+    "mastersTitle": "Chakka Master",
+    "addChakka": "Add Chakka",
+    "chakkaName": "Chakka name (e.g., Chakka A)",
+    "byChakka": "By Chakka",
+    "byGrade": "By Grade",
+    "gradePercentage": "Grade Percentage"
+  },
+  "kharaba": {
+    "title": "Kharaba (Wastage)",
+    "entriesTitle": "Kharaba List",
+    "wastageToday": "Wastage today",
+    "stage": "Stage",
+    "reason": "Reason",
+    "savedSuccess": "Kharaba Entry Saved",
+    "summaryTitle": "Kharaba Summary",
+    "stages": {
+      "pather": "Pather",
+      "kachi_bharayee": "Kachi Bharayee",
+      "jalayee": "Jalayee",
+      "nikashi": "Nikashi",
+      "other": "Other"
+    },
+    "reasons": {
+      "rain": "Rain",
+      "broken": "Broken",
+      "overburnt": "Overburnt",
+      "underburnt": "Underburnt",
+      "other": "Other"
+    }
   }
 }

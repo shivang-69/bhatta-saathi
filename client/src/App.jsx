@@ -21,6 +21,10 @@ import MittiEntryPage from './pages/MittiEntryPage';
 import MittiEntriesPage from './pages/MittiEntriesPage';
 import KachiMittiReportsPage from './pages/KachiMittiReportsPage';
 import KachiMittiMastersPage from './pages/KachiMittiMastersPage';
+import NikashiBulkEntryPage from './pages/NikashiBulkEntryPage';
+import NikashiEntriesPage from './pages/NikashiEntriesPage';
+import KharabaEntryPage from './pages/KharabaEntryPage';
+import KharabaEntriesPage from './pages/KharabaEntriesPage';
 
 export default function App() {
   return (
@@ -54,6 +58,10 @@ export default function App() {
               <Route path="/kachi/masters" element={<KachiMittiMastersPage />} />
               <Route path="/mitti" element={<MittiEntriesPage />} />
               <Route path="/mitti/new" element={<MittiEntryPage />} />
+              <Route path="/nikashi" element={<NikashiEntriesPage />} />
+              <Route path="/nikashi/bulk" element={<NikashiBulkEntryPage />} />
+              <Route path="/kharaba" element={<KharabaEntriesPage />} />
+              <Route path="/kharaba/new" element={<KharabaEntryPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
