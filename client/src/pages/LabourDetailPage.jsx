@@ -147,16 +147,18 @@ export default function LabourDetailPage() {
             <BiText k={`labour.types.${labour.labourType}`} layout="inline" hiClassName="text-sm font-bold text-slate-700" />
             {labour.village && <p className="mt-0.5 text-xs text-slate-600">{labour.village}</p>}
           </div>
-          <div className="text-right">
-            <div className={`text-2xl font-black tabular-nums ${isDue ? 'text-red-800' : 'text-green-800'}`}>
-              {formatRupees(bal)}
+          {typeof labour.balancePaise === 'number' && (
+            <div className="text-right">
+              <div className={`text-2xl font-black tabular-nums ${isDue ? 'text-red-800' : 'text-green-800'}`}>
+                {formatRupees(bal)}
+              </div>
+              <BiText
+                k={bal > 0 ? 'labour.owesUs' : bal < 0 ? 'labour.weOwe' : 'labour.settled'}
+                layout="inline"
+                hiClassName={`text-xs font-extrabold ${isDue ? 'text-red-800' : 'text-green-800'}`}
+              />
             </div>
-            <BiText
-              k={bal > 0 ? 'labour.owesUs' : bal < 0 ? 'labour.weOwe' : 'labour.settled'}
-              layout="inline"
-              hiClassName={`text-xs font-extrabold ${isDue ? 'text-red-800' : 'text-green-800'}`}
-            />
-          </div>
+          )}
         </div>
       </div>
 

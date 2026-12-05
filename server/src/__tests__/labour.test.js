@@ -141,19 +141,23 @@ describe('Labour Module API', () => {
     expect(defRes.status).toBe(200);
     expect(defRes.body.data.labour.defaulterNote).toBe('Left mid-season');
 
-    // Munshi can list & view labour, but defaulterNote is stripped
+    // Munshi can list & view labour, but defaulterNote, balancePaise, and openingBalancePaise are absent
     const munshiList = await request(app)
       .get('/api/v1/labour')
       .set('Authorization', `Bearer ${munshiToken}`);
     expect(munshiList.status).toBe(200);
     expect(munshiList.body.data.labours[0].isDefaulter).toBe(true);
-    expect(munshiList.body.data.labours[0].defaulterNote).toBeUndefined();
+    expect(munshiList.body.data.labours[0]).not.toHaveProperty('defaulterNote');
+    expect(munshiList.body.data.labours[0]).not.toHaveProperty('balancePaise');
+    expect(munshiList.body.data.labours[0]).not.toHaveProperty('openingBalancePaise');
 
     const munshiDetail = await request(app)
       .get(`/api/v1/labour/${labourId}`)
       .set('Authorization', `Bearer ${munshiToken}`);
     expect(munshiDetail.status).toBe(200);
-    expect(munshiDetail.body.data.labour.defaulterNote).toBeUndefined();
+    expect(munshiDetail.body.data.labour).not.toHaveProperty('defaulterNote');
+    expect(munshiDetail.body.data.labour).not.toHaveProperty('balancePaise');
+    expect(munshiDetail.body.data.labour).not.toHaveProperty('openingBalancePaise');
 
     // Munshi can create advance and payment
     const advRes = await request(app)

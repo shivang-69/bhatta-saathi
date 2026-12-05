@@ -154,21 +154,23 @@ export default function LabourListPage() {
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <div
-                    className={`text-lg font-black tabular-nums ${
-                      isDue ? 'text-red-700' : 'text-green-700'
-                    }`}
-                  >
-                    {formatRupees(bal)}
+                {typeof item.balancePaise === 'number' && (
+                  <div className="text-right">
+                    <div
+                      className={`text-lg font-black tabular-nums ${
+                        isDue ? 'text-red-700' : 'text-green-700'
+                      }`}
+                    >
+                      {formatRupees(bal)}
+                    </div>
+                    <BiText
+                      k={bal > 0 ? 'labour.owesUs' : bal < 0 ? 'labour.weOwe' : 'labour.settled'}
+                      layout="inline"
+                      hiClassName={`text-[11px] font-bold ${isDue ? 'text-red-700' : 'text-green-700'}`}
+                      enClassName="text-[10px] opacity-75"
+                    />
                   </div>
-                  <BiText
-                    k={bal > 0 ? 'labour.owesUs' : bal < 0 ? 'labour.weOwe' : 'labour.settled'}
-                    layout="inline"
-                    hiClassName={`text-[11px] font-bold ${isDue ? 'text-red-700' : 'text-green-700'}`}
-                    enClassName="text-[10px] opacity-75"
-                  />
-                </div>
+                )}
               </Link>
             );
           })}

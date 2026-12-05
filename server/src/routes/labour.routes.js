@@ -41,6 +41,8 @@ function sanitizeLabourForRole(doc, role) {
   obj.id = String(obj._id);
   if (role === 'munshi') {
     delete obj.defaulterNote;
+    delete obj.openingBalancePaise;
+    delete obj.balancePaise;
   }
   return obj;
 }
@@ -142,11 +144,15 @@ router.get('/', async (req, res, next) => {
       Labour.find(filter).sort({ name: 1, _id: 1 }).skip(skip).limit(limitNum).lean(),
     ]);
 
-    const balanceMap = await computeBalancesForLabours(req.kilnId, docs);
-    const labours = docs.map((doc) => ({
-      ...sanitizeLabourForRole(doc, req.role),
-      balancePaise: balanceMap.get(String(doc._id)) ?? (doc.openingBalancePaise || 0),
-    }));
+    const balanceMap =
+      req.role === 'munshi' ? null : await computeBalancesForLabours(req.kilnId, docs);
+    const labours = docs.map((doc) => {
+      const sanitized = sanitizeLabourForRole(doc, req.role);
+      if (balanceMap) {
+        sanitized.balancePaise = balanceMap.get(String(doc._id)) ?? (doc.openingBalancePaise || 0);
+      }
+      return sanitized;
+    });
 
     return res.json({
       success: true,
@@ -200,15 +206,15 @@ router.get('/:id', async (req, res, next) => {
     if (!labour) {
       throw new AppError('Labour not found', 404, 'NOT_FOUND');
     }
-    const balancePaise = await computeLabourBalance(req.kilnId, labour);
+    const sanitized = sanitizeLabourForRole(labour, req.role);
+    if (req.role !== 'munshi') {
+      sanitized.balancePaise = await computeLabourBalance(req.kilnId, labour);
+    }
 
     return res.json({
       success: true,
       data: {
-        labour: {
-          ...sanitizeLabourForRole(labour, req.role),
-          balancePaise,
-        },
+        labour: sanitized,
       },
     });
   } catch (err) {
