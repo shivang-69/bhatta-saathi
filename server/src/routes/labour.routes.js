@@ -394,6 +394,7 @@ router.post(
       await runAtomic(
         async (session) => {
           const opts = session ? { session } : {};
+          const createOpts = session ? { session, ordered: true } : {};
           const [payment] = await LabourPayment.create(
             [
               {
@@ -408,7 +409,7 @@ router.post(
                 createdBy: req.user._id,
               },
             ],
-            opts
+            createOpts
           );
           createdPayment = payment;
 
@@ -427,7 +428,7 @@ router.post(
                 createdBy: req.user._id,
               },
             ],
-            opts
+            createOpts
           );
           createdTx = tx;
 

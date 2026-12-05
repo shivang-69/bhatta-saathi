@@ -351,6 +351,7 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
             });
           }
 
+          const createOpts = session ? { session, ordered: true } : {};
           const [entry] = await KachiBharayeeEntry.create(
             [
               {
@@ -369,7 +370,7 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
                 createdBy: req.user._id,
               },
             ],
-            opts
+            createOpts
           );
           createdEntries.push(entry);
 
@@ -389,7 +390,7 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
                   createdBy: req.user._id,
                 },
               ],
-              opts
+              createOpts
             );
             createdTxs.push(tx);
           }
@@ -548,7 +549,7 @@ router.patch(
                   createdBy: req.user._id,
                 },
               ],
-              opts
+              session ? { session, ordered: true } : {}
             );
             newTx = tx;
           }

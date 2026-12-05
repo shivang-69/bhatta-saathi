@@ -59,7 +59,7 @@ async function recordAudit(
     meta: meta ? redactSensitive(meta) : null,
   };
   if (session) {
-    const [doc] = await AuditLog.create([payload], { session });
+    const [doc] = await AuditLog.create([payload], { session, ordered: true });
     return doc;
   }
   return AuditLog.create(payload);
@@ -68,7 +68,7 @@ async function recordAudit(
 async function createWithAudit(Model, data, { kilnId, actorId, entity }, session = null) {
   const docData = { ...data, kilnId };
   const doc = session
-    ? (await Model.create([docData], { session }))[0]
+    ? (await Model.create([docData], { session, ordered: true }))[0]
     : await Model.create(docData);
 
   await recordAudit(

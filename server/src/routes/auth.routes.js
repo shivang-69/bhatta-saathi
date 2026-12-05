@@ -115,6 +115,7 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
 
     const performCreation = async (session = null) => {
       const opts = session ? { session } : {};
+      const createOpts = session ? { session, ordered: true } : {};
       const [kiln] = await Kiln.create(
         [
           {
@@ -123,7 +124,7 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
             location,
           },
         ],
-        opts
+        createOpts
       );
 
       const [user] = await User.create(
@@ -136,7 +137,7 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
             displayMode,
           },
         ],
-        opts
+        createOpts
       );
 
       kiln.ownerUserId = user._id;
@@ -151,7 +152,7 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
             isActive: true,
           },
         ],
-        opts
+        createOpts
       );
 
       const refreshToken = signRefreshToken({ userId: user._id, familyId });

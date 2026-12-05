@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { MongoMemoryReplSet } = require('mongodb-memory-server');
 
 let mongoServer;
 
@@ -10,7 +10,9 @@ process.env.PIN_PEPPER = 'test-pin-pepper-secret';
 process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/bhatta_saathi_test';
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await MongoMemoryReplSet.create({
+    replSet: { count: 1, storageEngine: 'wiredTiger' },
+  });
   const uri = mongoServer.getUri();
   await mongoose.connect(uri);
 });

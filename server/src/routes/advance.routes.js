@@ -94,7 +94,7 @@ router.post('/', validate(createAdvanceSchema), async (req, res, next) => {
 
     await runAtomic(
       async (session) => {
-        const opts = session ? { session } : {};
+        const createOpts = session ? { session, ordered: true } : {};
         const [adv] = await Advance.create(
           [
             {
@@ -109,7 +109,7 @@ router.post('/', validate(createAdvanceSchema), async (req, res, next) => {
               createdBy: req.user._id,
             },
           ],
-          opts
+          createOpts
         );
         createdAdvance = adv;
 
@@ -128,7 +128,7 @@ router.post('/', validate(createAdvanceSchema), async (req, res, next) => {
               createdBy: req.user._id,
             },
           ],
-          opts
+          createOpts
         );
         createdTx = tx;
 
@@ -243,7 +243,7 @@ router.patch(
                 createdBy: req.user._id,
               },
             ],
-            opts
+            session ? { session, ordered: true } : {}
           );
           newTx = tx;
 

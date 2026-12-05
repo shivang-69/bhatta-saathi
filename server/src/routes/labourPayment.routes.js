@@ -102,7 +102,7 @@ router.post('/', validate(createLabourPaymentSchema), async (req, res, next) => 
 
     await runAtomic(
       async (session) => {
-        const opts = session ? { session } : {};
+        const createOpts = session ? { session, ordered: true } : {};
         const [payment] = await LabourPayment.create(
           [
             {
@@ -118,7 +118,7 @@ router.post('/', validate(createLabourPaymentSchema), async (req, res, next) => 
               createdBy: req.user._id,
             },
           ],
-          opts
+          createOpts
         );
         createdPayment = payment;
 
@@ -137,7 +137,7 @@ router.post('/', validate(createLabourPaymentSchema), async (req, res, next) => 
               createdBy: req.user._id,
             },
           ],
-          opts
+          createOpts
         );
         createdTx = tx;
 
@@ -241,7 +241,7 @@ router.patch(
                 createdBy: req.user._id,
               },
             ],
-            opts
+            session ? { session, ordered: true } : {}
           );
           newTx = tx;
 

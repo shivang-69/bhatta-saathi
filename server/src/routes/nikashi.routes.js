@@ -366,6 +366,7 @@ router.post('/bulk', validate(bulkNikashiSchema), async (req, res, next) => {
             });
           }
 
+          const createOpts = session ? { session, ordered: true } : {};
           const [entry] = await NikashiEntry.create(
             [
               {
@@ -385,7 +386,7 @@ router.post('/bulk', validate(bulkNikashiSchema), async (req, res, next) => {
                 createdBy: req.user._id,
               },
             ],
-            opts
+            createOpts
           );
           createdEntries.push(entry);
 
@@ -405,7 +406,7 @@ router.post('/bulk', validate(bulkNikashiSchema), async (req, res, next) => {
                   createdBy: req.user._id,
                 },
               ],
-              opts
+              createOpts
             );
             createdTxs.push(tx);
           }
@@ -572,7 +573,7 @@ router.patch(
                   createdBy: req.user._id,
                 },
               ],
-              opts
+              session ? { session, ordered: true } : {}
             );
             newTx = tx;
           }

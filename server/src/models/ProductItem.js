@@ -60,7 +60,7 @@ async function seedDefaultProductItems(kilnId, session = null) {
   }));
 
   if (session) {
-    await ProductItem.create(docs, { session });
+    await ProductItem.create(docs, { session, ordered: true });
   } else {
     await ProductItem.create(docs);
   }
