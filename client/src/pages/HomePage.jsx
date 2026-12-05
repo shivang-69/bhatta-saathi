@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame, Truck, Wallet, AlertCircle, Plus, ClipboardList, Layers, Tractor } from 'lucide-react';
+import { Flame, Truck, Wallet, AlertCircle, Plus, Layers, Tractor, PackageCheck, Trash2 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatIndianNumber, formatRupees } from '../utils/money';
@@ -13,6 +13,8 @@ export default function HomePage() {
 
   const [todayBricks, setTodayBricks] = useState(null);
   const [todayLoadedBricks, setTodayLoadedBricks] = useState(null);
+  const [todayUnloadedBricks, setTodayUnloadedBricks] = useState(null);
+  const [todayWastageBricks, setTodayWastageBricks] = useState(null);
   const [labourTotalPaise, setLabourTotalPaise] = useState(null);
 
   useEffect(() => {
@@ -25,6 +27,18 @@ export default function HomePage() {
     apiRequest('/kachi-bharayee/today-summary')
       .then((d) => {
         if (typeof d.totalBricks === 'number') setTodayLoadedBricks(d.totalBricks);
+      })
+      .catch(() => {});
+
+    apiRequest('/nikashi/today-summary')
+      .then((d) => {
+        if (typeof d.totalBricks === 'number') setTodayUnloadedBricks(d.totalBricks);
+      })
+      .catch(() => {});
+
+    apiRequest('/kharaba/today-summary')
+      .then((d) => {
+        if (typeof d.totalBricks === 'number') setTodayWastageBricks(d.totalBricks);
       })
       .catch(() => {});
 
@@ -66,23 +80,30 @@ export default function HomePage() {
           <BiText k="kachi.title" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-green-100" />
         </Link>
         <Link
-          to="/mitti/new"
-          className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm"
+          to="/nikashi/bulk"
+          className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-emerald-800 px-3 py-2 text-white shadow"
         >
-          <Tractor className="h-5 w-5 shrink-0 text-green-700" />
-          <BiText k="mitti.title" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-slate-500" />
+          <PackageCheck className="h-5 w-5 shrink-0" />
+          <BiText k="nikashi.title" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-emerald-100" />
         </Link>
         <Link
-          to="/pather"
-          className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm"
+          to="/kharaba/new"
+          className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl border-2 border-red-300 bg-red-50 px-3 py-2 text-red-900 shadow-sm"
         >
-          <ClipboardList className="h-5 w-5 shrink-0 text-green-700" />
-          <BiText k="pather.viewEntries" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-slate-500" />
+          <Trash2 className="h-5 w-5 shrink-0 text-red-700" />
+          <BiText k="kharaba.title" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-red-700" />
+        </Link>
+        <Link
+          to="/mitti/new"
+          className="col-span-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm"
+        >
+          <Tractor className="h-5 w-5 shrink-0 text-green-700" />
+          <BiText k="mitti.title" layout="inline" hiClassName="text-xs font-extrabold" enClassName="text-[10px] text-slate-500" />
         </Link>
       </div>
 
       <div className="grid grid-cols-1 gap-3.5">
-        <Link to="/pather/bulk" className="block">
+        <Link to="/pather" className="block">
           <StatCard
             titleKey="home.bricksMadeToday"
             subKey="vocab.pather"
@@ -99,6 +120,26 @@ export default function HomePage() {
             value={todayLoadedBricks !== null ? formatIndianNumber(todayLoadedBricks) : '—'}
             icon={Layers}
             tone="green"
+          />
+        </Link>
+
+        <Link to="/nikashi" className="block">
+          <StatCard
+            titleKey="nikashi.unloadedToday"
+            subKey="vocab.nikashi"
+            value={todayUnloadedBricks !== null ? formatIndianNumber(todayUnloadedBricks) : '—'}
+            icon={PackageCheck}
+            tone="green"
+          />
+        </Link>
+
+        <Link to="/kharaba" className="block">
+          <StatCard
+            titleKey="kharaba.wastageToday"
+            subKey="vocab.kharaba"
+            value={todayWastageBricks !== null ? formatIndianNumber(todayWastageBricks) : '—'}
+            icon={Trash2}
+            tone="red"
           />
         </Link>
 

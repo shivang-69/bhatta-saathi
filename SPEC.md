@@ -72,7 +72,8 @@ A mobile-first, installable PWA for Indian brick kiln (*bhatta*) owners and thei
 1. **Core, Auth, Membership, Audit & Shell** *(Done)*
 2. **Labour & Advances (`Labour`, `Advance`, `LabourPayment`, `Transaction` ledger)** *(Done — Phase 2A; salaried staff attendance, bulk payment, partial settlement/write-off, and cross-kiln defaulter search deferred)*
 3. **Production Part A — Pather (`ProductItem`, `PatherLocation`, `PatherEntry`)** *(Done — Phase 3A; integer `BigInt` half-up wages posting `pather_entry` credit `Transaction`s; pather balance deferred)*
-4. **Production Part B — Mitti/Sand & Kachi Bharayee (`MittiSource`, `MittiEntry`, `Gher`, `KachiBharayeeEntry`)** *(Done — Phase 3B; Mitti `quantityMilli` 1/1000 unit, summary grouped by `source x material x unit`, `KachiBharayeeEntry` posting `kachi_bharayee_entry` credit `Transaction`s; supplier ledger for Mitti, Jalayee, Nikashi, Kharaba, and stock postings deferred)*
+4. **Production Part B — Mitti/Sand & Kachi Bharayee (`MittiSource`, `MittiEntry`, `Gher`, `KachiBharayeeEntry`)** *(Done — Phase 3B; Mitti `quantityMilli` 1/1000 unit, summary grouped by `source x material x unit`, `KachiBharayeeEntry` posting `kachi_bharayee_entry` credit `Transaction`s; supplier ledger for Mitti deferred)*
+5. **Production Part C — Nikashi & Kharaba (`Chakka`, `NikashiEntry`, `KharabaEntry`)** *(Done — Phase 3C; `NikashiEntry` posting `nikashi_entry` credit `Transaction`s, largest-remainder integer `basisPoints` grade-percentage, `munshi` today/yesterday IST date rule; Jalayee, fuel records, stock postings from nikashi, pather/kiln balance, and dispatch deferred)*
 4. **Stock (`StockItem`)**
 5. **Parties, Sales & Purchases (`Party`, `Sale`, `Purchase`)**
 6. **Accounts & Common Ledger (`Transaction`)**
