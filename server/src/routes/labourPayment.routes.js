@@ -97,11 +97,11 @@ router.post('/', validate(createLabourPaymentSchema), async (req, res, next) => 
     }
 
     const { debitPaise, creditPaise } = buildDebitCredit(type, amountPaise);
-    let createdPayment;
-    let createdTx;
+    let fallbackCleanup = {};
 
-    await runAtomic(
+    const { createdPayment } = await runAtomic(
       async (session) => {
+        if (!session) fallbackCleanup = {};
         const createOpts = session ? { session, ordered: true } : {};
         const [payment] = await LabourPayment.create(
           [
@@ -120,7 +120,7 @@ router.post('/', validate(createLabourPaymentSchema), async (req, res, next) => 
           ],
           createOpts
         );
-        createdPayment = payment;
+        if (!session) fallbackCleanup.paymentId = payment._id;
 
         const [tx] = await Transaction.create(
           [
@@ -139,7 +139,7 @@ router.post('/', validate(createLabourPaymentSchema), async (req, res, next) => 
           ],
           createOpts
         );
-        createdTx = tx;
+        if (!session) fallbackCleanup.txId = tx._id;
 
         await recordAudit(
           {
@@ -153,10 +153,14 @@ router.post('/', validate(createLabourPaymentSchema), async (req, res, next) => 
           },
           session
         );
+
+        return { createdPayment: payment };
       },
       async () => {
-        if (createdTx?._id) await Transaction.deleteOne({ _id: createdTx._id });
-        if (createdPayment?._id) await LabourPayment.deleteOne({ _id: createdPayment._id });
+        if (fallbackCleanup.txId) await Transaction.deleteOne({ _id: fallbackCleanup.txId });
+        if (fallbackCleanup.paymentId) {
+          await LabourPayment.deleteOne({ _id: fallbackCleanup.paymentId });
+        }
       }
     );
 
@@ -196,15 +200,16 @@ router.patch(
       const nextNote = req.body.note ?? existing.note;
 
       const { debitPaise, creditPaise } = buildDebitCredit(nextType, nextAmount);
-      let newTx;
+      let fallbackCleanup = {};
       const oldTx = await Transaction.findOne({
         kilnId: req.kilnId,
         refType: existing.type,
         refId: existing._id,
       }).lean();
 
-      await runAtomic(
+      const { updatedPayment, newTx } = await runAtomic(
         async (session) => {
+          if (!session) fallbackCleanup = {};
           const opts = session ? { session } : {};
 
           await Transaction.updateOne(
@@ -219,12 +224,15 @@ router.patch(
             opts
           );
 
-          existing.type = nextType;
-          existing.amountPaise = nextAmount;
-          existing.entryDate = nextDate;
-          existing.mode = nextMode;
-          existing.note = nextNote;
-          await existing.save(opts);
+          const doc = await LabourPayment.findOne({ _id: existing._id, kilnId: req.kilnId }).session(
+            session || null
+          );
+          doc.type = nextType;
+          doc.amountPaise = nextAmount;
+          doc.entryDate = nextDate;
+          doc.mode = nextMode;
+          doc.note = nextNote;
+          await doc.save(opts);
 
           const [tx] = await Transaction.create(
             [
@@ -232,18 +240,18 @@ router.patch(
                 kilnId: req.kilnId,
                 entryDate: nextDate,
                 accountType: 'labour',
-                accountId: existing.labourId,
+                accountId: doc.labourId,
                 debitPaise,
                 creditPaise,
                 refType: nextType,
-                refId: existing._id,
+                refId: doc._id,
                 narration: nextNote || `${nextType} (${nextMode})`,
                 createdBy: req.user._id,
               },
             ],
             session ? { session, ordered: true } : {}
           );
-          newTx = tx;
+          if (!session) fallbackCleanup.newTxId = tx._id;
 
           await recordAudit(
             {
@@ -251,16 +259,18 @@ router.patch(
               actorId: req.user._id,
               action: 'update',
               entity: 'LabourPayment',
-              entityId: existing._id,
+              entityId: doc._id,
               before,
-              after: existing,
+              after: doc,
             },
             session
           );
+
+          return { updatedPayment: doc, newTx: tx };
         },
         async () => {
-          if (newTx?._id) {
-            await Transaction.deleteOne({ _id: newTx._id });
+          if (fallbackCleanup.newTxId) {
+            await Transaction.deleteOne({ _id: fallbackCleanup.newTxId });
           }
           if (oldTx?._id) {
             await Transaction.updateOne(
@@ -286,7 +296,7 @@ router.patch(
 
       return res.json({
         success: true,
-        data: { payment: existing, transactionId: newTx?._id },
+        data: { payment: updatedPayment, transactionId: newTx?._id },
       });
     } catch (err) {
       return next(err);
@@ -321,10 +331,13 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
         opts
       );
 
-      existing.isDeleted = true;
-      existing.deletedBy = req.user._id;
-      existing.deletedAt = new Date();
-      await existing.save(opts);
+      const doc = await LabourPayment.findOne({ _id: existing._id, kilnId: req.kilnId }).session(
+        session || null
+      );
+      doc.isDeleted = true;
+      doc.deletedBy = req.user._id;
+      doc.deletedAt = new Date();
+      await doc.save(opts);
 
       await recordAudit(
         {
@@ -332,9 +345,9 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
           actorId: req.user._id,
           action: 'soft_delete',
           entity: 'LabourPayment',
-          entityId: existing._id,
+          entityId: doc._id,
           before,
-          after: existing,
+          after: doc,
         },
         session
       );

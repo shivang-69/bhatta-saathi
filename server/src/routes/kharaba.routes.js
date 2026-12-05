@@ -10,7 +10,7 @@ const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
 const { validate } = require('../middleware/validate');
 const { createWithAudit, updateWithAudit, softDeleteWithAudit } = require('../services/audit.service');
-const { getTodayIST, validateEntryDateForRole } = require('../services/ledger.service');
+const { getTodayIST, runAtomic, validateEntryDateForRole } = require('../services/ledger.service');
 const { hashRequestPayload } = require('../utils/idempotency');
 const {
   createKharabaSchema,
@@ -181,21 +181,24 @@ router.post('/', validate(createKharabaSchema), async (req, res, next) => {
       }
     }
 
-    const entry = await createWithAudit(
-      KharabaEntry,
-      {
-        entryDate,
-        stage,
-        reason,
-        productItemId: item._id,
-        quantity,
-        gherId: gher ? gher._id : null,
-        note: note || '',
-        clientRequestId,
-        clientRequestHash: requestHash,
-        createdBy: req.user._id,
-      },
-      { kilnId: req.kilnId, actorId: req.user._id, entity: 'KharabaEntry' }
+    const entry = await runAtomic((session) =>
+      createWithAudit(
+        KharabaEntry,
+        {
+          entryDate,
+          stage,
+          reason,
+          productItemId: item._id,
+          quantity,
+          gherId: gher ? gher._id : null,
+          note: note || '',
+          clientRequestId,
+          clientRequestHash: requestHash,
+          createdBy: req.user._id,
+        },
+        { kilnId: req.kilnId, actorId: req.user._id, entity: 'KharabaEntry' },
+        session
+      )
     );
 
     return res.status(201).json({
@@ -244,11 +247,14 @@ router.patch(
         if (!gher) throw new AppError('Active gher not found', 400, 'INVALID_GHER');
       }
 
-      const updated = await updateWithAudit(
-        KharabaEntry,
-        { _id: req.params.id },
-        req.body,
-        { kilnId: req.kilnId, actorId: req.user._id, entity: 'KharabaEntry' }
+      const updated = await runAtomic((session) =>
+        updateWithAudit(
+          KharabaEntry,
+          { _id: req.params.id },
+          req.body,
+          { kilnId: req.kilnId, actorId: req.user._id, entity: 'KharabaEntry' },
+          session
+        )
       );
       if (!updated) throw new AppError('Kharaba entry not found', 404, 'NOT_FOUND');
 
@@ -267,10 +273,13 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       throw new AppError('Invalid kharaba ID', 400, 'INVALID_ID');
     }
-    const deleted = await softDeleteWithAudit(
-      KharabaEntry,
-      { _id: req.params.id },
-      { kilnId: req.kilnId, actorId: req.user._id, entity: 'KharabaEntry' }
+    const deleted = await runAtomic((session) =>
+      softDeleteWithAudit(
+        KharabaEntry,
+        { _id: req.params.id },
+        { kilnId: req.kilnId, actorId: req.user._id, entity: 'KharabaEntry' },
+        session
+      )
     );
     if (!deleted) throw new AppError('Kharaba entry not found', 404, 'NOT_FOUND');
     return res.json({ success: true, data: { deleted: true } });

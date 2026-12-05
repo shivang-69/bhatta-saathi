@@ -9,7 +9,7 @@ const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
 const { validate } = require('../middleware/validate');
 const { createWithAudit, updateWithAudit, softDeleteWithAudit } = require('../services/audit.service');
-const { getTodayIST, validateEntryDateForRole } = require('../services/ledger.service');
+const { getTodayIST, runAtomic, validateEntryDateForRole } = require('../services/ledger.service');
 const { hashRequestPayload } = require('../utils/idempotency');
 const {
   parseQuantityToMilli,
@@ -152,21 +152,24 @@ router.post('/', validate(createMittiEntrySchema), async (req, res, next) => {
       }
     }
 
-    const entry = await createWithAudit(
-      MittiEntry,
-      {
-        entryDate,
-        mittiSourceId: source._id,
-        materialType,
-        quantityMilli,
-        unit,
-        costPaise: req.role === 'munshi' ? null : costPaise ?? null,
-        note: note || '',
-        clientRequestId,
-        clientRequestHash: requestHash,
-        createdBy: req.user._id,
-      },
-      { kilnId: req.kilnId, actorId: req.user._id, entity: 'MittiEntry' }
+    const entry = await runAtomic((session) =>
+      createWithAudit(
+        MittiEntry,
+        {
+          entryDate,
+          mittiSourceId: source._id,
+          materialType,
+          quantityMilli,
+          unit,
+          costPaise: req.role === 'munshi' ? null : costPaise ?? null,
+          note: note || '',
+          clientRequestId,
+          clientRequestHash: requestHash,
+          createdBy: req.user._id,
+        },
+        { kilnId: req.kilnId, actorId: req.user._id, entity: 'MittiEntry' },
+        session
+      )
     );
 
     return res.status(201).json({
@@ -211,11 +214,14 @@ router.patch(
         delete updates.quantity;
       }
 
-      const updated = await updateWithAudit(
-        MittiEntry,
-        { _id: req.params.id },
-        updates,
-        { kilnId: req.kilnId, actorId: req.user._id, entity: 'MittiEntry' }
+      const updated = await runAtomic((session) =>
+        updateWithAudit(
+          MittiEntry,
+          { _id: req.params.id },
+          updates,
+          { kilnId: req.kilnId, actorId: req.user._id, entity: 'MittiEntry' },
+          session
+        )
       );
       if (!updated) throw new AppError('Mitti entry not found', 404, 'NOT_FOUND');
 
@@ -234,10 +240,13 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       throw new AppError('Invalid mitti entry ID', 400, 'INVALID_ID');
     }
-    const deleted = await softDeleteWithAudit(
-      MittiEntry,
-      { _id: req.params.id },
-      { kilnId: req.kilnId, actorId: req.user._id, entity: 'MittiEntry' }
+    const deleted = await runAtomic((session) =>
+      softDeleteWithAudit(
+        MittiEntry,
+        { _id: req.params.id },
+        { kilnId: req.kilnId, actorId: req.user._id, entity: 'MittiEntry' },
+        session
+      )
     );
     if (!deleted) throw new AppError('Mitti entry not found', 404, 'NOT_FOUND');
     return res.json({ success: true, data: { deleted: true } });

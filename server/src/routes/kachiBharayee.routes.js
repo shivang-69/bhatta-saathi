@@ -256,22 +256,20 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
       }
     }
 
-    const createdEntries = [];
-    const createdTxs = [];
-    const baseWarningsCount = warnings.length;
+    let fallbackCleanup = { entryIds: [], txIds: [] };
 
-    await runAtomic(
+    const { createdEntries, txWarnings } = await runAtomic(
       async (session) => {
-        createdEntries.length = 0;
-        createdTxs.length = 0;
-        warnings.length = baseWarningsCount;
+        if (!session) fallbackCleanup = { entryIds: [], txIds: [] };
+        const localEntries = [];
+        const localWarnings = [];
         const opts = session ? { session } : {};
         const seenLaboursInRequest = new Set();
 
         for (let idx = 0; idx < nonEmptyRows.length; idx += 1) {
           const row = nonEmptyRows[idx];
           if (row.clientRequestId && existingByReqId.has(row.clientRequestId)) {
-            createdEntries.push(existingByReqId.get(row.clientRequestId));
+            localEntries.push(existingByReqId.get(row.clientRequestId));
             continue;
           }
 
@@ -304,7 +302,7 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
           }
 
           if (seenLaboursInRequest.has(String(labour._id))) {
-            warnings.push({
+            localWarnings.push({
               code: 'DUPLICATE_KACHI_ENTRY',
               reason: 'same_request',
               labourId: String(labour._id),
@@ -320,7 +318,7 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
               productItemId: item._id,
             }).session(session || null);
             if (existingSameDay) {
-              warnings.push({
+              localWarnings.push({
                 code: 'DUPLICATE_KACHI_ENTRY',
                 reason: 'already_exists',
                 labourId: String(labour._id),
@@ -347,7 +345,7 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
             }
             wagePaise = computePerThousandWagePaise(row.quantity, ratePerThousandPaise);
           } else {
-            warnings.push({
+            localWarnings.push({
               code: 'NON_PER_THOUSAND_LABOUR',
               labourId: String(labour._id),
               labourName: labour.name,
@@ -376,7 +374,8 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
             ],
             createOpts
           );
-          createdEntries.push(entry);
+          localEntries.push(entry);
+          if (!session) fallbackCleanup.entryIds.push(entry._id);
 
           if (labour.wageType === 'per_thousand' && wagePaise > 0) {
             const [tx] = await Transaction.create(
@@ -396,7 +395,7 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
               ],
               createOpts
             );
-            createdTxs.push(tx);
+            if (!session) fallbackCleanup.txIds.push(tx._id);
           }
 
           await recordAudit(
@@ -412,15 +411,14 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
             session
           );
         }
+        return { createdEntries: localEntries, txWarnings: localWarnings };
       },
       async () => {
-        for (const tx of createdTxs) {
-          await Transaction.deleteOne({ _id: tx._id });
+        for (const txId of fallbackCleanup.txIds) {
+          await Transaction.deleteOne({ _id: txId });
         }
-        for (const entry of createdEntries) {
-          if (!existingByReqId.has(entry.clientRequestId)) {
-            await KachiBharayeeEntry.deleteOne({ _id: entry._id });
-          }
+        for (const entryId of fallbackCleanup.entryIds) {
+          await KachiBharayeeEntry.deleteOne({ _id: entryId });
         }
       }
     );
@@ -429,7 +427,7 @@ router.post('/bulk', validate(bulkKachiEntrySchema), async (req, res, next) => {
       success: true,
       data: {
         entries: createdEntries.map((d) => formatEntryForRole(d, req.role)),
-        warnings,
+        warnings: [...warnings, ...txWarnings],
       },
     });
   } catch (err) {
@@ -514,9 +512,10 @@ router.patch(
         refId: existing._id,
       }).lean();
 
-      let newTx;
-      await runAtomic(
+      let fallbackCleanup = {};
+      const { updatedEntry } = await runAtomic(
         async (session) => {
+          if (!session) fallbackCleanup = {};
           const opts = session ? { session } : {};
           if (oldTx) {
             await Transaction.updateOne(
@@ -526,16 +525,20 @@ router.patch(
             );
           }
 
-          existing.entryDate = nextDate;
-          existing.labourId = labour._id;
-          existing.agentId = labour.agentId || null;
-          existing.gherId = gher._id;
-          existing.productItemId = item._id;
-          existing.quantity = nextQty;
-          existing.ratePerThousandPaise = nextRate;
-          existing.wagePaise = nextWage;
-          if (req.body.note !== undefined) existing.note = req.body.note;
-          await existing.save(opts);
+          const doc = await KachiBharayeeEntry.findOne({
+            _id: existing._id,
+            kilnId: req.kilnId,
+          }).session(session || null);
+          doc.entryDate = nextDate;
+          doc.labourId = labour._id;
+          doc.agentId = labour.agentId || null;
+          doc.gherId = gher._id;
+          doc.productItemId = item._id;
+          doc.quantity = nextQty;
+          doc.ratePerThousandPaise = nextRate;
+          doc.wagePaise = nextWage;
+          if (req.body.note !== undefined) doc.note = req.body.note;
+          await doc.save(opts);
 
           if (labour.wageType === 'per_thousand' && nextWage > 0) {
             const [tx] = await Transaction.create(
@@ -548,14 +551,14 @@ router.patch(
                   debitPaise: 0,
                   creditPaise: nextWage,
                   refType: 'kachi_bharayee_entry',
-                  refId: existing._id,
+                  refId: doc._id,
                   narration: `Kachi Bharayee: ${nextQty} bricks (${gher.name})`,
                   createdBy: req.user._id,
                 },
               ],
               session ? { session, ordered: true } : {}
             );
-            newTx = tx;
+            if (!session) fallbackCleanup.newTxId = tx._id;
           }
 
           await recordAudit(
@@ -564,15 +567,17 @@ router.patch(
               actorId: req.user._id,
               action: 'update',
               entity: 'KachiBharayeeEntry',
-              entityId: existing._id,
+              entityId: doc._id,
               before,
-              after: existing,
+              after: doc,
             },
             session
           );
+
+          return { updatedEntry: doc };
         },
         async () => {
-          if (newTx?._id) await Transaction.deleteOne({ _id: newTx._id });
+          if (fallbackCleanup.newTxId) await Transaction.deleteOne({ _id: fallbackCleanup.newTxId });
           if (oldTx?._id) {
             await Transaction.updateOne(
               { _id: oldTx._id, kilnId: req.kilnId },
@@ -602,7 +607,7 @@ router.patch(
       return res.json({
         success: true,
         data: {
-          entry: formatEntryForRole(existing, req.role),
+          entry: formatEntryForRole(updatedEntry, req.role),
           warnings,
         },
       });
@@ -629,10 +634,14 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
         opts
       );
 
-      existing.isDeleted = true;
-      existing.deletedBy = req.user._id;
-      existing.deletedAt = new Date();
-      await existing.save(opts);
+      const doc = await KachiBharayeeEntry.findOne({
+        _id: existing._id,
+        kilnId: req.kilnId,
+      }).session(session || null);
+      doc.isDeleted = true;
+      doc.deletedBy = req.user._id;
+      doc.deletedAt = new Date();
+      await doc.save(opts);
 
       await recordAudit(
         {
@@ -640,9 +649,9 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
           actorId: req.user._id,
           action: 'soft_delete',
           entity: 'KachiBharayeeEntry',
-          entityId: existing._id,
+          entityId: doc._id,
           before,
-          after: existing,
+          after: doc,
         },
         session
       );

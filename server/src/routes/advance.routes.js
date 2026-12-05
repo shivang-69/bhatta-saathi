@@ -89,11 +89,11 @@ router.post('/', validate(createAdvanceSchema), async (req, res, next) => {
       throw new AppError('Labour not found', 404, 'NOT_FOUND');
     }
 
-    let createdAdvance;
-    let createdTx;
+    let fallbackCleanup = {};
 
-    await runAtomic(
+    const { createdAdvance } = await runAtomic(
       async (session) => {
+        if (!session) fallbackCleanup = {};
         const createOpts = session ? { session, ordered: true } : {};
         const [adv] = await Advance.create(
           [
@@ -111,7 +111,7 @@ router.post('/', validate(createAdvanceSchema), async (req, res, next) => {
           ],
           createOpts
         );
-        createdAdvance = adv;
+        if (!session) fallbackCleanup.advanceId = adv._id;
 
         const [tx] = await Transaction.create(
           [
@@ -130,7 +130,7 @@ router.post('/', validate(createAdvanceSchema), async (req, res, next) => {
           ],
           createOpts
         );
-        createdTx = tx;
+        if (!session) fallbackCleanup.txId = tx._id;
 
         await recordAudit(
           {
@@ -144,10 +144,12 @@ router.post('/', validate(createAdvanceSchema), async (req, res, next) => {
           },
           session
         );
+
+        return { createdAdvance: adv };
       },
       async () => {
-        if (createdTx?._id) await Transaction.deleteOne({ _id: createdTx._id });
-        if (createdAdvance?._id) await Advance.deleteOne({ _id: createdAdvance._id });
+        if (fallbackCleanup.txId) await Transaction.deleteOne({ _id: fallbackCleanup.txId });
+        if (fallbackCleanup.advanceId) await Advance.deleteOne({ _id: fallbackCleanup.advanceId });
       }
     );
 
@@ -199,15 +201,16 @@ router.patch(
       const nextMode = req.body.mode ?? existing.mode;
       const nextNote = req.body.note ?? existing.note;
 
-      let newTx;
+      let fallbackCleanup = {};
       const oldTx = await Transaction.findOne({
         kilnId: req.kilnId,
         refType: 'advance',
         refId: existing._id,
       }).lean();
 
-      await runAtomic(
+      const { updatedAdvance, newTx } = await runAtomic(
         async (session) => {
+          if (!session) fallbackCleanup = {};
           const opts = session ? { session } : {};
 
           await Transaction.updateOne(
@@ -222,11 +225,14 @@ router.patch(
             opts
           );
 
-          existing.amountPaise = nextAmount;
-          existing.entryDate = nextDate;
-          existing.mode = nextMode;
-          existing.note = nextNote;
-          await existing.save(opts);
+          const doc = await Advance.findOne({ _id: existing._id, kilnId: req.kilnId }).session(
+            session || null
+          );
+          doc.amountPaise = nextAmount;
+          doc.entryDate = nextDate;
+          doc.mode = nextMode;
+          doc.note = nextNote;
+          await doc.save(opts);
 
           const [tx] = await Transaction.create(
             [
@@ -234,18 +240,18 @@ router.patch(
                 kilnId: req.kilnId,
                 entryDate: nextDate,
                 accountType: 'labour',
-                accountId: existing.labourId,
+                accountId: doc.labourId,
                 debitPaise: nextAmount,
                 creditPaise: 0,
                 refType: 'advance',
-                refId: existing._id,
+                refId: doc._id,
                 narration: nextNote || `Advance (${nextMode})`,
                 createdBy: req.user._id,
               },
             ],
             session ? { session, ordered: true } : {}
           );
-          newTx = tx;
+          if (!session) fallbackCleanup.newTxId = tx._id;
 
           await recordAudit(
             {
@@ -253,16 +259,18 @@ router.patch(
               actorId: req.user._id,
               action: 'update',
               entity: 'Advance',
-              entityId: existing._id,
+              entityId: doc._id,
               before,
-              after: existing,
+              after: doc,
             },
             session
           );
+
+          return { updatedAdvance: doc, newTx: tx };
         },
         async () => {
-          if (newTx?._id) {
-            await Transaction.deleteOne({ _id: newTx._id });
+          if (fallbackCleanup.newTxId) {
+            await Transaction.deleteOne({ _id: fallbackCleanup.newTxId });
           }
           if (oldTx?._id) {
             await Transaction.updateOne(
@@ -287,7 +295,7 @@ router.patch(
 
       return res.json({
         success: true,
-        data: { advance: existing, transactionId: newTx?._id },
+        data: { advance: updatedAdvance, transactionId: newTx?._id },
       });
     } catch (err) {
       return next(err);
@@ -322,10 +330,13 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
         opts
       );
 
-      existing.isDeleted = true;
-      existing.deletedBy = req.user._id;
-      existing.deletedAt = new Date();
-      await existing.save(opts);
+      const doc = await Advance.findOne({ _id: existing._id, kilnId: req.kilnId }).session(
+        session || null
+      );
+      doc.isDeleted = true;
+      doc.deletedBy = req.user._id;
+      doc.deletedAt = new Date();
+      await doc.save(opts);
 
       await recordAudit(
         {
@@ -333,9 +344,9 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
           actorId: req.user._id,
           action: 'soft_delete',
           entity: 'Advance',
-          entityId: existing._id,
+          entityId: doc._id,
           before,
-          after: existing,
+          after: doc,
         },
         session
       );

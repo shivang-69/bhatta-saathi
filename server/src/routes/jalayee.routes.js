@@ -11,7 +11,7 @@ const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
 const { validate } = require('../middleware/validate');
 const { createWithAudit, updateWithAudit, softDeleteWithAudit } = require('../services/audit.service');
-const { getTodayIST, validateEntryDateForRole } = require('../services/ledger.service');
+const { getTodayIST, runAtomic, validateEntryDateForRole } = require('../services/ledger.service');
 const { hashRequestPayload } = require('../utils/idempotency');
 const { parseQuantityToMilli } = require('../validators/kachiMitti.validator');
 const { createJalayeeSchema, updateJalayeeSchema } = require('../validators/jalayee.validator');
@@ -250,23 +250,26 @@ router.post('/', validate(createJalayeeSchema), async (req, res, next) => {
       warnings.push({ code: 'GHER_ALREADY_COMPLETED_TODAY', gherId: String(gher._id) });
     }
 
-    const entry = await createWithAudit(
-      JalayeeEntry,
-      {
-        entryDate,
-        gherId: gher._id,
-        labourId: labour ? labour._id : null,
-        fuelTypeId: fuelType._id,
-        fuelQuantityMilli,
-        fuelUnit,
-        fuelCostPaise: req.role === 'munshi' ? null : fuelCostPaise ?? null,
-        stage,
-        note: note || '',
-        clientRequestId,
-        clientRequestHash: requestHash,
-        createdBy: req.user._id,
-      },
-      { kilnId: req.kilnId, actorId: req.user._id, entity: 'JalayeeEntry' }
+    const entry = await runAtomic((session) =>
+      createWithAudit(
+        JalayeeEntry,
+        {
+          entryDate,
+          gherId: gher._id,
+          labourId: labour ? labour._id : null,
+          fuelTypeId: fuelType._id,
+          fuelQuantityMilli,
+          fuelUnit,
+          fuelCostPaise: req.role === 'munshi' ? null : fuelCostPaise ?? null,
+          stage,
+          note: note || '',
+          clientRequestId,
+          clientRequestHash: requestHash,
+          createdBy: req.user._id,
+        },
+        { kilnId: req.kilnId, actorId: req.user._id, entity: 'JalayeeEntry' },
+        session
+      )
     );
 
     return res.status(201).json({
@@ -336,11 +339,14 @@ router.patch(
         );
       }
 
-      const updated = await updateWithAudit(
-        JalayeeEntry,
-        { _id: req.params.id },
-        updates,
-        { kilnId: req.kilnId, actorId: req.user._id, entity: 'JalayeeEntry' }
+      const updated = await runAtomic((session) =>
+        updateWithAudit(
+          JalayeeEntry,
+          { _id: req.params.id },
+          updates,
+          { kilnId: req.kilnId, actorId: req.user._id, entity: 'JalayeeEntry' },
+          session
+        )
       );
 
       return res.json({
@@ -358,10 +364,13 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       throw new AppError('Invalid jalayee ID', 400, 'INVALID_ID');
     }
-    const deleted = await softDeleteWithAudit(
-      JalayeeEntry,
-      { _id: req.params.id },
-      { kilnId: req.kilnId, actorId: req.user._id, entity: 'JalayeeEntry' }
+    const deleted = await runAtomic((session) =>
+      softDeleteWithAudit(
+        JalayeeEntry,
+        { _id: req.params.id },
+        { kilnId: req.kilnId, actorId: req.user._id, entity: 'JalayeeEntry' },
+        session
+      )
     );
     if (!deleted) throw new AppError('Jalayee entry not found', 404, 'NOT_FOUND');
     return res.json({ success: true, data: { deleted: true } });

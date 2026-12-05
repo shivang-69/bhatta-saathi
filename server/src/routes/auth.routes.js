@@ -110,9 +110,7 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
     const passwordHash = password ? await hashPassword(password) : null;
     const familyId = crypto.randomUUID();
 
-    let createdKiln;
-    let createdUser;
-    let createdMembership;
+    let fallbackCleanup = {};
 
     const performCreation = async (session = null) => {
       const opts = session ? { session } : {};
@@ -127,6 +125,7 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
         ],
         createOpts
       );
+      if (!session) fallbackCleanup.kilnId = kiln._id;
 
       const [user] = await User.create(
         [
@@ -140,6 +139,7 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
         ],
         createOpts
       );
+      if (!session) fallbackCleanup.userId = user._id;
 
       kiln.ownerUserId = user._id;
       await kiln.save(opts);
@@ -155,6 +155,7 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
         ],
         createOpts
       );
+      if (!session) fallbackCleanup.membershipId = membership._id;
 
       const refreshToken = signRefreshToken({ userId: user._id, familyId });
       pushCappedRefreshToken(user, refreshToken, familyId);
@@ -189,17 +190,19 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
       await seedDefaultProductItems(kiln._id, session);
       await seedDefaultFuelTypes(kiln._id, session);
 
-      createdKiln = kiln;
-      createdUser = user;
-      createdMembership = membership;
-      return refreshToken;
+      return {
+        createdKiln: kiln,
+        createdUser: user,
+        createdMembership: membership,
+        refreshToken,
+      };
     };
 
-    let refreshToken;
+    let result;
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
-        refreshToken = await performCreation(session);
+        result = await performCreation(session);
       });
     } catch (txErr) {
       if (!isTransactionUnsupportedError(txErr)) {
@@ -207,22 +210,25 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
       }
       // Fallback for standalone MongoDB (e.g. local dev / test) with compensating cleanup
       try {
-        refreshToken = await performCreation(null);
+        fallbackCleanup = {};
+        result = await performCreation(null);
       } catch (fallbackErr) {
-        if (createdMembership?._id) {
-          await Membership.deleteOne({ _id: createdMembership._id }).catch(() => {});
+        if (fallbackCleanup.membershipId) {
+          await Membership.deleteOne({ _id: fallbackCleanup.membershipId }).catch(() => {});
         }
-        if (createdUser?._id) {
-          await User.deleteOne({ _id: createdUser._id }).catch(() => {});
+        if (fallbackCleanup.userId) {
+          await User.deleteOne({ _id: fallbackCleanup.userId }).catch(() => {});
         }
-        if (createdKiln?._id) {
-          await Kiln.deleteOne({ _id: createdKiln._id }).catch(() => {});
+        if (fallbackCleanup.kilnId) {
+          await Kiln.deleteOne({ _id: fallbackCleanup.kilnId }).catch(() => {});
         }
         throw fallbackErr;
       }
     } finally {
       await session.endSession();
     }
+
+    const { createdKiln, createdUser, createdMembership, refreshToken } = result;
 
     const accessToken = signAccessToken({
       userId: createdUser._id,

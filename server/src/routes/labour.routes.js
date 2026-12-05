@@ -388,11 +388,11 @@ router.post(
 
       const entryDate = req.body.entryDate || getTodayIST();
       const absAmount = Math.abs(balancePaise);
-      let createdPayment;
-      let createdTx;
+      let fallbackCleanup = {};
 
-      await runAtomic(
+      const { createdPayment } = await runAtomic(
         async (session) => {
+          if (!session) fallbackCleanup = {};
           const opts = session ? { session } : {};
           const createOpts = session ? { session, ordered: true } : {};
           const [payment] = await LabourPayment.create(
@@ -411,7 +411,7 @@ router.post(
             ],
             createOpts
           );
-          createdPayment = payment;
+          if (!session) fallbackCleanup.paymentId = payment._id;
 
           const [tx] = await Transaction.create(
             [
@@ -430,11 +430,14 @@ router.post(
             ],
             createOpts
           );
-          createdTx = tx;
+          if (!session) fallbackCleanup.txId = tx._id;
 
-          const beforeLabour = labour.toObject({ depopulate: true });
-          labour.lastSettledAt = new Date();
-          await labour.save(opts);
+          const freshLabour = await Labour.findOne({ _id: labour._id, kilnId: req.kilnId }).session(
+            session || null
+          );
+          const beforeLabour = freshLabour.toObject({ depopulate: true });
+          freshLabour.lastSettledAt = new Date();
+          await freshLabour.save(opts);
 
           await recordAudit(
             {
@@ -455,16 +458,20 @@ router.post(
               actorId: req.user._id,
               action: 'update',
               entity: 'Labour',
-              entityId: labour._id,
+              entityId: freshLabour._id,
               before: beforeLabour,
-              after: labour,
+              after: freshLabour,
             },
             session
           );
+
+          return { createdPayment: payment };
         },
         async () => {
-          if (createdTx?._id) await Transaction.deleteOne({ _id: createdTx._id });
-          if (createdPayment?._id) await LabourPayment.deleteOne({ _id: createdPayment._id });
+          if (fallbackCleanup.txId) await Transaction.deleteOne({ _id: fallbackCleanup.txId });
+          if (fallbackCleanup.paymentId) {
+            await LabourPayment.deleteOne({ _id: fallbackCleanup.paymentId });
+          }
         }
       );
 
