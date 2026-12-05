@@ -35,6 +35,12 @@ import FuelTypeMastersPage from './pages/FuelTypeMastersPage';
 import StockSummaryPage from './pages/StockSummaryPage';
 import StockLedgerPage from './pages/StockLedgerPage';
 import StockAdjustPage from './pages/StockAdjustPage';
+import PartyListPage from './pages/PartyListPage';
+import PartyDetailPage from './pages/PartyDetailPage';
+import PartyPaymentPage from './pages/PartyPaymentPage';
+import SaleListPage from './pages/SaleListPage';
+import SaleEntryPage from './pages/SaleEntryPage';
+import SaleReportsPage from './pages/SaleReportsPage';
 
 const FINANCE_ROLES = ['owner', 'accountant'];
 
@@ -178,6 +184,54 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={FINANCE_ROLES}>
                     <StockAdjustPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/parties"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <PartyListPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/parties/:id"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <PartyDetailPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/parties/:id/payment"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <PartyPaymentPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/sales"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <SaleListPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/sales/new"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <SaleEntryPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/sales/reports"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <SaleReportsPage />
                   </ProtectedRoute>
                 }
               />

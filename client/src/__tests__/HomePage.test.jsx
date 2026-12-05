@@ -22,6 +22,12 @@ describe('HomePage role-based layout', () => {
       if (path === '/labour/summary') {
         return Promise.resolve({ totalAdvancesOutstandingPaise: 50000 });
       }
+      if (path === '/reports/sales/daily') {
+        return Promise.resolve({ totals: { totalPaise: 150000 } });
+      }
+      if (path === '/parties/summary') {
+        return Promise.resolve({ totalReceivablePaise: 80000 });
+      }
       return Promise.resolve({});
     });
   });
@@ -46,9 +52,11 @@ describe('HomePage role-based layout', () => {
     expect(screen.getByText('मज़दूरों की पेशगी')).toBeInTheDocument();
     expect(screen.getByText('पेशगी दें')).toBeInTheDocument();
 
-    // Removed placeholder cards
-    expect(screen.queryByText('Sold today')).not.toBeInTheDocument();
-    expect(screen.queryByText('Pending money')).not.toBeInTheDocument();
+    // Real Sold today and Pending money cards for owner
+    expect(screen.getByText('Sold today')).toBeInTheDocument();
+    expect(screen.getByText('Pending Money')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('₹ 1,500')).toBeInTheDocument());
+    expect(screen.getByText('₹ 800')).toBeInTheDocument();
   });
 
   it('munshi sees production summary cards and entry buttons with zero money cards or ₹ text', async () => {

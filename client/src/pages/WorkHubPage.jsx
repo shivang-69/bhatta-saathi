@@ -34,6 +34,9 @@ export default function WorkHubPage() {
     { to: '/nikashi/reports', key: 'nikashi.reportsTitle' },
     { to: '/jalayee/reports', key: 'jalayee.reportsTitle' },
     { to: '/stock', key: 'stock.title' },
+    { to: '/sales', key: 'sales.title' },
+    { to: '/parties', key: 'parties.title' },
+    { to: '/sales/reports', key: 'sales.reportsTitle' },
   ];
 
   const masterLinks = [

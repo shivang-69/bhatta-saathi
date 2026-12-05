@@ -9,6 +9,7 @@ import {
   PackageCheck,
   Trash2,
   Boxes,
+  ShoppingCart,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -28,6 +29,8 @@ export default function HomePage() {
   const [todayJalayee, setTodayJalayee] = useState(null);
   const [labourTotalPaise, setLabourTotalPaise] = useState(null);
   const [stockTotals, setStockTotals] = useState(null);
+  const [soldTodayPaise, setSoldTodayPaise] = useState(null);
+  const [pendingMoneyPaise, setPendingMoneyPaise] = useState(null);
 
   useEffect(() => {
     apiRequest('/pather-entries/today-summary')
@@ -72,6 +75,22 @@ export default function HomePage() {
       apiRequest('/stock/summary')
         .then((d) => {
           if (d?.totals) setStockTotals(d.totals);
+        })
+        .catch(() => {});
+
+      apiRequest('/reports/sales/daily')
+        .then((d) => {
+          if (typeof d?.totals?.totalPaise === 'number') {
+            setSoldTodayPaise(d.totals.totalPaise);
+          }
+        })
+        .catch(() => {});
+
+      apiRequest('/parties/summary')
+        .then((d) => {
+          if (typeof d?.totalReceivablePaise === 'number') {
+            setPendingMoneyPaise(d.totalReceivablePaise);
+          }
         })
         .catch(() => {});
     }
@@ -190,6 +209,27 @@ export default function HomePage() {
               tone={stockTotals && stockTotals.pakka < 0 ? 'red' : 'green'}
             />
           </Link>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link to="/sales" className="block">
+              <StatCard
+                compact
+                titleKey="sales.soldToday"
+                value={soldTodayPaise !== null ? formatRupees(soldTodayPaise) : '₹ —'}
+                icon={ShoppingCart}
+                tone="green"
+              />
+            </Link>
+            <Link to="/parties" className="block">
+              <StatCard
+                compact
+                titleKey="parties.pendingMoney"
+                value={pendingMoneyPaise !== null ? formatRupees(pendingMoneyPaise) : '₹ —'}
+                icon={Wallet}
+                tone={pendingMoneyPaise > 0 ? 'red' : 'green'}
+              />
+            </Link>
+          </div>
         </div>
       )}
 
