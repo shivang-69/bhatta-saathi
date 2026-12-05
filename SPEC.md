@@ -86,7 +86,14 @@ A mobile-first, installable PWA for Indian brick kiln (*bhatta*) owners and thei
    - Partial unique index on `(kilnId, refType, refId)` where `movementType = "production"` and `isDeleted = false` prevents duplicate active movements on retries/rebuilds.
    - Negative stock is allowed (out-of-order entries) with non-blocking warnings (`STOCK_NEGATIVE` with balance for `owner`/`accountant`; generic `STOCK_CHECK_NEEDED` without quantities/balances for `munshi`).
    - Manual `opening` / `adjustment` movements require `owner`/`accountant`, non-zero integer `quantity`, and mandatory `reason`. `POST /stock/rebuild` (`owner`-only) reconciles production movements in ~200-item batches via diff without touching manual movements.
-   - *Deferred*: sale reducing pakka stock, fuel/raw-material stock, pather balance, location-wise kacha stock, stock valuation in rupees.
+   - *Deferred*: sale reducing pakka stock *(now done in Phase 5A)*, fuel/raw-material stock, pather balance, location-wise kacha stock, stock valuation in rupees.
+8. **Party Ledger, Sale & Party Receipts (`Party`, `Sale`, `PartyPayment`)** *(Done — Phase 5A)*
+   - Bricks are sold at a `ratePerThousandPaise` rate (`rateUnit = per_thousand` only; trolley/truck pricing deferred). Line amounts and totals are computed server-side using shared integer round-half-up arithmetic (`BigInt`).
+   - One `Transaction` ledger (`accountType = 'party'`) covers both advance-paying and credit customers: `balance = openingBalancePaise + sum(debit) - sum(credit)`. Positive (`> 0`) = party owes us (receivable, red); negative (`< 0`) = we hold their advance (green). Sale posts DEBIT; receipt posts CREDIT; refund posts DEBIT.
+   - Each sale atomically writes `Sale`, party DEBIT `Transaction`, optional linked `PartyPayment` (`receipt` for `receivedNowPaise`) + CREDIT `Transaction`, negative `pakka` `StockMovement`s (`refType = 'sale_line'`, `refId = line._id`), and `AuditLog`s in ONE `runAtomic` callback. `POST /stock/rebuild` leaves `sale_line` movements untouched.
+   - Only `owner` and `accountant` can create/view parties, sales, receipts, and sale reports (`munshi` receives `403`; money-free dispatch slip deferred).
+   - Default `"नकद ग्राहक / Cash customer"` party is seeded at kiln registration and via owner-only idempotent `POST /parties/seed-default` (never on read).
+   - *Deferred*: purchase, order booking, vehicle P&L, agent commission, GST/e-way bill, invoice PDF/printing, kharaba-during-sale, and munshi dispatch slips.
 5. **Parties, Sales & Purchases (`Party`, `Sale`, `Purchase`)**
 6. **Accounts & Common Ledger (`Transaction`)**
 7. **Reports & Owner Dashboard**

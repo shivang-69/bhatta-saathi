@@ -33,13 +33,13 @@ All UI is bilingual (Hindi main + English sub). Mark [x] when done.
 ## Phase 4 — Stock & parties
 - [x] Stock: kacha and pakka separate, grade/item-wise, stack (chakka)-wise, stock ledger, opening/adjustments, and rebuild *(location-wise kacha stock, sale reducing pakka stock, pather balance, and rupee valuation deferred)*
 - [ ] Raw material stock (coal, sand, etc.) with requirement/low-stock estimate
-- [ ] Party master (customers, suppliers, agents) with ledger
-- [ ] Debtors / creditors list
+- [x] Party master (customers, suppliers, agents) with ledger *(Cash customer seeded at registration; cross-kiln search deferred)*
+- [x] Debtors / creditors list *(outstanding parties & party summary)*
 
 ## Phase 5 — Sale, purchase, accounts
-- [ ] Sale and invoicing, order booking/management, challan, truck/vehicle details
+- [x] Sale and invoicing *(per-1000 brick rate, vehicleNo, discount, receivedNow, pakka stock deduction; order booking, trolley/truck pricing, GST/e-way bill, and invoice PDF/printing deferred)*
 - [ ] Purchase entry, credit voucher
-- [ ] Receipts/payments, cash/bank, voucher entry
+- [x] Receipts/payments *(party receipts & refunds linked to party ledger; cash/bank book & general vouchers deferred)*
 - [ ] Financial accounting: ledgers, trial balance, P&L, balance sheet (basic)
 - [ ] GST reporting and e-way bill support
 - [ ] Financial year closing
