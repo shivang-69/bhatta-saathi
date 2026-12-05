@@ -565,4 +565,79 @@ describe('Step 6A: Stock Ledger API', () => {
       .set('Authorization', `Bearer ${a.ownerToken}`);
     expect(JSON.stringify(sumA.body)).not.toMatch(/Paise|wage|cost/i);
   });
+
+  test('POST /stock/rebuild is owner-only, uses diff (created/corrected/removed), is idempotent on second run, and leaves opening/adjustment movements untouched', async () => {
+    const f = await setupKilnFixture('97100012');
+    const today = getTodayIST();
+
+    // Create manual opening movement that rebuild must never touch
+    await request(app)
+      .post('/api/v1/stock/opening')
+      .set('Authorization', `Bearer ${f.ownerToken}`)
+      .send({ entryDate: today, stockType: 'kacha', productItemId: f.item1Id, quantity: 300, reason: 'Manual open' });
+
+    // Create source entries
+    const pRes = await request(app)
+      .post('/api/v1/pather-entries/bulk')
+      .set('Authorization', `Bearer ${f.ownerToken}`)
+      .send({
+        entryDate: today,
+        patherLocationId: f.locId,
+        productItemId: f.item1Id,
+        entries: [{ labourId: f.patheraId, quantity: 1000 }],
+      });
+    const pId = pRes.body.data.entries[0].id;
+
+    // Simulate pre-existing kiln state: delete pId's movement (missing), add an orphan production movement (to remove), and corrupt a second pather entry's movement (to correct)
+    await StockMovement.deleteOne({ kilnId: f.kilnId, refId: pId });
+    const p2Res = await request(app)
+      .post('/api/v1/pather-entries/bulk')
+      .set('Authorization', `Bearer ${f.ownerToken}`)
+      .send({
+        entryDate: today,
+        patherLocationId: f.locId,
+        productItemId: f.item1Id,
+        entries: [{ labourId: f.patheraId, quantity: 500 }],
+      });
+    const p2Id = p2Res.body.data.entries[0].id;
+    await StockMovement.updateOne({ kilnId: f.kilnId, refId: p2Id }, { $set: { quantity: 111 } });
+    await StockMovement.create({
+      kilnId: f.kilnId,
+      entryDate: today,
+      stockType: 'kacha',
+      productItemId: f.item1Id,
+      quantity: 999,
+      movementType: 'production',
+      refType: 'pather_entry',
+      refId: new mongoose.Types.ObjectId(),
+      createdBy: f.ownerUserId,
+    });
+
+    // Accountant and munshi are rejected
+    expect(
+      (await request(app).post('/api/v1/stock/rebuild').set('Authorization', `Bearer ${f.accountantToken}`)).status
+    ).toBe(403);
+    expect(
+      (await request(app).post('/api/v1/stock/rebuild').set('Authorization', `Bearer ${f.munshiToken}`)).status
+    ).toBe(403);
+
+    const rb1 = await request(app)
+      .post('/api/v1/stock/rebuild')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    expect(rb1.status).toBe(200);
+    expect(rb1.body.data).toEqual({ created: 1, corrected: 1, removed: 1 });
+
+    // Second run is idempotent -> all zeros
+    const rb2 = await request(app)
+      .post('/api/v1/stock/rebuild')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    expect(rb2.status).toBe(200);
+    expect(rb2.body.data).toEqual({ created: 0, corrected: 0, removed: 0 });
+
+    // Opening movement (300) + p1 (1000) + p2 (500) = 1800
+    const summary = await request(app)
+      .get('/api/v1/stock/summary')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    expect(summary.body.data.totals.kacha).toBe(1800);
+  });
 });

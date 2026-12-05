@@ -17,6 +17,7 @@ const {
   computeStockSummary,
   computeStockByChakka,
   getStockLedger,
+  rebuildProductionStock,
 } = require('../services/stock.service');
 const { manualStockMovementSchema } = require('../validators/stock.validator');
 
@@ -219,6 +220,18 @@ router.get('/ledger', async (req, res, next) => {
       limit,
     });
     return res.json({ success: true, data: ledger });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/rebuild', requireRole('owner'), async (req, res, next) => {
+  try {
+    const result = await rebuildProductionStock({
+      kilnId: req.kilnId,
+      actorId: req.user._id,
+    });
+    return res.json({ success: true, data: result });
   } catch (err) {
     return next(err);
   }
