@@ -25,7 +25,7 @@ All UI is bilingual (Hindi main + English sub). Mark [x] when done.
 - [x] Mitti / Sand record (location-wise, quantity in milli-units + unit, optional cost) *(supplier ledger deferred)*
 - [x] Pather / Daily: bricks made per pathera, per agent/jamadar, per date, per pather location *(pather balance / bricks given vs taken to kiln deferred)*
 - [x] Kachi Bharayee: kiln loading, per labour, per gher, daily & by-labour reports *(kachi stock by shed/location deferred)*
-- [ ] Jalayee / Phukayee: daily firing lines, fuel (coal etc.) per round, excess-burn alert *(deferred)*
+- [x] Jalayee / Phukayee: daily firing lines, fuel types & quantity per gher/stage, fuel-per-1000 report *(fuel stock/ledger, excess-burn alert, and per-round jalayee wages deferred)*
 - [x] Nikashi: unloading per labour, item/grade-wise, stack (chakka) wise, percentage per day/gher/season *(stock postings from nikashi deferred)*
 - [x] Kharaba / Wastage: record incl. rain damage
 - [x] Labour pay auto-calculated from production entries *(done for Pather, Kachi Bharayee & Nikashi `per_thousand`; Jalayee in later step)*

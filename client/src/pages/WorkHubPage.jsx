@@ -32,12 +32,14 @@ export default function WorkHubPage() {
     { to: '/pather/reports', key: 'pather.reportsTitle' },
     { to: '/kachi/reports', key: 'kachi.reportsTitle' },
     { to: '/nikashi/reports', key: 'nikashi.reportsTitle' },
+    { to: '/jalayee/reports', key: 'jalayee.reportsTitle' },
   ];
 
   const masterLinks = [
     { to: '/pather/masters', key: 'pather.mastersTitle' },
     { to: '/kachi/masters', key: 'kachi.mastersTitle' },
     { to: '/nikashi/masters', key: 'nikashi.mastersTitle' },
+    { to: '/jalayee/masters', key: 'jalayee.mastersTitle' },
   ];
 
   return (

@@ -24,6 +24,7 @@ export default function HomePage() {
   const [todayLoadedBricks, setTodayLoadedBricks] = useState(null);
   const [todayUnloadedBricks, setTodayUnloadedBricks] = useState(null);
   const [todayWastageBricks, setTodayWastageBricks] = useState(null);
+  const [todayJalayee, setTodayJalayee] = useState(null);
   const [labourTotalPaise, setLabourTotalPaise] = useState(null);
 
   useEffect(() => {
@@ -48,6 +49,12 @@ export default function HomePage() {
     apiRequest('/kharaba/today-summary')
       .then((d) => {
         if (typeof d.totalBricks === 'number') setTodayWastageBricks(d.totalBricks);
+      })
+      .catch(() => {});
+
+    apiRequest('/jalayee/today-summary')
+      .then((d) => {
+        if (typeof d.entryCount === 'number') setTodayJalayee(d);
       })
       .catch(() => {});
 
@@ -130,6 +137,21 @@ export default function HomePage() {
           />
         </Link>
       </div>
+
+      {/* Firing today card: visible to all roles, no money */}
+      <Link to="/jalayee" className="block">
+        <StatCard
+          compact
+          titleKey="jalayee.firingToday"
+          value={
+            todayJalayee !== null
+              ? `${formatIndianNumber(todayJalayee.ghersFiredCount)} / ${formatIndianNumber(todayJalayee.entryCount)}`
+              : '—'
+          }
+          icon={Flame}
+          tone="green"
+        />
+      </Link>
 
       {/* Money row: owner/accountant only */}
       {!isMunshi && (
