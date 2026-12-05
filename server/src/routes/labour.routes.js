@@ -63,7 +63,6 @@ async function validateAgentId(kilnId, agentId, selfId = null) {
   return agent._id;
 }
 
-// Summary endpoint (owner & accountant & munshi? Home card needs summary for logged-in user)
 router.get('/summary', async (req, res, next) => {
   try {
     const activeLabours = await Labour.find({
@@ -72,6 +71,15 @@ router.get('/summary', async (req, res, next) => {
     })
       .select('_id openingBalancePaise')
       .lean();
+
+    if (req.role === 'munshi') {
+      return res.json({
+        success: true,
+        data: {
+          totalActiveLabour: activeLabours.length,
+        },
+      });
+    }
 
     const balanceMap = await computeBalancesForLabours(req.kilnId, activeLabours);
 
@@ -157,7 +165,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', validate(createLabourSchema), async (req, res, next) => {
+router.post('/', requireRole('owner', 'accountant'), validate(createLabourSchema), async (req, res, next) => {
   try {
     const validAgentId = await validateAgentId(req.kilnId, req.body.agentId);
     const labour = await createWithAudit(

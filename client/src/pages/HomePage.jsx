@@ -2,18 +2,25 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Flame, Truck, Wallet, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { formatRupees } from '../utils/money';
 import BiText from '../components/BiText';
 import StatCard from '../components/StatCard';
 
 export default function HomePage() {
+  const { activeRole } = useAuth() || {};
   const [labourTotalPaise, setLabourTotalPaise] = useState(null);
 
   useEffect(() => {
+    if (activeRole === 'munshi') return;
     apiRequest('/labour/summary')
-      .then((d) => setLabourTotalPaise(d.totalAdvancesOutstandingPaise ?? 0))
+      .then((d) => {
+        if (typeof d.totalAdvancesOutstandingPaise === 'number') {
+          setLabourTotalPaise(d.totalAdvancesOutstandingPaise);
+        }
+      })
       .catch(() => {});
-  }, []);
+  }, [activeRole]);
 
   return (
     <section className="space-y-4">

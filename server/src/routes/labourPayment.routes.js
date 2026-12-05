@@ -177,61 +177,92 @@ router.patch(
 
       const { debitPaise, creditPaise } = buildDebitCredit(nextType, nextAmount);
       let newTx;
+      const oldTx = await Transaction.findOne({
+        kilnId: req.kilnId,
+        refType: existing.type,
+        refId: existing._id,
+      }).lean();
 
-      await runAtomic(async (session) => {
-        const opts = session ? { session } : {};
+      await runAtomic(
+        async (session) => {
+          const opts = session ? { session } : {};
 
-        await Transaction.updateOne(
-          { kilnId: req.kilnId, refType: existing.type, refId: existing._id },
-          {
-            $set: {
-              isDeleted: true,
-              deletedBy: req.user._id,
-              deletedAt: new Date(),
+          await Transaction.updateOne(
+            { kilnId: req.kilnId, refType: existing.type, refId: existing._id },
+            {
+              $set: {
+                isDeleted: true,
+                deletedBy: req.user._id,
+                deletedAt: new Date(),
+              },
             },
-          },
-          opts
-        );
+            opts
+          );
 
-        existing.type = nextType;
-        existing.amountPaise = nextAmount;
-        existing.entryDate = nextDate;
-        existing.mode = nextMode;
-        existing.note = nextNote;
-        await existing.save(opts);
+          existing.type = nextType;
+          existing.amountPaise = nextAmount;
+          existing.entryDate = nextDate;
+          existing.mode = nextMode;
+          existing.note = nextNote;
+          await existing.save(opts);
 
-        const [tx] = await Transaction.create(
-          [
+          const [tx] = await Transaction.create(
+            [
+              {
+                kilnId: req.kilnId,
+                entryDate: nextDate,
+                accountType: 'labour',
+                accountId: existing.labourId,
+                debitPaise,
+                creditPaise,
+                refType: nextType,
+                refId: existing._id,
+                narration: nextNote || `${nextType} (${nextMode})`,
+                createdBy: req.user._id,
+              },
+            ],
+            opts
+          );
+          newTx = tx;
+
+          await recordAudit(
             {
               kilnId: req.kilnId,
-              entryDate: nextDate,
-              accountType: 'labour',
-              accountId: existing.labourId,
-              debitPaise,
-              creditPaise,
-              refType: nextType,
-              refId: existing._id,
-              narration: nextNote || `${nextType} (${nextMode})`,
-              createdBy: req.user._id,
+              actorId: req.user._id,
+              action: 'update',
+              entity: 'LabourPayment',
+              entityId: existing._id,
+              before,
+              after: existing,
             },
-          ],
-          opts
-        );
-        newTx = tx;
-
-        await recordAudit(
-          {
-            kilnId: req.kilnId,
-            actorId: req.user._id,
-            action: 'update',
-            entity: 'LabourPayment',
-            entityId: existing._id,
-            before,
-            after: existing,
-          },
-          session
-        );
-      });
+            session
+          );
+        },
+        async () => {
+          if (newTx?._id) {
+            await Transaction.deleteOne({ _id: newTx._id });
+          }
+          if (oldTx?._id) {
+            await Transaction.updateOne(
+              { _id: oldTx._id, kilnId: req.kilnId },
+              { $set: { isDeleted: false, deletedBy: null, deletedAt: null } },
+              { includeDeleted: true }
+            );
+          }
+          await LabourPayment.updateOne(
+            { _id: existing._id, kilnId: req.kilnId },
+            {
+              $set: {
+                type: before.type,
+                amountPaise: before.amountPaise,
+                entryDate: before.entryDate,
+                mode: before.mode,
+                note: before.note,
+              },
+            }
+          );
+        }
+      );
 
       return res.json({
         success: true,

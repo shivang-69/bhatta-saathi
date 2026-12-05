@@ -1,5 +1,6 @@
 const request = require('supertest');
 const { createApp } = require('../app');
+const { Advance } = require('../models/Advance');
 const { Transaction } = require('../models/Transaction');
 const { AuditLog } = require('../models/AuditLog');
 
@@ -478,5 +479,175 @@ describe('Labour Module API', () => {
 
     const logs = await AuditLog.find({ kilnId: ownerKilnId, entity: 'Labour' });
     expect(logs.some((l) => l.action === 'soft_delete')).toBe(true);
+  });
+
+  test('(a) edit atomicity failure rolls back old Transaction soft-delete and Advance mutation', async () => {
+    const lRes = await request(app)
+      .post('/api/v1/labour')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Atomic Worker', labourType: 'pathera' });
+    const labourId = lRes.body.data.labour.id;
+
+    const advRes = await request(app)
+      .post('/api/v1/advances')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ labourId, amountPaise: 50000, mode: 'cash' });
+    const advId = advRes.body.data.advance._id;
+
+    const createSpy = jest
+      .spyOn(Transaction, 'create')
+      .mockRejectedValueOnce(new Error('Simulated DB failure on replacement Transaction'));
+
+    try {
+      const editRes = await request(app)
+        .patch(`/api/v1/advances/${advId}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ amountPaise: 90000 });
+      expect(editRes.status).toBe(500);
+    } finally {
+      createSpy.mockRestore();
+    }
+
+    // Original Transaction must still be active (isDeleted: false) with original amount
+    const activeTxs = await Transaction.find({
+      kilnId: ownerKilnId,
+      refType: 'advance',
+      refId: advId,
+    });
+    expect(activeTxs).toHaveLength(1);
+    expect(activeTxs[0].isDeleted).toBe(false);
+    expect(activeTxs[0].debitPaise).toBe(50000);
+
+    // Advance must be unchanged
+    const unchangedAdv = await Advance.findOne({ _id: advId, kilnId: ownerKilnId });
+    expect(unchangedAdv.amountPaise).toBe(50000);
+
+    // Ledger balance must be unchanged
+    const ledger = await request(app)
+      .get(`/api/v1/labour/${labourId}/ledger`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(ledger.body.data.currentBalancePaise).toBe(50000);
+  });
+
+  test('(b) munshi summary omits outstanding-advance and balance figures, and munshi cannot create/edit Labour', async () => {
+    const lRes = await request(app)
+      .post('/api/v1/labour')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Summary Worker', labourType: 'pathera', openingBalancePaise: 40000 });
+    const labourId = lRes.body.data.labour.id;
+
+    // Munshi cannot create or edit Labour
+    const createByMunshi = await request(app)
+      .post('/api/v1/labour')
+      .set('Authorization', `Bearer ${munshiToken}`)
+      .send({ name: 'Munshi Attempt', labourType: 'pathera' });
+    expect(createByMunshi.status).toBe(403);
+
+    const editByMunshi = await request(app)
+      .patch(`/api/v1/labour/${labourId}`)
+      .set('Authorization', `Bearer ${munshiToken}`)
+      .send({ name: 'Edited' });
+    expect(editByMunshi.status).toBe(403);
+
+    // Munshi GET /labour/summary must NOT contain outstanding-advance or due count fields
+    const munshiSummary = await request(app)
+      .get('/api/v1/labour/summary')
+      .set('Authorization', `Bearer ${munshiToken}`);
+    expect(munshiSummary.status).toBe(200);
+    expect(munshiSummary.body.data).not.toHaveProperty('totalAdvancesOutstandingPaise');
+    expect(munshiSummary.body.data).not.toHaveProperty('labourWithDuesCount');
+    expect(munshiSummary.body.data.totalActiveLabour).toBe(1);
+
+    // Owner still receives full summary
+    const ownerSummary = await request(app)
+      .get('/api/v1/labour/summary')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(ownerSummary.status).toBe(200);
+    expect(ownerSummary.body.data.totalAdvancesOutstandingPaise).toBe(40000);
+    expect(ownerSummary.body.data.labourWithDuesCount).toBe(1);
+  });
+
+  test('(c) idempotent replay and cross-kiln 404 hold for POST /labour-payments (advance_return and wage_payment)', async () => {
+    const lRes = await request(app)
+      .post('/api/v1/labour')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Payment Worker', labourType: 'nikashi' });
+    const labourId = lRes.body.data.labour.id;
+
+    // 1. wage_payment idempotency + cross-kiln 404
+    const wp1 = await request(app)
+      .post('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        labourId,
+        type: 'wage_payment',
+        amountPaise: 30000,
+        mode: 'cash',
+        clientRequestId: 'wp-key-1',
+      });
+    expect(wp1.status).toBe(201);
+
+    const wpReplay = await request(app)
+      .post('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        labourId,
+        type: 'wage_payment',
+        amountPaise: 30000,
+        mode: 'cash',
+        clientRequestId: 'wp-key-1',
+      });
+    expect(wpReplay.status).toBe(200);
+    expect(wpReplay.body.data.idempotentReplay).toBe(true);
+    expect(wpReplay.body.data.payment._id).toBe(wp1.body.data.payment._id);
+
+    const wpCrossKiln = await request(app)
+      .post('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${otherOwnerToken}`)
+      .send({
+        labourId,
+        type: 'wage_payment',
+        amountPaise: 10000,
+        mode: 'cash',
+      });
+    expect(wpCrossKiln.status).toBe(404);
+
+    // 2. advance_return idempotency + cross-kiln 404
+    const ar1 = await request(app)
+      .post('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        labourId,
+        type: 'advance_return',
+        amountPaise: 15000,
+        mode: 'upi',
+        clientRequestId: 'ar-key-1',
+      });
+    expect(ar1.status).toBe(201);
+
+    const arReplay = await request(app)
+      .post('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        labourId,
+        type: 'advance_return',
+        amountPaise: 15000,
+        mode: 'upi',
+        clientRequestId: 'ar-key-1',
+      });
+    expect(arReplay.status).toBe(200);
+    expect(arReplay.body.data.idempotentReplay).toBe(true);
+    expect(arReplay.body.data.payment._id).toBe(ar1.body.data.payment._id);
+
+    const arCrossKiln = await request(app)
+      .post('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${otherOwnerToken}`)
+      .send({
+        labourId,
+        type: 'advance_return',
+        amountPaise: 15000,
+        mode: 'upi',
+      });
+    expect(arCrossKiln.status).toBe(404);
   });
 });
