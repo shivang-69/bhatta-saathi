@@ -15,6 +15,10 @@ import PatherBulkEntryPage from './pages/PatherBulkEntryPage';
 import PatherEntriesPage from './pages/PatherEntriesPage';
 import PatherReportsPage from './pages/PatherReportsPage';
 import PatherMastersPage from './pages/PatherMastersPage';
+import KachiBulkEntryPage from './pages/KachiBulkEntryPage';
+import KachiEntriesPage from './pages/KachiEntriesPage';
+import MittiEntryPage from './pages/MittiEntryPage';
+import MittiEntriesPage from './pages/MittiEntriesPage';
 
 export default function App() {
   return (
@@ -42,6 +46,10 @@ export default function App() {
               <Route path="/pather/bulk" element={<PatherBulkEntryPage />} />
               <Route path="/pather/reports" element={<PatherReportsPage />} />
               <Route path="/pather/masters" element={<PatherMastersPage />} />
+              <Route path="/kachi" element={<KachiEntriesPage />} />
+              <Route path="/kachi/bulk" element={<KachiBulkEntryPage />} />
+              <Route path="/mitti" element={<MittiEntriesPage />} />
+              <Route path="/mitti/new" element={<MittiEntryPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

@@ -187,5 +187,45 @@
     "missingRateRowError": "Per-1000 rate is missing",
     "viewEntries": "View Pather Entries",
     "tapToEnter": "Tap to enter"
+  },
+  "kachi": {
+    "title": "Kachi Bharayee Entry",
+    "entriesTitle": "Kachi Bharayee List",
+    "loadedToday": "Loaded today",
+    "gher": "Gher / Chamber",
+    "noGhers": "Please add a gher first",
+    "noWorkers": "No active kachi bharayee workers found",
+    "savedSuccess": "Kachi Bharayee Entries Saved",
+    "duplicateWarning": "Warning: Duplicate loading entry may exist for a worker",
+    "reportsTitle": "Kachi & Mitti Reports",
+    "mastersTitle": "Ghers & Mitti Sources",
+    "addGher": "Add Gher",
+    "gherName": "Gher name (e.g., Gher 1)",
+    "byGher": "By Gher"
+  },
+  "mitti": {
+    "title": "Mitti / Sand Entry",
+    "entriesTitle": "Mitti / Sand List",
+    "source": "Mitti / Sand Source",
+    "noSources": "Please add a mitti source first",
+    "addSource": "Add Source",
+    "sourceName": "Source name (e.g., East Field)",
+    "material": "Material",
+    "materials": {
+      "mitti": "Mitti (Clay)",
+      "sand": "Sand",
+      "other": "Other"
+    },
+    "unit": "Unit",
+    "units": {
+      "trolley": "Trolley",
+      "truck": "Truck",
+      "tonne": "Tonne",
+      "other": "Other"
+    },
+    "quantity": "Quantity",
+    "costRupees": "Cost (₹, Optional)",
+    "savedSuccess": "Mitti / Sand Entry Saved",
+    "summaryTitle": "Mitti / Sand Summary"
   }
 }
