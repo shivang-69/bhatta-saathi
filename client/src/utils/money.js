@@ -29,6 +29,11 @@ export function paiseToRupees(paise) {
   return `${sign}${whole}.${String(rem).padStart(2, '0')}`;
 }
 
+export function formatIndianNumber(value) {
+  const num = Number.isInteger(value) ? value : Math.trunc(Number(value) || 0);
+  return num.toLocaleString('en-IN');
+}
+
 export function formatRupees(paise) {
   const intPaise = Number.isInteger(paise) ? paise : Math.trunc(Number(paise) || 0);
   const negative = intPaise < 0;

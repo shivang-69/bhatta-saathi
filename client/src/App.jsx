@@ -11,6 +11,7 @@ import LabourListPage from './pages/LabourListPage';
 import LabourFormPage from './pages/LabourFormPage';
 import LabourDetailPage from './pages/LabourDetailPage';
 import AdvancePaymentPage from './pages/AdvancePaymentPage';
+import PatherBulkEntryPage from './pages/PatherBulkEntryPage';
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
               <Route path="/labour/:id/edit" element={<LabourFormPage />} />
               <Route path="/labour/:id/advance" element={<AdvancePaymentPage kind="advance" />} />
               <Route path="/labour/:id/payment" element={<AdvancePaymentPage kind="payment" />} />
+              <Route path="/pather/bulk" element={<PatherBulkEntryPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

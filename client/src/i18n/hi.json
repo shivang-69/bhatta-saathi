@@ -180,6 +180,12 @@
     "itemNameHi": "हिंदी नाम",
     "itemNameEn": "अंग्रेजी नाम",
     "editEntry": "एंट्री बदलें",
-    "deleteEntry": "हटाएं"
+    "deleteEntry": "हटाएं",
+    "addMore": "और जोड़ें",
+    "savedSuccess": "पाथर एंट्री सेव हो गई",
+    "nonPerThousandWarning": "कुछ मज़दूर प्रति 1000 दर पर नहीं हैं (मज़दूरी ₹0)",
+    "missingRateRowError": "प्रति 1000 दर सेट नहीं है",
+    "viewEntries": "पाथर सूची देखें",
+    "tapToEnter": "संख्या लिखें"
   }
 }

@@ -180,6 +180,12 @@
     "itemNameHi": "Hindi Name",
     "itemNameEn": "English Name",
     "editEntry": "Edit Entry",
-    "deleteEntry": "Delete"
+    "deleteEntry": "Delete",
+    "addMore": "Add More",
+    "savedSuccess": "Pather Entries Saved",
+    "nonPerThousandWarning": "Some workers are not on per-1000 rate (wage ₹0)",
+    "missingRateRowError": "Per-1000 rate is missing",
+    "viewEntries": "View Pather Entries",
+    "tapToEnter": "Tap to enter"
   }
 }
