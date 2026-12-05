@@ -186,7 +186,9 @@
     "nonPerThousandWarning": "Some workers are not on per-1000 rate (wage ₹0)",
     "missingRateRowError": "Per-1000 rate is missing",
     "viewEntries": "View Pather Entries",
-    "tapToEnter": "Tap to enter"
+    "tapToEnter": "Tap to enter",
+    "noItemsHint": "Please add a brick / grade item in Masters first",
+    "noneOptional": "None (Optional)"
   },
   "kachi": {
     "title": "Kachi Bharayee Entry",

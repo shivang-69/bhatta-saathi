@@ -30,6 +30,10 @@ export default function BulkBrickSheet({
   locationEndpoint,
   locationResponseKey,
   locationFieldName,
+  secondaryEndpoint = null,
+  secondaryResponseKey = null,
+  secondaryFieldName = null,
+  secondaryLabel = null,
   submitEndpoint,
   keys,
 }) {
@@ -37,11 +41,13 @@ export default function BulkBrickSheet({
 
   const [entryDate, setEntryDate] = useState(getTodayIST);
   const [locations, setLocations] = useState([]);
+  const [secondaryOptions, setSecondaryOptions] = useState([]);
   const [items, setItems] = useState([]);
   const [workers, setWorkers] = useState([]);
   const [jamadars, setJamadars] = useState([]);
 
   const [selectedLocationId, setSelectedLocationId] = useState('');
+  const [selectedSecondaryId, setSelectedSecondaryId] = useState('');
   const [productItemId, setProductItemId] = useState('');
   const [jamadarFilter, setJamadarFilter] = useState('');
 
@@ -58,7 +64,7 @@ export default function BulkBrickSheet({
   const requestIdsRef = useRef({});
 
   const getOrCreateRequestId = (labourId, quantity) => {
-    const signature = `${entryDate}|${selectedLocationId}|${productItemId}|${quantity}`;
+    const signature = `${entryDate}|${selectedLocationId}|${selectedSecondaryId}|${productItemId}|${quantity}`;
     const existing = requestIdsRef.current[labourId];
     if (existing && existing.signature === signature) {
       return existing.id;
@@ -69,13 +75,18 @@ export default function BulkBrickSheet({
   };
 
   useEffect(() => {
-    Promise.all([
+    const requests = [
       apiRequest(locationEndpoint),
       apiRequest('/product-items?isActive=true'),
       apiRequest(`/labour?labourType=${labourType}&isActive=true&limit=100`),
       apiRequest('/labour?labourType=jamadar&isActive=true&limit=100'),
-    ])
-      .then(([locData, itemData, workerData, jamData]) => {
+    ];
+    if (secondaryEndpoint) {
+      requests.push(apiRequest(secondaryEndpoint));
+    }
+
+    Promise.all(requests)
+      .then(([locData, itemData, workerData, jamData, secData]) => {
         const locs = locData[locationResponseKey] || [];
         const prodItems = itemData.items || [];
         const list = workerData.labours || [];
@@ -83,6 +94,9 @@ export default function BulkBrickSheet({
         setItems(prodItems);
         setWorkers(list);
         setJamadars(jamData.labours || []);
+        if (secData && secondaryResponseKey) {
+          setSecondaryOptions(secData[secondaryResponseKey] || []);
+        }
 
         if (locs[0]) setSelectedLocationId(locs[0].id);
         if (prodItems[0]) setProductItemId(prodItems[0].id);
@@ -90,7 +104,7 @@ export default function BulkBrickSheet({
       })
       .catch((err) => setError(err.message || t('common.errorGeneric')))
       .finally(() => setLoading(false));
-  }, [locationEndpoint, locationResponseKey, labourType, t]);
+  }, [locationEndpoint, locationResponseKey, secondaryEndpoint, secondaryResponseKey, labourType, t]);
 
   const visibleWorkers = jamadarFilter
     ? workers.filter((p) => String(p.agentId || '') === jamadarFilter)
@@ -123,6 +137,9 @@ export default function BulkBrickSheet({
           clientRequestId: getOrCreateRequestId(r.labour.id, r.quantity),
         })),
       };
+      if (secondaryFieldName && selectedSecondaryId) {
+        payload[secondaryFieldName] = selectedSecondaryId;
+      }
 
       const data = await apiRequest(submitEndpoint, {
         method: 'POST',
@@ -303,19 +320,45 @@ export default function BulkBrickSheet({
             <label className="mb-1 block">
               <BiText k="pather.productItem" layout="inline" />
             </label>
+            {items.length === 0 ? (
+              <div className="rounded-xl border-2 border-amber-500 bg-amber-50 p-2.5 text-amber-950">
+                <BiText k="pather.noItemsHint" hiClassName="text-xs font-extrabold" enClassName="text-[11px]" />
+              </div>
+            ) : (
+              <select
+                value={productItemId}
+                onChange={(e) => setProductItemId(e.target.value)}
+                className="w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-base font-bold"
+              >
+                {items.map((it) => (
+                  <option key={it.id} value={it.id}>
+                    {it.nameHi} / {it.nameEn}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+
+        {secondaryEndpoint && secondaryLabel && (
+          <div>
+            <label className="mb-1 block">
+              <BiText k={secondaryLabel} layout="inline" />
+            </label>
             <select
-              value={productItemId}
-              onChange={(e) => setProductItemId(e.target.value)}
+              value={selectedSecondaryId}
+              onChange={(e) => setSelectedSecondaryId(e.target.value)}
               className="w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-base font-bold"
             >
-              {items.map((it) => (
-                <option key={it.id} value={it.id}>
-                  {it.nameHi} / {it.nameEn}
+              <option value="">{t('pather.noneOptional')}</option>
+              {secondaryOptions.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.name}
                 </option>
               ))}
             </select>
           </div>
-        </div>
+        )}
 
         {jamadars.length > 0 && (
           <div>
