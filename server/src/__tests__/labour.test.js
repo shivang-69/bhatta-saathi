@@ -88,7 +88,18 @@ describe('Labour Module API', () => {
       .send({ agentId: jamadarId });
     expect(selfAgent.status).toBe(400);
 
-    // Rejects float & negative amounts
+    // Cross-kiln jamadar rejected
+    const otherJamadar = await request(app)
+      .post('/api/v1/labour')
+      .set('Authorization', `Bearer ${otherOwnerToken}`)
+      .send({ name: 'Other Jamadar', labourType: 'jamadar' });
+    const crossKilnAgent = await request(app)
+      .post('/api/v1/labour')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Cross', labourType: 'pathera', agentId: otherJamadar.body.data.labour.id });
+    expect(crossKilnAgent.status).toBe(400);
+
+    // Rejects float, zero & negative amounts on advances, payments, and openingBalance
     const floatAdv = await request(app)
       .post('/api/v1/advances')
       .set('Authorization', `Bearer ${ownerToken}`)
@@ -100,6 +111,18 @@ describe('Labour Module API', () => {
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({ labourId: patheraId, amountPaise: -100, mode: 'cash' });
     expect(negAdv.status).toBe(400);
+
+    const zeroPay = await request(app)
+      .post('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ labourId: patheraId, type: 'wage_payment', amountPaise: 0, mode: 'cash' });
+    expect(zeroPay.status).toBe(400);
+
+    const floatOpening = await request(app)
+      .post('/api/v1/labour')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'BadBal', labourType: 'other', openingBalancePaise: 10.5 });
+    expect(floatOpening.status).toBe(400);
   });
 
   test('enforces role rules: munshi create-only, no ledger/defaulterNote/settle/kiln-limit', async () => {
@@ -117,7 +140,7 @@ describe('Labour Module API', () => {
     expect(defRes.status).toBe(200);
     expect(defRes.body.data.labour.defaulterNote).toBe('Left mid-season');
 
-    // Munshi can list labour, but defaulterNote is stripped
+    // Munshi can list & view labour, but defaulterNote is stripped
     const munshiList = await request(app)
       .get('/api/v1/labour')
       .set('Authorization', `Bearer ${munshiToken}`);
@@ -125,7 +148,13 @@ describe('Labour Module API', () => {
     expect(munshiList.body.data.labours[0].isDefaulter).toBe(true);
     expect(munshiList.body.data.labours[0].defaulterNote).toBeUndefined();
 
-    // Munshi can create advance
+    const munshiDetail = await request(app)
+      .get(`/api/v1/labour/${labourId}`)
+      .set('Authorization', `Bearer ${munshiToken}`);
+    expect(munshiDetail.status).toBe(200);
+    expect(munshiDetail.body.data.labour.defaulterNote).toBeUndefined();
+
+    // Munshi can create advance and payment
     const advRes = await request(app)
       .post('/api/v1/advances')
       .set('Authorization', `Bearer ${munshiToken}`)
@@ -133,7 +162,40 @@ describe('Labour Module API', () => {
     expect(advRes.status).toBe(201);
     const advId = advRes.body.data.advance._id;
 
-    // Munshi cannot edit/delete advance, view ledger, settle, or set advanceLimitPaise
+    const payRes = await request(app)
+      .post('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${munshiToken}`)
+      .send({ labourId, type: 'wage_payment', amountPaise: 10000, mode: 'cash' });
+    expect(payRes.status).toBe(201);
+    const payId = payRes.body.data.payment._id;
+
+    // Munshi cannot edit/delete labour, advance, payment, toggle defaulter, view ledger, settle, or set advanceLimitPaise
+    expect(
+      (
+        await request(app)
+          .patch(`/api/v1/labour/${labourId}`)
+          .set('Authorization', `Bearer ${munshiToken}`)
+          .send({ name: 'Renamed' })
+      ).status
+    ).toBe(403);
+
+    expect(
+      (
+        await request(app)
+          .delete(`/api/v1/labour/${labourId}`)
+          .set('Authorization', `Bearer ${munshiToken}`)
+      ).status
+    ).toBe(403);
+
+    expect(
+      (
+        await request(app)
+          .patch(`/api/v1/labour/${labourId}/defaulter`)
+          .set('Authorization', `Bearer ${munshiToken}`)
+          .send({ isDefaulter: false })
+      ).status
+    ).toBe(403);
+
     expect(
       (
         await request(app)
@@ -147,6 +209,23 @@ describe('Labour Module API', () => {
       (
         await request(app)
           .delete(`/api/v1/advances/${advId}`)
+          .set('Authorization', `Bearer ${munshiToken}`)
+      ).status
+    ).toBe(403);
+
+    expect(
+      (
+        await request(app)
+          .patch(`/api/v1/labour-payments/${payId}`)
+          .set('Authorization', `Bearer ${munshiToken}`)
+          .send({ amountPaise: 20000 })
+      ).status
+    ).toBe(403);
+
+    expect(
+      (
+        await request(app)
+          .delete(`/api/v1/labour-payments/${payId}`)
           .set('Authorization', `Bearer ${munshiToken}`)
       ).status
     ).toBe(403);
@@ -244,6 +323,9 @@ describe('Labour Module API', () => {
       .get(`/api/v1/labour/${labourId}/ledger?page=2&limit=2`)
       .set('Authorization', `Bearer ${ownerToken}`);
     expect(ledgerPage2.body.data.entries).toHaveLength(1);
+    expect(ledgerPage2.body.data.entries[0].refType).toBe('advance_return');
+    expect(ledgerPage2.body.data.entries[0].creditPaise).toBe(30000);
+    expect(ledgerPage2.body.data.entries[0].debitPaise).toBe(0);
     expect(ledgerPage2.body.data.entries[0].runningBalancePaise).toBe(50000);
 
     // Edit adv1 from 50000 -> 70000: old Transaction soft-deleted, new Transaction created
@@ -308,7 +390,19 @@ describe('Labour Module API', () => {
       .send({ name: 'Kiln A Worker', labourType: 'pathera', openingBalancePaise: 25000 });
     const labourAId = lA.body.data.labour.id;
 
-    // Kiln B cannot view Kiln A's labour, ledger, or summary
+    const advA = await request(app)
+      .post('/api/v1/advances')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ labourId: labourAId, amountPaise: 15000, mode: 'cash' });
+    const advAId = advA.body.data.advance._id;
+
+    const payA = await request(app)
+      .post('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ labourId: labourAId, type: 'wage_payment', amountPaise: 10000, mode: 'cash' });
+    const payAId = payA.body.data.payment._id;
+
+    // Kiln B cannot view, edit, or delete Kiln A's labour, advances, payments, ledger, or summary
     expect(
       (
         await request(app)
@@ -316,6 +410,54 @@ describe('Labour Module API', () => {
           .set('Authorization', `Bearer ${otherOwnerToken}`)
       ).status
     ).toBe(404);
+
+    expect(
+      (
+        await request(app)
+          .get(`/api/v1/labour/${labourAId}/ledger`)
+          .set('Authorization', `Bearer ${otherOwnerToken}`)
+      ).status
+    ).toBe(404);
+
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/advances')
+          .set('Authorization', `Bearer ${otherOwnerToken}`)
+          .send({ labourId: labourAId, amountPaise: 5000, mode: 'cash' })
+      ).status
+    ).toBe(404);
+
+    expect(
+      (
+        await request(app)
+          .patch(`/api/v1/advances/${advAId}`)
+          .set('Authorization', `Bearer ${otherOwnerToken}`)
+          .send({ amountPaise: 99999 })
+      ).status
+    ).toBe(404);
+
+    expect(
+      (
+        await request(app)
+          .patch(`/api/v1/labour-payments/${payAId}`)
+          .set('Authorization', `Bearer ${otherOwnerToken}`)
+          .send({ amountPaise: 99999 })
+      ).status
+    ).toBe(404);
+
+    const listAdvB = await request(app)
+      .get('/api/v1/advances')
+      .set('Authorization', `Bearer ${otherOwnerToken}`);
+    expect(listAdvB.body.data.advances).toHaveLength(0);
+
+    const listPayB = await request(app)
+      .get('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${otherOwnerToken}`);
+    expect(listPayB.body.data.payments).toHaveLength(0);
+
+    // Transaction model fails closed without kilnId
+    await expect(Transaction.find({})).rejects.toThrow(/Tenant scope violation/);
 
     const summaryB = await request(app)
       .get('/api/v1/labour/summary')
