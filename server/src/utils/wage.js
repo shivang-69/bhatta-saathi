@@ -1,8 +1,8 @@
 /**
- * Integer-only round-half-up calculation for pather wages.
+ * Integer-only round-half-up calculation for per-thousand brick wages.
  * wagePaise = roundHalfUp(quantity * ratePerThousandPaise / 1000)
  */
-function computePatherWagePaise(quantity, ratePerThousandPaise) {
+function computePerThousandWagePaise(quantity, ratePerThousandPaise) {
   if (!Number.isInteger(quantity) || quantity < 0) {
     throw new Error('quantity must be a non-negative integer');
   }
@@ -16,4 +16,4 @@ function computePatherWagePaise(quantity, ratePerThousandPaise) {
   return Number(result);
 }
 
-module.exports = { computePatherWagePaise };
+module.exports = { computePerThousandWagePaise };

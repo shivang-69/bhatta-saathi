@@ -13,7 +13,7 @@ const { requireRole } = require('../middleware/roles');
 const { validate } = require('../middleware/validate');
 const { recordAudit } = require('../services/audit.service');
 const { getTodayIST, runAtomic } = require('../services/ledger.service');
-const { computePatherWagePaise } = require('../utils/patherWage');
+const { computePerThousandWagePaise } = require('../utils/wage');
 const { hashRequestPayload } = require('../utils/idempotency');
 const {
   bulkPatherEntrySchema,
@@ -217,17 +217,20 @@ router.post('/bulk', validate(bulkPatherEntrySchema), async (req, res, next) => 
       throw new AppError('Munshi cannot override pather rate', 403, 'FORBIDDEN_RATE_OVERRIDE');
     }
 
-    // Compute per-row payload hashes and check idempotency across rows
-    const rowHashes = nonEmptyRows.map((row) =>
-      hashRequestPayload({
+    // Compute per-row payload hashes using only client-supplied fields
+    const rowHashes = nonEmptyRows.map((row) => {
+      const hashInput = {
         labourId: String(row.labourId),
         entryDate,
         patherLocationId: String(patherLocationId),
         productItemId: String(productItemId),
         quantity: row.quantity,
-        ratePerThousandPaise: row.ratePerThousandPaise ?? null,
-      })
-    );
+      };
+      if (row.ratePerThousandPaise !== undefined) {
+        hashInput.ratePerThousandPaise = row.ratePerThousandPaise;
+      }
+      return hashRequestPayload(hashInput);
+    });
 
     const reqIds = nonEmptyRows.map((r) => r.clientRequestId).filter(Boolean);
     const existingByReqId = new Map();
@@ -350,7 +353,7 @@ router.post('/bulk', validate(bulkPatherEntrySchema), async (req, res, next) => 
                 'MISSING_PATHER_RATE'
               );
             }
-            wagePaise = computePatherWagePaise(row.quantity, ratePerThousandPaise);
+            wagePaise = computePerThousandWagePaise(row.quantity, ratePerThousandPaise);
           } else {
             warnings.push({
               code: 'NON_PER_THOUSAND_LABOUR',
@@ -503,7 +506,7 @@ router.patch(
         if (nextRate <= 0) {
           throw new AppError('Rate per thousand must be positive', 400, 'MISSING_PATHER_RATE');
         }
-        nextWage = computePatherWagePaise(nextQty, nextRate);
+        nextWage = computePerThousandWagePaise(nextQty, nextRate);
       } else {
         nextRate = 0;
         nextWage = 0;
