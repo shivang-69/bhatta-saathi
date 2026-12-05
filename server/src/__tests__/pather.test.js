@@ -361,6 +361,36 @@ describe('Pather Module API', () => {
     expect(todaySummary.status).toBe(200);
     expect(todaySummary.body.data.totalBricks).toBe(2000);
     expect(todaySummary.body.data).not.toHaveProperty('totalWagePaise');
+
+    // Munshi idempotent retry still replays 200 even after owner changes Labour.defaultRatePaise
+    const mRetry1 = await request(app)
+      .post('/api/v1/pather-entries/bulk')
+      .set('Authorization', `Bearer ${munshiToken}`)
+      .send({
+        entryDate: today,
+        patherLocationId: locationId,
+        productItemId: itemId,
+        entries: [{ labourId: pathera1Id, quantity: 600, clientRequestId: 'munshi-rate-replay-1' }],
+      });
+    expect(mRetry1.status).toBe(201);
+
+    await request(app)
+      .patch(`/api/v1/labour/${pathera1Id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ defaultRatePaise: 85000 });
+
+    const mRetry2 = await request(app)
+      .post('/api/v1/pather-entries/bulk')
+      .set('Authorization', `Bearer ${munshiToken}`)
+      .send({
+        entryDate: today,
+        patherLocationId: locationId,
+        productItemId: itemId,
+        entries: [{ labourId: pathera1Id, quantity: 600, clientRequestId: 'munshi-rate-replay-1' }],
+      });
+    expect(mRetry2.status).toBe(200);
+    expect(mRetry2.body.data.idempotentReplay).toBe(true);
+    expect(mRetry2.body.data.entries[0].id).toBe(mRetry1.body.data.entries[0].id);
   });
 
   test('edit preserves rate snapshot, supports changing labourId atomically, and reconciles ledger vs report after creates/edits/deletes', async () => {
