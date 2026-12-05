@@ -279,5 +279,39 @@
       "underburnt": "कच्ची रह गई",
       "other": "अन्य"
     }
+  },
+  "jalayee": {
+    "title": "जलाई एंट्री",
+    "entriesTitle": "जलाई सूची",
+    "firingToday": "आज जलाई",
+    "reportsTitle": "जलाई व ईंधन रिपोर्ट",
+    "mastersTitle": "ईंधन मास्टर",
+    "fuelType": "ईंधन का प्रकार",
+    "fuelQuantity": "ईंधन मात्रा",
+    "fuelUnit": "इकाई",
+    "fuelCostRupees": "ईंधन खर्च (₹, वैकल्पिक)",
+    "stage": "जलाई चरण",
+    "optionalLabour": "जलाई मज़दूर (वैकल्पिक)",
+    "savedSuccess": "जलाई एंट्री सेव हो गई",
+    "dailyReport": "दैनिक जलाई",
+    "fuelSummary": "ईंधन सारांश",
+    "fuelPerThousand": "प्रति 1000 ईंट ईंधन",
+    "wholeCycleNote": "नोट: सटीक औसत के लिए तारीख की सीमा पूरे जलाई चक्र (cycle) को कवर करनी चाहिए।",
+    "bricksLoaded": "भराई हुई ईंट",
+    "perThousand": "प्रति 1000 ईंट",
+    "addFuelType": "नया ईंधन जोड़ें",
+    "seedDefaults": "डिफ़ॉल्ट ईंधन (कोयला, लकड़ी) जोड़ें",
+    "completedWarning": "ध्यान दें: इस घेर में आज पहले से 'पूर्ण' एंट्री दर्ज है",
+    "stages": {
+      "started": "शुरू",
+      "ongoing": "चालू",
+      "completed": "पूर्ण"
+    },
+    "units": {
+      "kg": "किलो (kg)",
+      "quintal": "क्विंटल",
+      "tonne": "टन",
+      "other": "अन्य"
+    }
   }
 }

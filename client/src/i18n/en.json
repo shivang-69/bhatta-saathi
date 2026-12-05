@@ -279,5 +279,39 @@
       "underburnt": "Underburnt",
       "other": "Other"
     }
+  },
+  "jalayee": {
+    "title": "Jalayee (Firing)",
+    "entriesTitle": "Jalayee List",
+    "firingToday": "Firing today",
+    "reportsTitle": "Jalayee & Fuel Reports",
+    "mastersTitle": "Fuel Type Master",
+    "fuelType": "Fuel Type",
+    "fuelQuantity": "Fuel Quantity",
+    "fuelUnit": "Unit",
+    "fuelCostRupees": "Fuel Cost (₹, Optional)",
+    "stage": "Firing Stage",
+    "optionalLabour": "Jalayee Labour (Optional)",
+    "savedSuccess": "Jalayee Entry Saved",
+    "dailyReport": "Daily Firing",
+    "fuelSummary": "Fuel Summary",
+    "fuelPerThousand": "Fuel / 1000 Bricks",
+    "wholeCycleNote": "Note: Date ranges must cover whole firing cycles for meaningful averages.",
+    "bricksLoaded": "Bricks Loaded",
+    "perThousand": "Per 1000 Bricks",
+    "addFuelType": "Add Fuel Type",
+    "seedDefaults": "Seed Default Fuels (Coal, Wood)",
+    "completedWarning": "Attention: This gher already has a completed firing entry today",
+    "stages": {
+      "started": "Started",
+      "ongoing": "Ongoing",
+      "completed": "Completed"
+    },
+    "units": {
+      "kg": "kg",
+      "quintal": "Quintal",
+      "tonne": "Tonne",
+      "other": "Other"
+    }
   }
 }
