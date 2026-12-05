@@ -1,0 +1,79 @@
+{
+  "nav": {
+    "home": "Home",
+    "entries": "Work",
+    "ledger": "Ledger",
+    "settings": "Settings"
+  },
+  "vocab": {
+    "ledger": "Ledger",
+    "advance": "Advance",
+    "stock": "Stock",
+    "pather": "Pather (Moulding)",
+    "kachi_bharayee": "Kachi Bharayee (Loading)",
+    "jalayee": "Jalayee (Firing)",
+    "nikashi": "Nikashi (Unloading)",
+    "kharaba": "Kharaba (Wastage)"
+  },
+  "auth": {
+    "loginTitle": "Sign In",
+    "registerTitle": "Register New Kiln",
+    "mobile": "Mobile Number",
+    "mobilePlaceholder": "10-digit mobile number",
+    "pin": "4-Digit PIN",
+    "pinPlaceholder": "••••",
+    "passwordOptional": "Password (Optional)",
+    "usePassword": "Login with Password",
+    "usePin": "Login with PIN",
+    "loginButton": "Sign In",
+    "registerButton": "Start Kiln",
+    "goToRegister": "Register a new kiln",
+    "goToLogin": "Already have an account? Sign In",
+    "kilnName": "Kiln Name",
+    "kilnType": "Kiln Type",
+    "location": "Location (Village / City)",
+    "ownerName": "Owner Name",
+    "logout": "Sign Out"
+  },
+  "kilnTypes": {
+    "BTK": "BTK (Bull's Trench)",
+    "zigzag": "Zigzag",
+    "high_draft": "High Draft",
+    "vertical_shaft": "Vertical Shaft (VSBK)",
+    "hoffman": "Hoffman",
+    "other": "Other"
+  },
+  "home": {
+    "title": "Today's Summary",
+    "bricksMadeToday": "Bricks made today",
+    "soldToday": "Sold today",
+    "labourAdvances": "Labour advances",
+    "pendingMoney": "Pending money",
+    "comingSoon": "Coming soon"
+  },
+  "settings": {
+    "title": "Settings",
+    "languageMode": "Display Language",
+    "modeBilingual": "Hindi + English",
+    "modeHi": "Hindi only",
+    "modeEn": "English only",
+    "kilnInfo": "Kiln Details",
+    "yourRole": "Your Role",
+    "staffTitle": "Add Staff",
+    "staffName": "Name",
+    "staffRole": "Role",
+    "addStaff": "Add Staff",
+    "staffList": "Current Staff",
+    "saved": "Settings saved"
+  },
+  "roles": {
+    "owner": "Owner",
+    "munshi": "Munshi (Supervisor)",
+    "accountant": "Accountant"
+  },
+  "common": {
+    "loading": "Loading...",
+    "errorGeneric": "Something went wrong, please try again",
+    "kiln": "Kiln"
+  }
+}

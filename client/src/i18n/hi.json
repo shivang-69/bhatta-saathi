@@ -1,0 +1,79 @@
+{
+  "nav": {
+    "home": "होम",
+    "entries": "काम",
+    "ledger": "खाता",
+    "settings": "सेटिंग्स"
+  },
+  "vocab": {
+    "ledger": "खाता",
+    "advance": "पेशगी",
+    "stock": "माल",
+    "pather": "पाथर",
+    "kachi_bharayee": "कच्ची भराई",
+    "jalayee": "जलाई",
+    "nikashi": "निकासी",
+    "kharaba": "खराबा"
+  },
+  "auth": {
+    "loginTitle": "लॉगिन करें",
+    "registerTitle": "नया भट्टा जोड़ें",
+    "mobile": "मोबाइल नंबर",
+    "mobilePlaceholder": "10 अंकों का मोबाइल नंबर",
+    "pin": "4 अंकों का पिन",
+    "pinPlaceholder": "••••",
+    "passwordOptional": "पासवर्ड (वैकल्पिक)",
+    "usePassword": "पासवर्ड से लॉगिन करें",
+    "usePin": "पिन से लॉगिन करें",
+    "loginButton": "अंदर जाएं",
+    "registerButton": "भट्टा शुरू करें",
+    "goToRegister": "नया भट्टा रजिस्टर करें",
+    "goToLogin": "पहले से खाता है? लॉगिन करें",
+    "kilnName": "भट्टे का नाम",
+    "kilnType": "भट्टे का प्रकार",
+    "location": "स्थान (गाँव / शहर)",
+    "ownerName": "मालिक का नाम",
+    "logout": "बाहर निकलें"
+  },
+  "kilnTypes": {
+    "BTK": "बी.टी.के. (BTK)",
+    "zigzag": "ज़िग-ज़ैग (Zigzag)",
+    "high_draft": "हाई ड्राफ्ट (High Draft)",
+    "vertical_shaft": "वर्टिकल शाफ्ट (VSBK)",
+    "hoffman": "हॉफमैन (Hoffman)",
+    "other": "अन्य"
+  },
+  "home": {
+    "title": "आज का हिसाब",
+    "bricksMadeToday": "आज बनी ईंट",
+    "soldToday": "आज बिकी",
+    "labourAdvances": "मज़दूरों की पेशगी",
+    "pendingMoney": "बाकी पैसा",
+    "comingSoon": "जल्द आ रहा है"
+  },
+  "settings": {
+    "title": "सेटिंग्स",
+    "languageMode": "भाषा चुनें",
+    "modeBilingual": "हिन्दी + English",
+    "modeHi": "केवल हिन्दी",
+    "modeEn": "English only",
+    "kilnInfo": "भट्टे की जानकारी",
+    "yourRole": "आपकी भूमिका",
+    "staffTitle": "स्टाफ जोड़ें",
+    "staffName": "नाम",
+    "staffRole": "भूमिका",
+    "addStaff": "स्टाफ जोड़ें",
+    "staffList": "मौजूदा स्टाफ",
+    "saved": "सेटिंग सेव हो गई"
+  },
+  "roles": {
+    "owner": "मालिक",
+    "munshi": "मुंशी",
+    "accountant": "मुनीम / अकाउंटेंट"
+  },
+  "common": {
+    "loading": "लोड हो रहा है...",
+    "errorGeneric": "कुछ गलत हो गया, कृपया फिर कोशिश करें",
+    "kiln": "भट्टा"
+  }
+}

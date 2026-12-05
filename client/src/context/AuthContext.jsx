@@ -1,0 +1,117 @@
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import {
+  apiRequest,
+  getStoredTokens,
+  setStoredTokens,
+  clearStoredTokens,
+} from '../api/client';
+import { useDisplayMode } from './DisplayModeContext';
+
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const { setMode } = useDisplayMode();
+  const [user, setUser] = useState(null);
+  const [activeKiln, setActiveKiln] = useState(null);
+  const [activeRole, setActiveRole] = useState(null);
+  const [memberships, setMemberships] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const applySession = useCallback(
+    (data) => {
+      setUser(data.user);
+      setActiveKiln(data.activeKiln);
+      setActiveRole(data.activeRole);
+      setMemberships(data.memberships || []);
+      if (data.user?.displayMode) {
+        setMode(data.user.displayMode);
+      }
+      if (data.accessToken || data.refreshToken || data.activeKiln?.id) {
+        setStoredTokens({
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken,
+          kilnId: data.activeKiln?.id,
+        });
+      }
+    },
+    [setMode]
+  );
+
+  useEffect(() => {
+    const { accessToken } = getStoredTokens();
+    if (!accessToken) {
+      setLoading(false);
+      return;
+    }
+    apiRequest('/auth/me')
+      .then(applySession)
+      .catch(() => {
+        clearStoredTokens();
+      })
+      .finally(() => setLoading(false));
+  }, [applySession]);
+
+  const login = async (payload) => {
+    const data = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    applySession(data);
+    return data;
+  };
+
+  const registerKiln = async (payload) => {
+    const data = await apiRequest('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    applySession(data);
+    return data;
+  };
+
+  const updateDisplayMode = async (displayMode) => {
+    setMode(displayMode);
+    if (user) {
+      const data = await apiRequest('/auth/me/preferences', {
+        method: 'PATCH',
+        body: JSON.stringify({ displayMode }),
+      });
+      setUser(data.user);
+    }
+  };
+
+  const logout = async () => {
+    const { refreshToken } = getStoredTokens();
+    await apiRequest('/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken }),
+    }).catch(() => {});
+    clearStoredTokens();
+    setUser(null);
+    setActiveKiln(null);
+    setActiveRole(null);
+    setMemberships([]);
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        activeKiln,
+        activeRole,
+        memberships,
+        loading,
+        login,
+        registerKiln,
+        logout,
+        updateDisplayMode,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  return useContext(AuthContext);
+}

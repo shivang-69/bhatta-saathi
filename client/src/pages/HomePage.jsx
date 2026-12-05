@@ -1,0 +1,48 @@
+import { Flame, Truck, Wallet, AlertCircle } from 'lucide-react';
+import BiText from '../components/BiText';
+import StatCard from '../components/StatCard';
+
+export default function HomePage() {
+  return (
+    <section className="space-y-4">
+      <div className="pt-1">
+        <BiText
+          k="home.title"
+          hiClassName="text-xl font-extrabold text-slate-900"
+          enClassName="text-xs font-semibold text-slate-600"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3.5">
+        <StatCard
+          titleKey="home.bricksMadeToday"
+          subKey="vocab.pather"
+          value="—"
+          icon={Flame}
+          tone="green"
+        />
+        <StatCard
+          titleKey="home.soldToday"
+          subKey="vocab.stock"
+          value="—"
+          icon={Truck}
+          tone="green"
+        />
+        <StatCard
+          titleKey="home.labourAdvances"
+          subKey="vocab.advance"
+          value="₹ —"
+          icon={Wallet}
+          tone="yellow"
+        />
+        <StatCard
+          titleKey="home.pendingMoney"
+          subKey="vocab.ledger"
+          value="₹ —"
+          icon={AlertCircle}
+          tone="red"
+        />
+      </div>
+    </section>
+  );
+}
