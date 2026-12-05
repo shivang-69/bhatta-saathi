@@ -5,7 +5,7 @@ import BiText from './BiText';
 export default function BottomNav() {
   const navItems = [
     { to: '/', key: 'nav.home', icon: Home, disabled: false },
-    { to: '/work', key: 'nav.entries', icon: Hammer, disabled: true },
+    { to: '/labour', key: 'nav.entries', icon: Hammer, disabled: false },
     { to: '/ledger', key: 'nav.ledger', icon: BookOpen, disabled: true },
     { to: '/settings', key: 'nav.settings', icon: Settings, disabled: false },
   ];

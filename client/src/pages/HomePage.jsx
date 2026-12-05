@@ -1,8 +1,20 @@
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { Flame, Truck, Wallet, AlertCircle } from 'lucide-react';
+import { apiRequest } from '../api/client';
+import { formatRupees } from '../utils/money';
 import BiText from '../components/BiText';
 import StatCard from '../components/StatCard';
 
 export default function HomePage() {
+  const [labourTotalPaise, setLabourTotalPaise] = useState(null);
+
+  useEffect(() => {
+    apiRequest('/labour/summary')
+      .then((d) => setLabourTotalPaise(d.totalAdvancesOutstandingPaise ?? 0))
+      .catch(() => {});
+  }, []);
+
   return (
     <section className="space-y-4">
       <div className="pt-1">
@@ -28,13 +40,15 @@ export default function HomePage() {
           icon={Truck}
           tone="green"
         />
-        <StatCard
-          titleKey="home.labourAdvances"
-          subKey="vocab.advance"
-          value="₹ —"
-          icon={Wallet}
-          tone="yellow"
-        />
+        <Link to="/labour" className="block">
+          <StatCard
+            titleKey="home.labourAdvances"
+            subKey="vocab.advance"
+            value={labourTotalPaise !== null ? formatRupees(labourTotalPaise) : '₹ —'}
+            icon={Wallet}
+            tone="yellow"
+          />
+        </Link>
         <StatCard
           titleKey="home.pendingMoney"
           subKey="vocab.ledger"

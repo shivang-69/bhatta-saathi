@@ -4,3 +4,58 @@
 > Referenced by [SPEC.md](./SPEC.md).
 
 <!-- Paste your feature specifications below -->
+# Bhatta Saathi — Feature Checklist (parity with eBrickkiln + our extras)
+All UI is bilingual (Hindi main + English sub). Mark [x] when done.
+
+## Phase 1 — Foundation
+- [x] Kiln registration, multi-kiln support (one owner, many kilns)
+- [x] Roles: owner / munshi / accountant, mobile + PIN login
+- [x] Settings: kiln type (BTK, zigzag, high draft, vertical shaft, Hoffman, other), advance limit (`advanceLimitPaise`) *(financial year & products deferred)*
+- [x] Audit log, soft delete *(backup/restore, Excel/CSV export deferred)*
+- [x] Display modes: Hindi+English / Hindi / English
+
+## Phase 2 — Labour (मज़दूर)
+- [x] Labour master (pathera, jamadar/mate, kachi bharayee, jalayee, nikashi, other) with agent/contractor link
+- [x] Advance (पेशगी), wage payment, advance return, settlement (hisaab), ledger per labour *(wages from production in Phase 3; partial settlement/write-off deferred)*
+- [ ] Salaried staff list with attendance and salary *(deferred)*
+- [x] Defaulter flag (private to kiln) *(universal cross-kiln search deferred)*
+- [ ] Bulk payment utility *(deferred)*
+
+## Phase 3 — Production (उत्पादन)
+- [ ] Mitti / Sand record (location-wise, quantity, cost)
+- [ ] Pather / Daily: bricks made per pathera, per agent/jamadar, per date, per pather location; balance in pather
+- [ ] Kachi Bharayee: kiln loading, per labour, per gher/line/pawa, kachi stock by shed/location
+- [ ] Jalayee / Phukayee: daily firing lines, fuel (coal etc.) per round, excess-burn alert
+- [ ] Nikashi: unloading per labour, item/grade-wise, stack (chakka) wise, percentage per day/gher/season
+- [ ] Kharaba / Wastage: record incl. rain damage
+- [ ] Labour pay auto-calculated from production entries
+
+## Phase 4 — Stock & parties
+- [ ] Stock: kacha and pakka separate, grade/item-wise, location/stack-wise, stock ledger
+- [ ] Raw material stock (coal, sand, etc.) with requirement/low-stock estimate
+- [ ] Party master (customers, suppliers, agents) with ledger
+- [ ] Debtors / creditors list
+
+## Phase 5 — Sale, purchase, accounts
+- [ ] Sale and invoicing, order booking/management, challan, truck/vehicle details
+- [ ] Purchase entry, credit voucher
+- [ ] Receipts/payments, cash/bank, voucher entry
+- [ ] Financial accounting: ledgers, trial balance, P&L, balance sheet (basic)
+- [ ] GST reporting and e-way bill support
+- [ ] Financial year closing
+
+## Phase 6 — Reports & owner view
+- [ ] MIS reports: daily, pather-wise, labour-wise, party-wise, item-wise, season-wise
+- [ ] Owner dashboard "आज का हिसाब" (made / sold / dues / advances)
+- [ ] Loss/profit area analysis, wastage %, fuel per round
+
+## Phase 7 — Mobile, comms, extras
+- [ ] PWA with FULL data entry on mobile (not view-only), offline-first sync
+- [ ] Multi-kiln switch in one app
+- [ ] Bulk SMS broadcast, telephone diary
+- [ ] Online sale order feature
+- [ ] Daily WhatsApp report to owner
+- [ ] Voice entry (Hindi) with confirm screen, read-aloud button
+- [ ] Alerts: advance limit crossed, low stock, high wastage
+- [ ] Preformatted printable documents / PDF reports
+- [ ] Optional data-entry assistance for kilns (later, as a service)

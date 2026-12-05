@@ -74,6 +74,75 @@
   "common": {
     "loading": "Loading...",
     "errorGeneric": "Something went wrong, please try again",
-    "kiln": "Kiln"
+    "kiln": "Kiln",
+    "cancel": "Cancel",
+    "confirmSave": "Confirm & Save",
+    "clear": "Clear",
+    "next": "Next",
+    "back": "Back",
+    "save": "Save",
+    "all": "All"
+  },
+  "labour": {
+    "title": "Labour",
+    "add": "Add Labour",
+    "edit": "Edit Labour",
+    "searchPlaceholder": "Search name, mobile or village",
+    "noResults": "No labour found",
+    "defaulterBadge": "Defaulter",
+    "defaulterFilter": "Defaulters only",
+    "owesUs": "Advance due",
+    "weOwe": "Wage payable",
+    "settled": "Settled",
+    "giveAdvance": "Give Advance",
+    "wagePayment": "Wage Payment",
+    "advanceReturn": "Advance Return",
+    "settle": "Settle Account",
+    "ledgerTitle": "Labour Ledger",
+    "noLedger": "No transactions yet",
+    "munshiNoLedger": "Only Owner / Accountant can view the full ledger",
+    "amountRupees": "Amount (₹)",
+    "date": "Date",
+    "mode": "Payment Mode",
+    "note": "Note (Optional)",
+    "confirmTitle": "Please Confirm",
+    "advanceLimitWarning": "Attention: This advance will exceed the kiln's advance limit",
+    "defaulterToggle": "Defaulter Status",
+    "defaulterNote": "Reason / Note",
+    "stepName": "What is the worker's name?",
+    "stepType": "Select labour type",
+    "stepWage": "Wage type & rate (₹)",
+    "stepDetails": "Mobile, village & jamadar (optional)",
+    "name": "Name",
+    "village": "Village / Address",
+    "rateRupees": "Rate (₹)",
+    "openingBalanceRupees": "Opening Balance (₹)",
+    "agent": "Jamadar / Agent",
+    "noAgent": "None",
+    "types": {
+      "pathera": "Pathera (Moulder)",
+      "jamadar": "Jamadar (Agent)",
+      "kachi_bharayee": "Kachi Bharayee",
+      "jalayee": "Jalayee (Firing)",
+      "nikashi": "Nikashi (Unloading)",
+      "other": "Other"
+    },
+    "wageTypes": {
+      "per_thousand": "Per 1000 bricks",
+      "daily": "Daily",
+      "monthly": "Monthly"
+    },
+    "modes": {
+      "cash": "Cash",
+      "upi": "UPI",
+      "bank": "Bank",
+      "other": "Other"
+    },
+    "refTypes": {
+      "advance": "Advance",
+      "wage_payment": "Wage Payment",
+      "advance_return": "Advance Return",
+      "settlement": "Settlement"
+    }
   }
 }

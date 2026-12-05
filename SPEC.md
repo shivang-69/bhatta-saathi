@@ -69,9 +69,9 @@ A mobile-first, installable PWA for Indian brick kiln (*bhatta*) owners and thei
 ---
 
 ## 5. Planned Modules (In Order)
-1. **Core, Auth, Membership, Audit & Shell** *(Current Step)*
-2. **Labour & Advances (`Labour`, `Advance`)**
-3. **Production (`PatherEntry`, `KachiBharayee`, `Jalayee`, `Nikashi`, `Kharaba`)**
+1. **Core, Auth, Membership, Audit & Shell** *(Done)*
+2. **Labour & Advances (`Labour`, `Advance`, `LabourPayment`, `Transaction` ledger)** *(Done — Phase 2A; salaried staff attendance, bulk payment, partial settlement/write-off, and cross-kiln defaulter search deferred)*
+3. **Production (`PatherEntry`, `KachiBharayee`, `Jalayee`, `Nikashi`, `Kharaba`)** *(Next)*
 4. **Stock (`StockItem`)**
 5. **Parties, Sales & Purchases (`Party`, `Sale`, `Purchase`)**
 6. **Accounts & Common Ledger (`Transaction`)**
@@ -79,16 +79,21 @@ A mobile-first, installable PWA for Indian brick kiln (*bhatta*) owners and thei
 
 ---
 
-## 6. Common `Transaction` / Ledger Design (Planned)
-All money-impacting modules (Labour advances/payouts, Sales, Purchases, Expenses) post standardized ledger entries into `Transaction` so accounts stay unified without duplicating balance math:
-- `kilnId`, `entryDate` (IST), `createdAt` (UTC)
-- `sourceType`: `'advance' | 'labour_payout' | 'sale' | 'purchase' | 'expense' | 'manual'`
-- `sourceId`: ObjectId of the originating document
-- `partyId` / `labourId` (optional counterparty reference)
-- `direction`: `'credit' | 'debit'` (from kiln's cash/bank perspective)
-- `amountPaise`: integer (> 0)
-- `paymentMode`: `'cash' | 'upi' | 'bank' | 'credit'`
-- `notes`, `createdBy`, `isDeleted`
+## 6. Common `Transaction` / Ledger Design
+All money-impacting modules (Labour advances/payments/settlements, Production wages, Sales, Purchases, Expenses) post standardized ledger entries into `Transaction`:
+- `kilnId`, `entryDate` (IST `YYYY-MM-DD`), `createdAt` (UTC)
+- `accountType`: `'labour'` *(extensible to `'party' | 'cash' | 'bank'`)*
+- `accountId`: ObjectId of the account (e.g. `labourId`)
+- `debitPaise`, `creditPaise`: non-negative integers
+- `refType`: `'advance' | 'wage_payment' | 'advance_return' | 'settlement'` *(extensible for production/sale/purchase)*
+- `refId`: ObjectId of the originating document
+- `narration`, `createdBy`, `isDeleted`
+- **Sign Convention (Labour Ledger)**:
+  - `balance = openingBalancePaise + sum(debitPaise) - sum(creditPaise)`
+  - **Positive (`> 0`)**: labour owes us (e.g., `Advance`, `wage_payment` post **DEBIT**).
+  - **Negative (`< 0`)**: we owe labour (e.g., `advance_return` and future production wages post **CREDIT**).
+  - **Settlement (`POST /labour/:id/settle`)**: server computes `balancePaise` and posts the clearing `creditPaise` (if `> 0`) or `debitPaise` (if `< 0`) to bring balance to `0`.
+  - **Immutability**: posted `Transaction` records are never mutated; editing an `Advance` or `LabourPayment` soft-deletes the old `Transaction` and creates a new one atomically with a single `AuditLog` entry.
 
 ---
 

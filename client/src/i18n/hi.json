@@ -74,6 +74,75 @@
   "common": {
     "loading": "लोड हो रहा है...",
     "errorGeneric": "कुछ गलत हो गया, कृपया फिर कोशिश करें",
-    "kiln": "भट्टा"
+    "kiln": "भट्टा",
+    "cancel": "रद्द करें",
+    "confirmSave": "पक्का करें और सेव करें",
+    "clear": "साफ़ करें",
+    "next": "आगे बढ़ें",
+    "back": "पीछे",
+    "save": "सेव करें",
+    "all": "सभी"
+  },
+  "labour": {
+    "title": "मज़दूर",
+    "add": "नया मज़दूर जोड़ें",
+    "edit": "मज़दूर बदलें",
+    "searchPlaceholder": "नाम, मोबाइल या गाँव खोजें",
+    "noResults": "कोई मज़दूर नहीं मिला",
+    "defaulterBadge": "डिफॉल्टर",
+    "defaulterFilter": "केवल डिफॉल्टर",
+    "owesUs": "पेशगी बाकी",
+    "weOwe": "मज़दूरी बाकी",
+    "settled": "हिसाब साफ़",
+    "giveAdvance": "पेशगी दें",
+    "wagePayment": "मज़दूरी भुगतान",
+    "advanceReturn": "अग्रिम वापसी",
+    "settle": "हिसाब करें",
+    "ledgerTitle": "मज़दूर खाता",
+    "noLedger": "अभी कोई एंट्री नहीं है",
+    "munshiNoLedger": "खाता देखने की अनुमति केवल मालिक / मुनीम को है",
+    "amountRupees": "राशि (₹)",
+    "date": "तारीख",
+    "mode": "तरीका",
+    "note": "टिप्पणी (वैकल्पिक)",
+    "confirmTitle": "कृपया पक्का करें",
+    "advanceLimitWarning": "ध्यान दें: इस पेशगी से मज़दूर की कुल पेशगी तय सीमा से अधिक हो जाएगी",
+    "defaulterToggle": "डिफॉल्टर स्थिति",
+    "defaulterNote": "कारण लिखें",
+    "stepName": "मज़दूर का नाम क्या है?",
+    "stepType": "काम का प्रकार चुनें",
+    "stepWage": "मज़दूरी का तरीका और दर (₹)",
+    "stepDetails": "मोबाइल, गाँव और जमादार (वैकल्पिक)",
+    "name": "नाम",
+    "village": "गाँव / पता",
+    "rateRupees": "दर (₹)",
+    "openingBalanceRupees": "शुरुआती बाकी (₹)",
+    "agent": "जमादार / ठेकेदार",
+    "noAgent": "कोई नहीं",
+    "types": {
+      "pathera": "पाथेरा",
+      "jamadar": "जमादार",
+      "kachi_bharayee": "कच्ची भराई",
+      "jalayee": "जलाई",
+      "nikashi": "निकासी",
+      "other": "अन्य"
+    },
+    "wageTypes": {
+      "per_thousand": "प्रति 1000 ईंट",
+      "daily": "दैनिक (रोज़ाना)",
+      "monthly": "मासिक"
+    },
+    "modes": {
+      "cash": "नकद",
+      "upi": "यूपीआई (UPI)",
+      "bank": "बैंक",
+      "other": "अन्य"
+    },
+    "refTypes": {
+      "advance": "पेशगी",
+      "wage_payment": "मज़दूरी भुगतान",
+      "advance_return": "अग्रिम वापसी",
+      "settlement": "हिसाब"
+    }
   }
 }

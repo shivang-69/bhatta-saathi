@@ -7,6 +7,10 @@ import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import RegisterKilnPage from './pages/RegisterKilnPage';
 import SettingsPage from './pages/SettingsPage';
+import LabourListPage from './pages/LabourListPage';
+import LabourFormPage from './pages/LabourFormPage';
+import LabourDetailPage from './pages/LabourDetailPage';
+import AdvancePaymentPage from './pages/AdvancePaymentPage';
 
 export default function App() {
   return (
@@ -24,6 +28,12 @@ export default function App() {
               }
             >
               <Route path="/" element={<HomePage />} />
+              <Route path="/labour" element={<LabourListPage />} />
+              <Route path="/labour/new" element={<LabourFormPage />} />
+              <Route path="/labour/:id" element={<LabourDetailPage />} />
+              <Route path="/labour/:id/edit" element={<LabourFormPage />} />
+              <Route path="/labour/:id/advance" element={<AdvancePaymentPage kind="advance" />} />
+              <Route path="/labour/:id/payment" element={<AdvancePaymentPage kind="payment" />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

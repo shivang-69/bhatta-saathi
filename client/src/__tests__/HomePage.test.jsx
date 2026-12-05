@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { render, screen } from '@testing-library/react';
 import { DisplayModeProvider } from '../context/DisplayModeContext';
 import HomePage from '../pages/HomePage';
@@ -6,9 +7,11 @@ import HomePage from '../pages/HomePage';
 describe('HomePage', () => {
   it('renders the 4 bilingual placeholder cards', () => {
     render(
-      <DisplayModeProvider initialMode="bilingual">
-        <HomePage />
-      </DisplayModeProvider>
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <HomePage />
+        </DisplayModeProvider>
+      </MemoryRouter>
     );
 
     expect(screen.getByText('आज बनी ईंट')).toBeInTheDocument();
