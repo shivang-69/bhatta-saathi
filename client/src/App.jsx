@@ -30,6 +30,7 @@ import NikashiKharabaReportsPage from './pages/NikashiKharabaReportsPage';
 import ChakkaMastersPage from './pages/ChakkaMastersPage';
 import JalayeeEntryPage from './pages/JalayeeEntryPage';
 import JalayeeEntriesPage from './pages/JalayeeEntriesPage';
+import JalayeeReportsPage from './pages/JalayeeReportsPage';
 import FuelTypeMastersPage from './pages/FuelTypeMastersPage';
 
 const FINANCE_ROLES = ['owner', 'accountant'];
@@ -137,6 +138,14 @@ export default function App() {
               <Route path="/kharaba/new" element={<KharabaEntryPage />} />
               <Route path="/jalayee" element={<JalayeeEntriesPage />} />
               <Route path="/jalayee/new" element={<JalayeeEntryPage />} />
+              <Route
+                path="/jalayee/reports"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <JalayeeReportsPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/jalayee/masters"
                 element={
