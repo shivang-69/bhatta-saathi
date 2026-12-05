@@ -10,6 +10,10 @@ const auditRoutes = require('./routes/audit.routes');
 const labourRoutes = require('./routes/labour.routes');
 const advanceRoutes = require('./routes/advance.routes');
 const labourPaymentRoutes = require('./routes/labourPayment.routes');
+const productItemRoutes = require('./routes/productItem.routes');
+const patherLocationRoutes = require('./routes/patherLocation.routes');
+const patherEntryRoutes = require('./routes/patherEntry.routes');
+const patherReportRoutes = require('./routes/patherReport.routes');
 const brand = require('../../shared/brand.json');
 
 function createApp() {
@@ -42,6 +46,10 @@ function createApp() {
   app.use('/api/v1/labour', labourRoutes);
   app.use('/api/v1/advances', advanceRoutes);
   app.use('/api/v1/labour-payments', labourPaymentRoutes);
+  app.use('/api/v1/product-items', productItemRoutes);
+  app.use('/api/v1/pather-locations', patherLocationRoutes);
+  app.use('/api/v1/pather-entries', patherEntryRoutes);
+  app.use('/api/v1/reports/pather', patherReportRoutes);
 
   app.use((req, res) => {
     res.status(404).json({

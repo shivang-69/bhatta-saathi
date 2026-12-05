@@ -3,7 +3,7 @@ const softDeletePlugin = require('../db/softDeletePlugin');
 const { tenantPlugin } = require('../db/tenantPlugin');
 
 const ACCOUNT_TYPES = ['labour'];
-const REF_TYPES = ['advance', 'wage_payment', 'advance_return', 'settlement'];
+const REF_TYPES = ['advance', 'wage_payment', 'advance_return', 'settlement', 'pather_entry'];
 
 const transactionSchema = new mongoose.Schema(
   {

@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const AppError = require('../utils/AppError');
 const { getEnv } = require('../config/env');
 const { Kiln } = require('../models/Kiln');
+const { seedDefaultProductItems } = require('../models/ProductItem');
 const { User, MAX_REFRESH_TOKENS } = require('../models/User');
 const { Membership } = require('../models/Membership');
 const { recordAudit } = require('../services/audit.service');
@@ -182,6 +183,8 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
         },
         session
       );
+
+      await seedDefaultProductItems(kiln._id, session);
 
       createdKiln = kiln;
       createdUser = user;

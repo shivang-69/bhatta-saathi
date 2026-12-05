@@ -15,6 +15,9 @@ const updateKilnSchema = z.object({
   kilnType: z.enum(KILN_TYPES).optional(),
   location: z.string().trim().max(200).optional(),
   advanceLimitPaise: z.number().int().positive().nullable().optional(),
+  maxPatherQuantityPerEntry: z.number().int().positive().optional(),
+  allowJamadarPather: z.boolean().optional(),
+  staleEntryDays: z.number().int().positive().optional(),
 });
 
 router.use(authenticate, scopeToKiln);
@@ -37,6 +40,9 @@ router.get('/', async (req, res, next) => {
             currency: kiln.settings?.currency || 'INR',
             timezone: kiln.settings?.timezone || 'Asia/Kolkata',
             advanceLimitPaise: kiln.settings?.advanceLimitPaise ?? null,
+            maxPatherQuantityPerEntry: kiln.settings?.maxPatherQuantityPerEntry ?? 100000,
+            allowJamadarPather: Boolean(kiln.settings?.allowJamadarPather),
+            staleEntryDays: kiln.settings?.staleEntryDays ?? 30,
           },
         },
       },
@@ -60,6 +66,18 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
     if (req.body.advanceLimitPaise !== undefined) {
       kiln.settings = kiln.settings || {};
       kiln.settings.advanceLimitPaise = req.body.advanceLimitPaise;
+    }
+    if (req.body.maxPatherQuantityPerEntry !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.maxPatherQuantityPerEntry = req.body.maxPatherQuantityPerEntry;
+    }
+    if (req.body.allowJamadarPather !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.allowJamadarPather = req.body.allowJamadarPather;
+    }
+    if (req.body.staleEntryDays !== undefined) {
+      kiln.settings = kiln.settings || {};
+      kiln.settings.staleEntryDays = req.body.staleEntryDays;
     }
     await kiln.save();
 
@@ -85,6 +103,9 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
             currency: kiln.settings?.currency || 'INR',
             timezone: kiln.settings?.timezone || 'Asia/Kolkata',
             advanceLimitPaise: kiln.settings?.advanceLimitPaise ?? null,
+            maxPatherQuantityPerEntry: kiln.settings?.maxPatherQuantityPerEntry ?? 100000,
+            allowJamadarPather: Boolean(kiln.settings?.allowJamadarPather),
+            staleEntryDays: kiln.settings?.staleEntryDays ?? 30,
           },
         },
       },

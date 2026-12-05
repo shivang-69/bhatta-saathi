@@ -40,6 +40,28 @@ const kilnSchema = new mongoose.Schema(
           message: 'advanceLimitPaise must be an integer',
         },
       },
+      maxPatherQuantityPerEntry: {
+        type: Number,
+        default: 100000,
+        min: 1,
+        validate: {
+          validator: Number.isInteger,
+          message: 'maxPatherQuantityPerEntry must be an integer',
+        },
+      },
+      allowJamadarPather: {
+        type: Boolean,
+        default: false,
+      },
+      staleEntryDays: {
+        type: Number,
+        default: 30,
+        min: 1,
+        validate: {
+          validator: Number.isInteger,
+          message: 'staleEntryDays must be an integer',
+        },
+      },
     },
   },
   {
