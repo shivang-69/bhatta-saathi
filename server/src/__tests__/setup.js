@@ -1,7 +1,4 @@
 const mongoose = require('mongoose');
-const { MongoMemoryReplSet } = require('mongodb-memory-server');
-
-let mongoServer;
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_ACCESS_SECRET = 'test-access-secret-key-32-chars-minimum';
@@ -10,11 +7,13 @@ process.env.PIN_PEPPER = 'test-pin-pepper-secret';
 process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/bhatta_saathi_test';
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryReplSet.create({
-    replSet: { count: 1, storageEngine: 'wiredTiger' },
-  });
-  const uri = mongoServer.getUri();
-  await mongoose.connect(uri);
+  const uri = process.env.__MONGO_URI__;
+  if (!uri) {
+    throw new Error('Missing __MONGO_URI__ from globalSetup');
+  }
+  const workerId = process.env.JEST_WORKER_ID || '1';
+  const dbName = `bhatta_test_w${workerId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  await mongoose.connect(uri, { dbName });
 });
 
 afterEach(async () => {
@@ -25,8 +24,8 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  await mongoose.disconnect();
-  if (mongoServer) {
-    await mongoServer.stop();
+  if (mongoose.connection.readyState === 1) {
+    await mongoose.connection.dropDatabase();
   }
+  await mongoose.disconnect();
 });
