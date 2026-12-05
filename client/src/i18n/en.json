@@ -68,8 +68,19 @@
   },
   "roles": {
     "owner": "Owner",
-    "munshi": "Munshi (Supervisor)",
+    "munshi": "Supervisor",
     "accountant": "Accountant"
+  },
+  "access": {
+    "deniedTitle": "No Access",
+    "deniedMessage": "Your role does not have permission to open this page.",
+    "goHome": "Go to Home"
+  },
+  "workHub": {
+    "title": "Work & Reports",
+    "entriesSection": "Daily Entries",
+    "reportsSection": "Reports",
+    "mastersSection": "Masters Setup"
   },
   "common": {
     "loading": "Loading...",

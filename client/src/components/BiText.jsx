@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useDisplayMode } from '../context/DisplayModeContext';
 
 /**
- * Renders Hindi as primary (larger) and English as secondary (smaller, lighter)
+ * Renders Hindi as primary (>=16px) and English as secondary (>=13px, high contrast)
  * on the same screen, respecting the user's 3 display modes:
  * 'bilingual' | 'hi' | 'en'
  */
@@ -11,7 +11,7 @@ export default function BiText({
   layout = 'stack',
   className = '',
   hiClassName = 'text-base font-bold leading-tight',
-  enClassName = 'text-xs font-medium opacity-75 leading-tight',
+  enClassName = 'text-[13px] font-semibold leading-tight opacity-90',
 }) {
   const { t } = useTranslation();
   const { mode } = useDisplayMode();

@@ -69,7 +69,18 @@
   "roles": {
     "owner": "मालिक",
     "munshi": "मुंशी",
-    "accountant": "मुनीम / अकाउंटेंट"
+    "accountant": "लेखाकार"
+  },
+  "access": {
+    "deniedTitle": "अनुमति नहीं है",
+    "deniedMessage": "यह पेज देखने की अनुमति आपकी भूमिका को नहीं है।",
+    "goHome": "होम पर जाएं"
+  },
+  "workHub": {
+    "title": "दैनिक काम व रिपोर्ट",
+    "entriesSection": "आज का काम दर्ज करें",
+    "reportsSection": "रिपोर्ट",
+    "mastersSection": "मास्टर सेटअप"
   },
   "common": {
     "loading": "लोड हो रहा है...",
