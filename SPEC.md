@@ -71,7 +71,7 @@ A mobile-first, installable PWA for Indian brick kiln (*bhatta*) owners and thei
 ## 5. Planned Modules (In Order)
 1. **Core, Auth, Membership, Audit & Shell** *(Done)*
 2. **Labour & Advances (`Labour`, `Advance`, `LabourPayment`, `Transaction` ledger)** *(Done — Phase 2A; salaried staff attendance, bulk payment, partial settlement/write-off, and cross-kiln defaulter search deferred)*
-3. **Production (`PatherEntry`, `KachiBharayee`, `Jalayee`, `Nikashi`, `Kharaba`)** *(Next)*
+3. **Production Part A — Pather (`ProductItem`, `PatherLocation`, `PatherEntry`)** *(Done — Phase 3A; integer `BigInt` half-up wages posting `pather_entry` credit `Transaction`s; Mitti, Kachi Bharayee, Jalayee, Nikashi, Kharaba, stock postings, and pather balance deferred)*
 4. **Stock (`StockItem`)**
 5. **Parties, Sales & Purchases (`Party`, `Sale`, `Purchase`)**
 6. **Accounts & Common Ledger (`Transaction`)**

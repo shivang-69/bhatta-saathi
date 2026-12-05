@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rupeesToPaise, paiseToRupees, formatRupees } from '../utils/money';
+import { rupeesToPaise, paiseToRupees, formatRupees, formatIndianNumber } from '../utils/money';
 
 describe('money utility', () => {
   it('converts rupees to integer paise without floating-point drift', () => {
@@ -23,5 +23,7 @@ describe('money utility', () => {
 
     expect(formatRupees(50000)).toBe('₹ 500');
     expect(formatRupees(125050)).toBe('₹ 1,250.50');
+    expect(formatIndianNumber(120000)).toBe('1,20,000');
+    expect(formatIndianNumber(5400)).toBe('5,400');
   });
 });
