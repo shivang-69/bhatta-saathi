@@ -13,6 +13,8 @@ import LabourDetailPage from './pages/LabourDetailPage';
 import AdvancePaymentPage from './pages/AdvancePaymentPage';
 import PatherBulkEntryPage from './pages/PatherBulkEntryPage';
 import PatherEntriesPage from './pages/PatherEntriesPage';
+import PatherReportsPage from './pages/PatherReportsPage';
+import PatherMastersPage from './pages/PatherMastersPage';
 
 export default function App() {
   return (
@@ -38,6 +40,8 @@ export default function App() {
               <Route path="/labour/:id/payment" element={<AdvancePaymentPage kind="payment" />} />
               <Route path="/pather" element={<PatherEntriesPage />} />
               <Route path="/pather/bulk" element={<PatherBulkEntryPage />} />
+              <Route path="/pather/reports" element={<PatherReportsPage />} />
+              <Route path="/pather/masters" element={<PatherMastersPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
