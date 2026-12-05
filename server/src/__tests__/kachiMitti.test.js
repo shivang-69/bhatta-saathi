@@ -304,6 +304,63 @@ describe('Mitti & Kachi Bharayee API', () => {
     expect(m1List.body.data.entries).toHaveLength(2);
     expect(m1List.body.data.entries[0]).not.toHaveProperty('wagePaise');
     expect(m1List.body.data.entries[0]).not.toHaveProperty('ratePerThousandPaise');
+
+    // Munshi today-summary has totalBricks only, no money fields
+    const todaySum = await request(app)
+      .get('/api/v1/kachi-bharayee/today-summary')
+      .set('Authorization', `Bearer ${munshiToken}`);
+    expect(todaySum.status).toBe(200);
+    expect(todaySum.body.data.totalBricks).toBe(1700);
+    expect(todaySum.body.data).not.toHaveProperty('totalWagePaise');
+    expect(todaySum.body.data).not.toHaveProperty('costPaise');
+    expect(todaySum.body.data).not.toHaveProperty('ratePerThousandPaise');
+
+    // Already-existing same date + labour + gher + item triggers duplicate warning across requests
+    const dupAcross = await request(app)
+      .post('/api/v1/kachi-bharayee/bulk')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        entryDate: today,
+        gherId,
+        productItemId: itemId,
+        entries: [{ labourId: kachi1Id, quantity: 300 }],
+      });
+    expect(dupAcross.status).toBe(201);
+    expect(
+      dupAcross.body.data.warnings.some(
+        (w) => w.code === 'DUPLICATE_KACHI_ENTRY' && w.reason === 'already_exists'
+      )
+    ).toBe(true);
+
+    // Non-per_thousand labour records quantity with wagePaise 0, no Transaction, and warning
+    const dailyKachi = (
+      await request(app)
+        .post('/api/v1/labour')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Daily Kachi', labourType: 'kachi_bharayee', wageType: 'daily', defaultRatePaise: 40000 })
+    ).body.data.labour.id;
+
+    const nonPerThousand = await request(app)
+      .post('/api/v1/kachi-bharayee/bulk')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        entryDate: today,
+        gherId,
+        productItemId: itemId,
+        entries: [{ labourId: dailyKachi, quantity: 400 }],
+      });
+    expect(nonPerThousand.status).toBe(201);
+    expect(nonPerThousand.body.data.entries[0].wagePaise).toBe(0);
+    expect(nonPerThousand.body.data.warnings.some((w) => w.code === 'NON_PER_THOUSAND_LABOUR')).toBe(
+      true
+    );
+    expect(
+      await Transaction.countDocuments({
+        kilnId: ownerKilnId,
+        refType: 'kachi_bharayee_entry',
+        refId: nonPerThousand.body.data.entries[0].id,
+      })
+    ).toBe(0);
   });
 
   test('Kachi Bharayee edit (including labourId change), delete, reconciliation, and tenant isolation', async () => {
@@ -323,13 +380,42 @@ describe('Mitti & Kachi Bharayee API', () => {
     const e1Id = res.body.data.entries[0].id;
     const e2Id = res.body.data.entries[1].id;
 
-    // Edit e1 quantity 1000 -> 1500 (wage 67500)
+    // Edit e1 quantity 1000 -> 1500 after changing defaultRatePaise -> keeps 45000 snapshot (wage 67500)
+    await request(app)
+      .patch(`/api/v1/labour/${kachi1Id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ defaultRatePaise: 99000 });
+
     const edit1 = await request(app)
       .patch(`/api/v1/kachi-bharayee/${e1Id}`)
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({ quantity: 1500 });
     expect(edit1.status).toBe(200);
+    expect(edit1.body.data.entry.ratePerThousandPaise).toBe(45000);
     expect(edit1.body.data.entry.wagePaise).toBe(67500);
+
+    // Non-round half-up wage check: 1001 bricks @ 45500 -> (45545500 + 500) / 1000 = 45546
+    const halfUpRes = await request(app)
+      .post('/api/v1/kachi-bharayee/bulk')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        entryDate: today,
+        gherId,
+        productItemId: itemId,
+        entries: [{ labourId: kachi1Id, quantity: 1001, ratePerThousandPaise: 45500 }],
+      });
+    expect(halfUpRes.status).toBe(201);
+    expect(halfUpRes.body.data.entries[0].wagePaise).toBe(45546);
+    const halfUpTx = await Transaction.findOne({
+      kilnId: ownerKilnId,
+      refType: 'kachi_bharayee_entry',
+      refId: halfUpRes.body.data.entries[0].id,
+    });
+    expect(halfUpTx.creditPaise).toBe(45546);
+    expect(halfUpTx.debitPaise).toBe(0);
+    await request(app)
+      .delete(`/api/v1/kachi-bharayee/${halfUpRes.body.data.entries[0].id}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
 
     // Edit e2 labourId kachi1 -> kachi2 (atomic Transaction move)
     const edit2 = await request(app)
@@ -338,7 +424,7 @@ describe('Mitti & Kachi Bharayee API', () => {
       .send({ labourId: kachi2Id });
     expect(edit2.status).toBe(200);
 
-    // Delete e1
+    // Delete e1 -> soft-deletes Transaction
     expect(
       (
         await request(app)
@@ -346,6 +432,13 @@ describe('Mitti & Kachi Bharayee API', () => {
           .set('Authorization', `Bearer ${ownerToken}`)
       ).status
     ).toBe(200);
+    expect(
+      await Transaction.findOne({
+        kilnId: ownerKilnId,
+        refType: 'kachi_bharayee_entry',
+        refId: e1Id,
+      })
+    ).toBeNull();
 
     // Reconciliation: ledger kachi_bharayee_entry credits == /reports/kachi-bharayee/by-labour
     const [ledger1, ledger2, report] = await Promise.all([
@@ -370,7 +463,45 @@ describe('Mitti & Kachi Bharayee API', () => {
     const k2Row = report.body.data.rows.find((r) => String(r.labourId) === kachi2Id);
     expect(k2Row.totalWagePaise).toBe(sumKachiCredits(ledger2.body.data.entries));
 
-    // Tenant isolation
+    // Tenant isolation across endpoints, models, and report aggregations
+    const mittiA = await request(app)
+      .post('/api/v1/mitti-entries')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ mittiSourceId: sourceId, materialType: 'mitti', quantity: 1, unit: 'trolley' });
+    const mittiAId = mittiA.body.data.entry.id;
+
+    expect(
+      (await request(app).get('/api/v1/mitti-sources').set('Authorization', `Bearer ${otherOwnerToken}`)).body.data
+        .sources
+    ).toHaveLength(0);
+    expect(
+      (await request(app).get('/api/v1/ghers').set('Authorization', `Bearer ${otherOwnerToken}`)).body.data.ghers
+    ).toHaveLength(0);
+    expect(
+      (await request(app).get('/api/v1/mitti-entries').set('Authorization', `Bearer ${otherOwnerToken}`)).body.data
+        .entries
+    ).toHaveLength(0);
+    expect(
+      (await request(app).get('/api/v1/kachi-bharayee').set('Authorization', `Bearer ${otherOwnerToken}`)).body.data
+        .entries
+    ).toHaveLength(0);
+    expect(
+      (
+        await request(app)
+          .patch(`/api/v1/mitti-entries/${mittiAId}`)
+          .set('Authorization', `Bearer ${otherOwnerToken}`)
+          .send({ quantity: 5 })
+      ).status
+    ).toBe(404);
+    expect(
+      (
+        await request(app)
+          .patch(`/api/v1/kachi-bharayee/${e2Id}`)
+          .set('Authorization', `Bearer ${otherOwnerToken}`)
+          .send({ quantity: 5 })
+      ).status
+    ).toBe(404);
+
     const dailyB = await request(app)
       .get(`/api/v1/reports/kachi-bharayee/daily?date=${today}`)
       .set('Authorization', `Bearer ${otherOwnerToken}`);
@@ -384,5 +515,72 @@ describe('Mitti & Kachi Bharayee API', () => {
     await expect(KachiBharayeeEntry.find({})).rejects.toThrow(/Tenant scope violation/);
     await expect(MittiEntry.find({})).rejects.toThrow(/Tenant scope violation/);
     await expect(Transaction.find({})).rejects.toThrow(/Tenant scope violation/);
+  });
+
+  test('rejects inactive or soft-deleted labour, gher, product item, and mitti source', async () => {
+    const today = getTodayIST();
+
+    // Inactive labour rejected
+    await request(app)
+      .patch(`/api/v1/labour/${kachi1Id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ isActive: false });
+    const inactLab = await request(app)
+      .post('/api/v1/kachi-bharayee/bulk')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        entryDate: today,
+        gherId,
+        productItemId: itemId,
+        entries: [{ labourId: kachi1Id, quantity: 500 }],
+      });
+    expect(inactLab.status).toBe(400);
+
+    // Soft-deleted gher rejected
+    await request(app)
+      .delete(`/api/v1/ghers/${gherId}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    const delGher = await request(app)
+      .post('/api/v1/kachi-bharayee/bulk')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        entryDate: today,
+        gherId,
+        productItemId: itemId,
+        entries: [{ labourId: kachi2Id, quantity: 500 }],
+      });
+    expect(delGher.status).toBe(400);
+
+    // Inactive product item rejected
+    await request(app)
+      .patch(`/api/v1/product-items/${itemId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ isActive: false });
+    const gher2 = (
+      await request(app)
+        .post('/api/v1/ghers')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Gher 2' })
+    ).body.data.gher.id;
+    const inactItem = await request(app)
+      .post('/api/v1/kachi-bharayee/bulk')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        entryDate: today,
+        gherId: gher2,
+        productItemId: itemId,
+        entries: [{ labourId: kachi2Id, quantity: 500 }],
+      });
+    expect(inactItem.status).toBe(400);
+
+    // Soft-deleted mitti source rejected
+    await request(app)
+      .delete(`/api/v1/mitti-sources/${sourceId}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    const delSrc = await request(app)
+      .post('/api/v1/mitti-entries')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ mittiSourceId: sourceId, materialType: 'mitti', quantity: 1, unit: 'trolley' });
+    expect(delSrc.status).toBe(400);
   });
 });
