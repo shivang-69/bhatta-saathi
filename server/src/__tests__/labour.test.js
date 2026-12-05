@@ -612,6 +612,19 @@ describe('Labour Module API', () => {
     expect(wpReplay.body.data.idempotentReplay).toBe(true);
     expect(wpReplay.body.data.payment._id).toBe(wp1.body.data.payment._id);
 
+    const wpConflict = await request(app)
+      .post('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        labourId,
+        type: 'wage_payment',
+        amountPaise: 45000,
+        mode: 'cash',
+        clientRequestId: 'wp-key-1',
+      });
+    expect(wpConflict.status).toBe(409);
+    expect(wpConflict.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+
     const wpCrossKiln = await request(app)
       .post('/api/v1/labour-payments')
       .set('Authorization', `Bearer ${otherOwnerToken}`)
@@ -649,6 +662,19 @@ describe('Labour Module API', () => {
     expect(arReplay.status).toBe(200);
     expect(arReplay.body.data.idempotentReplay).toBe(true);
     expect(arReplay.body.data.payment._id).toBe(ar1.body.data.payment._id);
+
+    const arConflict = await request(app)
+      .post('/api/v1/labour-payments')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        labourId,
+        type: 'advance_return',
+        amountPaise: 20000,
+        mode: 'upi',
+        clientRequestId: 'ar-key-1',
+      });
+    expect(arConflict.status).toBe(409);
+    expect(arConflict.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
 
     const arCrossKiln = await request(app)
       .post('/api/v1/labour-payments')

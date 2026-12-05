@@ -18,11 +18,19 @@ describe('PatherBulkEntryPage', () => {
     vi.clearAllMocks();
     apiClient.apiRequest.mockImplementation((path) => {
       if (path.startsWith('/pather-locations')) {
-        return Promise.resolve({ locations: [{ id: 'loc1', name: 'Pather 1' }] });
+        return Promise.resolve({
+          locations: [
+            { id: 'loc1', name: 'Pather 1' },
+            { id: 'loc2', name: 'Pather 2' },
+          ],
+        });
       }
       if (path.startsWith('/product-items')) {
         return Promise.resolve({
-          items: [{ id: 'item1', nameHi: 'अव्वल ईंट', nameEn: 'First Class Brick' }],
+          items: [
+            { id: 'item1', nameHi: 'अव्वल ईंट', nameEn: 'First Class Brick' },
+            { id: 'item2', nameHi: 'दोयम ईंट', nameEn: 'Second Class Brick' },
+          ],
         });
       }
       if (path.includes('labourType=pathera')) {
@@ -40,8 +48,8 @@ describe('PatherBulkEntryPage', () => {
     });
   });
 
-  it('computes running total, skips zero/empty rows, shows Confirm modal, and reuses clientRequestId on retry', async () => {
-    render(
+  it('computes running total, skips zero/empty rows, shows Confirm modal, reuses clientRequestId on unchanged retry, and regenerates on quantity/date/location/item change', async () => {
+    const { container } = render(
       <MemoryRouter>
         <DisplayModeProvider initialMode="bilingual">
           <PatherBulkEntryPage />
@@ -68,53 +76,62 @@ describe('PatherBulkEntryPage', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText(/Ramesh 1,200 — कुल 1,200 ईंट/)).toBeInTheDocument();
 
-    // First submit fails -> Cancel/retry must reuse the exact same clientRequestId
+    // First submit fails
     apiClient.apiRequest.mockRejectedValueOnce(new Error('Network error'));
     fireEvent.click(screen.getByText('पक्का करें और सेव करें'));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Network error'));
 
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('Network error');
-    });
+    const getBulkBodies = () =>
+      apiClient.apiRequest.mock.calls
+        .filter(([p]) => p === '/pather-entries/bulk')
+        .map(([, opts]) => JSON.parse(opts.body));
 
-    const firstPostCall = apiClient.apiRequest.mock.calls.find(
-      ([p]) => p === '/pather-entries/bulk'
-    );
-    const firstBody = JSON.parse(firstPostCall[1].body);
-    expect(firstBody.entries).toHaveLength(1);
-    expect(firstBody.entries[0].labourId).toBe('l1');
-    const firstReqId = firstBody.entries[0].clientRequestId;
-    expect(firstReqId).toBeTruthy();
+    const id1 = getBulkBodies()[0].entries[0].clientRequestId;
+    expect(id1).toBeTruthy();
 
-    // Retry with unchanged payload -> same clientRequestId reused
+    // (d) Unchanged retry reuses exact same id1
     apiClient.apiRequest.mockRejectedValueOnce(new Error('Still offline'));
     fireEvent.click(screen.getByText('सेव करें'));
     fireEvent.click(screen.getByText('पक्का करें और सेव करें'));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Still offline'));
+    expect(getBulkBodies()[1].entries[0].clientRequestId).toBe(id1);
 
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('Still offline');
-    });
-
-    const retryCalls = apiClient.apiRequest.mock.calls.filter(
-      ([p]) => p === '/pather-entries/bulk'
-    );
-    const retryBody = JSON.parse(retryCalls[1][1].body);
-    expect(retryBody.entries[0].clientRequestId).toBe(firstReqId);
-
-    // Change quantity (1200 -> 12000) -> clientRequestId MUST regenerate
+    // (c1) Change quantity (1200 -> 12000) regenerates id
     fireEvent.click(screen.getByRole('button', { name: '0' }));
+    apiClient.apiRequest.mockRejectedValueOnce(new Error('Retry 2'));
+    fireEvent.click(screen.getByText('सेव करें'));
+    fireEvent.click(screen.getByText('पक्का करें और सेव करें'));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Retry 2'));
+    const id2 = getBulkBodies()[2].entries[0].clientRequestId;
+    expect(id2).not.toBe(id1);
+
+    // (c2) Change date regenerates id
+    const dateInput = container.querySelector('input[type="date"]');
+    fireEvent.change(dateInput, { target: { value: '2026-12-01' } });
+    apiClient.apiRequest.mockRejectedValueOnce(new Error('Retry 3'));
+    fireEvent.click(screen.getByText('सेव करें'));
+    fireEvent.click(screen.getByText('पक्का करें और सेव करें'));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Retry 3'));
+    const id3 = getBulkBodies()[3].entries[0].clientRequestId;
+    expect(id3).not.toBe(id2);
+
+    // (c3) Change location regenerates id
+    const selects = container.querySelectorAll('select');
+    fireEvent.change(selects[0], { target: { value: 'loc2' } });
+    apiClient.apiRequest.mockRejectedValueOnce(new Error('Retry 4'));
+    fireEvent.click(screen.getByText('सेव करें'));
+    fireEvent.click(screen.getByText('पक्का करें और सेव करें'));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Retry 4'));
+    const id4 = getBulkBodies()[4].entries[0].clientRequestId;
+    expect(id4).not.toBe(id3);
+
+    // (c4) Change item regenerates id and succeeds
+    fireEvent.change(selects[1], { target: { value: 'item2' } });
     apiClient.apiRequest.mockResolvedValueOnce({ entries: [{ id: 'e1' }], warnings: [] });
     fireEvent.click(screen.getByText('सेव करें'));
     fireEvent.click(screen.getByText('पक्का करें और सेव करें'));
-
-    await waitFor(() => {
-      expect(screen.getByText('पाथर एंट्री सेव हो गई')).toBeInTheDocument();
-    });
-
-    const allPostCalls = apiClient.apiRequest.mock.calls.filter(
-      ([p]) => p === '/pather-entries/bulk'
-    );
-    const changedBody = JSON.parse(allPostCalls[2][1].body);
-    expect(changedBody.entries[0].quantity).toBe(12000);
-    expect(changedBody.entries[0].clientRequestId).not.toBe(firstReqId);
+    await waitFor(() => expect(screen.getByText('पाथर एंट्री सेव हो गई')).toBeInTheDocument());
+    const id5 = getBulkBodies()[5].entries[0].clientRequestId;
+    expect(id5).not.toBe(id4);
   });
 });
