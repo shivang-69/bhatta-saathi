@@ -625,19 +625,136 @@ describe('Step 6A: Stock Ledger API', () => {
       .post('/api/v1/stock/rebuild')
       .set('Authorization', `Bearer ${f.ownerToken}`);
     expect(rb1.status).toBe(200);
-    expect(rb1.body.data).toEqual({ created: 1, corrected: 1, removed: 1 });
+    expect(rb1.body.data).toEqual({ batches: 1, created: 1, corrected: 1, removed: 1 });
 
     // Second run is idempotent -> all zeros
     const rb2 = await request(app)
       .post('/api/v1/stock/rebuild')
       .set('Authorization', `Bearer ${f.ownerToken}`);
     expect(rb2.status).toBe(200);
-    expect(rb2.body.data).toEqual({ created: 0, corrected: 0, removed: 0 });
+    expect(rb2.body.data).toEqual({ batches: 0, created: 0, corrected: 0, removed: 0 });
 
     // Opening movement (300) + p1 (1000) + p2 (500) = 1800
     const summary = await request(app)
       .get('/api/v1/stock/summary')
       .set('Authorization', `Bearer ${f.ownerToken}`);
     expect(summary.body.data.totals.kacha).toBe(1800);
+  });
+
+  test('POST /stock/rebuild handles 460 entries (3 batches): mid-batch failure preserves batch 1, re-run completes rest, 2nd run returns zeros, manual movements untouched', async () => {
+    const f = await setupKilnFixture('97100013');
+    const today = getTodayIST();
+
+    // Manual opening (+300) and adjustment (-50) must stay untouched
+    await request(app)
+      .post('/api/v1/stock/opening')
+      .set('Authorization', `Bearer ${f.ownerToken}`)
+      .send({
+        entryDate: today,
+        stockType: 'kacha',
+        productItemId: f.item1Id,
+        quantity: 300,
+        reason: 'Manual opening',
+      });
+    await request(app)
+      .post('/api/v1/stock/adjustments')
+      .set('Authorization', `Bearer ${f.ownerToken}`)
+      .send({
+        entryDate: today,
+        stockType: 'kacha',
+        productItemId: f.item1Id,
+        quantity: -50,
+        reason: 'Manual adjustment',
+      });
+
+    // Seed 460 PatherEntry docs directly without StockMovements
+    const bulkDocs = Array.from({ length: 460 }, () => ({
+      kilnId: f.kilnId,
+      entryDate: today,
+      labourId: f.patheraId,
+      patherLocationId: f.locId,
+      productItemId: f.item1Id,
+      quantity: 100,
+      ratePerThousandPaise: 50000,
+      wagePaise: 5000,
+      createdBy: f.ownerUserId,
+    }));
+    await PatherEntry.insertMany(bulkDocs);
+
+    // (c) Inject a failure in batch 2 (205th StockMovement.create call)
+    const origCreate = StockMovement.create.bind(StockMovement);
+    let createCalls = 0;
+    const createSpy = jest.spyOn(StockMovement, 'create').mockImplementation(async (...args) => {
+      createCalls += 1;
+      if (createCalls === 205) {
+        throw new Error('Simulated middle-batch failure');
+      }
+      return origCreate(...args);
+    });
+
+    const failedRebuild = await request(app)
+      .post('/api/v1/stock/rebuild')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    createSpy.mockRestore();
+    expect(failedRebuild.status).toBe(500);
+
+    // Batch 1 (200 movements) stayed committed; batch 2 rolled back cleanly
+    expect(
+      await StockMovement.countDocuments({ kilnId: f.kilnId, movementType: 'production' })
+    ).toBe(200);
+
+    // Re-run completes the remaining 260 entries in 2 batches
+    const resumeRebuild = await request(app)
+      .post('/api/v1/stock/rebuild')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    expect(resumeRebuild.status).toBe(200);
+    expect(resumeRebuild.body.data).toEqual({
+      batches: 2,
+      created: 260,
+      corrected: 0,
+      removed: 0,
+    });
+
+    // Clear production movements and run a clean 3-batch rebuild on all 460 entries
+    await StockMovement.deleteMany({ kilnId: f.kilnId, movementType: 'production' });
+    const fullRebuild = await request(app)
+      .post('/api/v1/stock/rebuild')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    expect(fullRebuild.status).toBe(200);
+    expect(fullRebuild.body.data).toEqual({
+      batches: 3,
+      created: 460,
+      corrected: 0,
+      removed: 0,
+    });
+
+    // (a) Every entry has exactly one active movement
+    expect(
+      await StockMovement.countDocuments({ kilnId: f.kilnId, movementType: 'production' })
+    ).toBe(460);
+
+    // (b) Second run returns all zeros
+    const secondRun = await request(app)
+      .post('/api/v1/stock/rebuild')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    expect(secondRun.status).toBe(200);
+    expect(secondRun.body.data).toEqual({
+      batches: 0,
+      created: 0,
+      corrected: 0,
+      removed: 0,
+    });
+
+    // (d) Opening (+300) and adjustment (-50) movements are untouched
+    expect(
+      await StockMovement.countDocuments({
+        kilnId: f.kilnId,
+        movementType: { $in: ['opening', 'adjustment'] },
+      })
+    ).toBe(2);
+    const summary = await request(app)
+      .get('/api/v1/stock/summary')
+      .set('Authorization', `Bearer ${f.ownerToken}`);
+    expect(summary.body.data.totals.kacha).toBe(460 * 100 + 300 - 50);
   });
 });

@@ -430,6 +430,7 @@ async function rebuildProductionStock({ kilnId, actorId, batchSize = 200 }) {
     ...toCreate.map((exp) => ({ kind: 'create', exp })),
   ];
 
+  let batches = 0;
   let created = 0;
   let corrected = 0;
   let removed = 0;
@@ -485,6 +486,7 @@ async function rebuildProductionStock({ kilnId, actorId, batchSize = 200 }) {
       return { bCreated, bCorrected, bRemoved };
     });
 
+    batches += 1;
     created += batchCounts.bCreated;
     corrected += batchCounts.bCorrected;
     removed += batchCounts.bRemoved;
@@ -499,13 +501,13 @@ async function rebuildProductionStock({ kilnId, actorId, batchSize = 200 }) {
         entity: 'StockMovement',
         entityId: null,
         before: null,
-        after: { rebuild: true, created, corrected, removed },
+        after: { rebuild: true, batches, created, corrected, removed },
       },
       session
     )
   );
 
-  return { created, corrected, removed };
+  return { batches, created, corrected, removed };
 }
 
 module.exports = {
