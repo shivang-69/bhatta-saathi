@@ -1,0 +1,486 @@
+const express = require('express');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+const AppError = require('../utils/AppError');
+const { getEnv } = require('../config/env');
+const { Kiln } = require('../models/Kiln');
+const { User, MAX_REFRESH_TOKENS } = require('../models/User');
+const { Membership } = require('../models/Membership');
+const { recordAudit } = require('../services/audit.service');
+const {
+  hashPin,
+  verifyPin,
+  hashPassword,
+  verifyPassword,
+  hashToken,
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+  parseExpiryToDate,
+} = require('../services/token.service');
+const { validate } = require('../middleware/validate');
+const { authRateLimiter } = require('../middleware/rateLimit');
+const { authenticate } = require('../middleware/auth');
+const {
+  registerSchema,
+  loginSchema,
+  refreshSchema,
+  logoutSchema,
+  preferencesSchema,
+} = require('../validators/auth.validator');
+
+const router = express.Router();
+
+const LOCKOUT_MINUTES = [5, 15, 60];
+const MAX_FAILED_ATTEMPTS = 5;
+
+function pushCappedRefreshToken(user, rawRefreshToken, familyId) {
+  const { jwtRefreshExpiresIn } = getEnv();
+  const now = new Date();
+  const validExisting = (user.refreshTokens || []).filter((t) => t.expiresAt > now);
+  const trimmed = validExisting.slice(-(MAX_REFRESH_TOKENS - 1));
+  trimmed.push({
+    tokenHash: hashToken(rawRefreshToken),
+    familyId,
+    expiresAt: parseExpiryToDate(jwtRefreshExpiresIn),
+    createdAt: now,
+  });
+  user.refreshTokens = trimmed;
+}
+
+function sanitizeUser(user) {
+  return {
+    id: String(user._id),
+    name: user.name,
+    mobile: user.mobile,
+    displayMode: user.displayMode,
+  };
+}
+
+function formatMembership(membership) {
+  const kiln = membership.kilnId;
+  const kilnObj =
+    kiln && typeof kiln === 'object' && kiln._id
+      ? {
+          id: String(kiln._id),
+          name: kiln.name,
+          kilnType: kiln.kilnType,
+          location: kiln.location || '',
+        }
+      : { id: String(membership.kilnId) };
+
+  return {
+    id: String(membership._id),
+    kilnId: kilnObj.id,
+    kiln: kilnObj,
+    role: membership.role,
+  };
+}
+
+function pickActiveMembership(memberships, requestedKilnId) {
+  if (!memberships.length) return null;
+  if (requestedKilnId) {
+    const found = memberships.find((m) => String(m.kilnId._id || m.kilnId) === String(requestedKilnId));
+    if (found) return found;
+  }
+  return memberships[0];
+}
+
+function isTransactionUnsupportedError(err) {
+  const msg = String(err && err.message ? err.message : '');
+  return (
+    err?.code === 20 ||
+    err?.codeName === 'IllegalOperation' ||
+    msg.includes('Transaction numbers are only allowed on a replica set')
+  );
+}
+
+router.post('/register', authRateLimiter, validate(registerSchema), async (req, res, next) => {
+  try {
+    const { kilnName, kilnType, location, ownerName, mobile, pin, password, displayMode } = req.body;
+
+    const existingUser = await User.findOne({ mobile });
+    if (existingUser) {
+      throw new AppError('Mobile number is already registered', 409, 'MOBILE_EXISTS');
+    }
+
+    const pinHash = await hashPin(pin);
+    const passwordHash = password ? await hashPassword(password) : null;
+    const familyId = crypto.randomUUID();
+
+    let createdKiln;
+    let createdUser;
+    let createdMembership;
+
+    const performCreation = async (session = null) => {
+      const opts = session ? { session } : {};
+      const [kiln] = await Kiln.create(
+        [
+          {
+            name: kilnName,
+            kilnType,
+            location,
+          },
+        ],
+        opts
+      );
+
+      const [user] = await User.create(
+        [
+          {
+            name: ownerName,
+            mobile,
+            pinHash,
+            passwordHash,
+            displayMode,
+          },
+        ],
+        opts
+      );
+
+      kiln.ownerUserId = user._id;
+      await kiln.save(opts);
+
+      const [membership] = await Membership.create(
+        [
+          {
+            userId: user._id,
+            kilnId: kiln._id,
+            role: 'owner',
+            isActive: true,
+          },
+        ],
+        opts
+      );
+
+      const refreshToken = signRefreshToken({ userId: user._id, familyId });
+      pushCappedRefreshToken(user, refreshToken, familyId);
+      await user.save(opts);
+
+      await recordAudit(
+        {
+          kilnId: kiln._id,
+          actorId: user._id,
+          action: 'create',
+          entity: 'Kiln',
+          entityId: kiln._id,
+          before: null,
+          after: kiln,
+        },
+        session
+      );
+
+      await recordAudit(
+        {
+          kilnId: kiln._id,
+          actorId: user._id,
+          action: 'create',
+          entity: 'Membership',
+          entityId: membership._id,
+          before: null,
+          after: membership,
+        },
+        session
+      );
+
+      createdKiln = kiln;
+      createdUser = user;
+      createdMembership = membership;
+      return refreshToken;
+    };
+
+    let refreshToken;
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        refreshToken = await performCreation(session);
+      });
+    } catch (txErr) {
+      if (!isTransactionUnsupportedError(txErr)) {
+        throw txErr;
+      }
+      // Fallback for standalone MongoDB (e.g. local dev / test) with compensating cleanup
+      try {
+        refreshToken = await performCreation(null);
+      } catch (fallbackErr) {
+        if (createdMembership?._id) {
+          await Membership.deleteOne({ _id: createdMembership._id }).catch(() => {});
+        }
+        if (createdUser?._id) {
+          await User.deleteOne({ _id: createdUser._id }).catch(() => {});
+        }
+        if (createdKiln?._id) {
+          await Kiln.deleteOne({ _id: createdKiln._id }).catch(() => {});
+        }
+        throw fallbackErr;
+      }
+    } finally {
+      await session.endSession();
+    }
+
+    const accessToken = signAccessToken({
+      userId: createdUser._id,
+      kilnId: createdKiln._id,
+      role: 'owner',
+    });
+
+    const formattedMembership = formatMembership({
+      ...createdMembership.toObject(),
+      kilnId: createdKiln,
+    });
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        accessToken,
+        refreshToken,
+        user: sanitizeUser(createdUser),
+        activeKiln: formattedMembership.kiln,
+        activeRole: 'owner',
+        memberships: [formattedMembership],
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/login', authRateLimiter, validate(loginSchema), async (req, res, next) => {
+  try {
+    const { mobile, pin, password, kilnId } = req.body;
+
+    const user = await User.findOne({ mobile }).select('+pinHash +passwordHash +refreshTokens');
+    if (!user) {
+      throw new AppError('Invalid mobile number or PIN', 401, 'INVALID_CREDENTIALS');
+    }
+
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      throw new AppError('Account temporarily locked due to too many failed attempts', 429, 'ACCOUNT_LOCKED', {
+        lockedUntil: user.lockedUntil.toISOString(),
+      });
+    }
+
+    let isValid = false;
+    if (pin) {
+      isValid = await verifyPin(pin, user.pinHash);
+    } else if (password && user.passwordHash) {
+      isValid = await verifyPassword(password, user.passwordHash);
+    }
+
+    if (!isValid) {
+      user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+      if (user.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) {
+        user.lockoutLevel = (user.lockoutLevel || 0) + 1;
+        const idx = Math.min(user.lockoutLevel - 1, LOCKOUT_MINUTES.length - 1);
+        const cooldownMs = LOCKOUT_MINUTES[idx] * 60 * 1000;
+        user.lockedUntil = new Date(Date.now() + cooldownMs);
+        user.failedLoginAttempts = 0;
+        await user.save();
+
+        throw new AppError(
+          'Account locked due to 5 failed login attempts',
+          429,
+          'ACCOUNT_LOCKED',
+          { lockedUntil: user.lockedUntil.toISOString(), lockoutLevel: user.lockoutLevel }
+        );
+      }
+      await user.save();
+      throw new AppError('Invalid mobile number or PIN', 401, 'INVALID_CREDENTIALS');
+    }
+
+    // Reset lockout counters on successful auth
+    user.failedLoginAttempts = 0;
+    user.lockoutLevel = 0;
+    user.lockedUntil = null;
+
+    const memberships = await Membership.find({ userId: user._id, isActive: true }).populate('kilnId');
+    const activeMemberships = memberships.filter((m) => m.kilnId && !m.kilnId.isDeleted);
+
+    if (activeMemberships.length === 0) {
+      throw new AppError('No active kiln membership found for this user', 403, 'NO_ACTIVE_KILN');
+    }
+
+    const active = pickActiveMembership(activeMemberships, kilnId);
+    if (kilnId && String(active.kilnId._id) !== String(kilnId)) {
+      throw new AppError('Requested kiln not found in user memberships', 403, 'FORBIDDEN_KILN');
+    }
+
+    const familyId = crypto.randomUUID();
+    const refreshToken = signRefreshToken({ userId: user._id, familyId });
+    pushCappedRefreshToken(user, refreshToken, familyId);
+    await user.save();
+
+    const accessToken = signAccessToken({
+      userId: user._id,
+      kilnId: active.kilnId._id,
+      role: active.role,
+    });
+
+    const formattedMemberships = activeMemberships.map(formatMembership);
+    const activeFormatted = formatMembership(active);
+
+    return res.json({
+      success: true,
+      data: {
+        accessToken,
+        refreshToken,
+        user: sanitizeUser(user),
+        activeKiln: activeFormatted.kiln,
+        activeRole: active.role,
+        memberships: formattedMemberships,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/refresh', authRateLimiter, validate(refreshSchema), async (req, res, next) => {
+  try {
+    const { refreshToken, kilnId } = req.body;
+
+    let payload;
+    try {
+      payload = verifyRefreshToken(refreshToken);
+    } catch {
+      throw new AppError('Invalid or expired refresh token', 401, 'INVALID_REFRESH_TOKEN');
+    }
+
+    if (payload.type !== 'refresh' || !payload.sub || !payload.familyId) {
+      throw new AppError('Invalid refresh token', 401, 'INVALID_REFRESH_TOKEN');
+    }
+
+    const user = await User.findById(payload.sub).select('+refreshTokens');
+    if (!user) {
+      throw new AppError('User not found', 401, 'UNAUTHORIZED');
+    }
+
+    const incomingHash = hashToken(refreshToken);
+    const tokenIndex = (user.refreshTokens || []).findIndex((t) => t.tokenHash === incomingHash);
+
+    if (tokenIndex === -1) {
+      // Token reuse detected: revoke entire token family
+      user.refreshTokens = (user.refreshTokens || []).filter(
+        (t) => t.familyId !== payload.familyId
+      );
+      await user.save();
+      throw new AppError(
+        'Refresh token reuse detected; token family revoked',
+        401,
+        'TOKEN_REUSE_DETECTED'
+      );
+    }
+
+    const storedToken = user.refreshTokens[tokenIndex];
+    if (storedToken.expiresAt <= new Date()) {
+      user.refreshTokens.splice(tokenIndex, 1);
+      await user.save();
+      throw new AppError('Refresh token expired', 401, 'REFRESH_TOKEN_EXPIRED');
+    }
+
+    // Rotate token within same family
+    user.refreshTokens.splice(tokenIndex, 1);
+    const newRefreshToken = signRefreshToken({ userId: user._id, familyId: payload.familyId });
+    pushCappedRefreshToken(user, newRefreshToken, payload.familyId);
+    await user.save();
+
+    const memberships = await Membership.find({ userId: user._id, isActive: true }).populate('kilnId');
+    const activeMemberships = memberships.filter((m) => m.kilnId && !m.kilnId.isDeleted);
+    const active = pickActiveMembership(activeMemberships, kilnId);
+    if (!active) {
+      throw new AppError('No active kiln membership found', 403, 'NO_ACTIVE_KILN');
+    }
+
+    const accessToken = signAccessToken({
+      userId: user._id,
+      kilnId: active.kilnId._id,
+      role: active.role,
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        accessToken,
+        refreshToken: newRefreshToken,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/logout', validate(logoutSchema), async (req, res, next) => {
+  try {
+    const { refreshToken } = req.body;
+    if (refreshToken) {
+      try {
+        const payload = verifyRefreshToken(refreshToken);
+        const user = await User.findById(payload.sub).select('+refreshTokens');
+        if (user) {
+          user.refreshTokens = (user.refreshTokens || []).filter(
+            (t) => t.familyId !== payload.familyId
+          );
+          await user.save();
+        }
+      } catch {
+        // Ignore invalid/expired token on logout
+      }
+    }
+    return res.json({ success: true, data: { loggedOut: true } });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/me', authenticate, async (req, res, next) => {
+  try {
+    const memberships = await Membership.find({
+      userId: req.user._id,
+      isActive: true,
+    }).populate('kilnId');
+    const activeMemberships = memberships.filter((m) => m.kilnId && !m.kilnId.isDeleted);
+    const active = pickActiveMembership(activeMemberships, req.kilnId);
+    const formattedMemberships = activeMemberships.map(formatMembership);
+
+    return res.json({
+      success: true,
+      data: {
+        user: sanitizeUser(req.user),
+        activeKiln: active ? formatMembership(active).kiln : null,
+        activeRole: req.role,
+        memberships: formattedMemberships,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/me/preferences', authenticate, validate(preferencesSchema), async (req, res, next) => {
+  try {
+    const before = { displayMode: req.user.displayMode };
+    req.user.displayMode = req.body.displayMode;
+    await req.user.save();
+
+    await recordAudit({
+      kilnId: req.kilnId,
+      actorId: req.user._id,
+      action: 'update',
+      entity: 'User',
+      entityId: req.user._id,
+      before,
+      after: { displayMode: req.user.displayMode },
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        user: sanitizeUser(req.user),
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+module.exports = router;

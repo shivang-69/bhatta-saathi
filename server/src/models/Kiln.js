@@ -1,0 +1,45 @@
+const mongoose = require('mongoose');
+const softDeletePlugin = require('../db/softDeletePlugin');
+
+const KILN_TYPES = ['BTK', 'zigzag', 'high_draft', 'vertical_shaft', 'hoffman', 'other'];
+
+const kilnSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 120,
+    },
+    kilnType: {
+      type: String,
+      enum: KILN_TYPES,
+      default: 'BTK',
+      required: true,
+    },
+    location: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+      default: '',
+    },
+    ownerUserId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    settings: {
+      currency: { type: String, default: 'INR' },
+      timezone: { type: String, default: 'Asia/Kolkata' },
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+kilnSchema.plugin(softDeletePlugin);
+
+const Kiln = mongoose.model('Kiln', kilnSchema);
+
+module.exports = { Kiln, KILN_TYPES };
