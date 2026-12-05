@@ -15,6 +15,7 @@ const { KharabaEntry } = require('../models/KharabaEntry');
 const { JalayeeEntry } = require('../models/JalayeeEntry');
 const { FuelType } = require('../models/FuelType');
 const { Kiln } = require('../models/Kiln');
+const { StockMovement } = require('../models/StockMovement');
 
 const app = createApp();
 
@@ -359,7 +360,23 @@ describe('MongoDB Replica Set Transactions & Compensating Fallback', () => {
     expect(
       await Transaction.countDocuments({ kilnId, refType: 'pather_entry', refId: patherId })
     ).toBe(1);
+    expect(
+      await StockMovement.countDocuments({
+        kilnId,
+        movementType: 'production',
+        refType: 'pather_entry',
+        refId: patherId,
+      })
+    ).toBe(1);
     expect((await request(app).patch(`/api/v1/pather-entries/${patherId}`).set('Authorization', `Bearer ${token}`).send({ quantity: 1200 })).status).toBe(200);
+    expect(
+      await StockMovement.countDocuments({
+        kilnId,
+        movementType: 'production',
+        refType: 'pather_entry',
+        refId: patherId,
+      })
+    ).toBe(1);
 
     // 6. Kachi Bharayee (bulk + PATCH)
     const kachiBulk = await withTransientRetryOnce(() =>
@@ -383,6 +400,14 @@ describe('MongoDB Replica Set Transactions & Compensating Fallback', () => {
         refId: kachiEntryId,
       })
     ).toBe(1);
+    expect(
+      await StockMovement.countDocuments({
+        kilnId,
+        movementType: 'production',
+        refType: 'kachi_bharayee_entry',
+        refId: kachiEntryId,
+      })
+    ).toBe(1);
     expect((await request(app).patch(`/api/v1/kachi-bharayee/${kachiEntryId}`).set('Authorization', `Bearer ${token}`).send({ quantity: 1100 })).status).toBe(200);
 
     // 7. Nikashi (bulk + PATCH)
@@ -402,6 +427,14 @@ describe('MongoDB Replica Set Transactions & Compensating Fallback', () => {
     expect(await NikashiEntry.findOne({ _id: nikashiEntryId, kilnId })).not.toBeNull();
     expect(
       await Transaction.countDocuments({ kilnId, refType: 'nikashi_entry', refId: nikashiEntryId })
+    ).toBe(1);
+    expect(
+      await StockMovement.countDocuments({
+        kilnId,
+        movementType: 'production',
+        refType: 'nikashi_entry',
+        refId: nikashiEntryId,
+      })
     ).toBe(1);
     expect((await request(app).patch(`/api/v1/nikashi/${nikashiEntryId}`).set('Authorization', `Bearer ${token}`).send({ quantity: 1100 })).status).toBe(200);
 
@@ -427,6 +460,14 @@ describe('MongoDB Replica Set Transactions & Compensating Fallback', () => {
     const kharabaId = kharabaRes.body.data.entry.id;
     expect(await KharabaEntry.findOne({ _id: kharabaId, kilnId })).not.toBeNull();
     expect(await AuditLog.countDocuments({ kilnId, entity: 'KharabaEntry', entityId: kharabaId })).toBe(1);
+    expect(
+      await StockMovement.countDocuments({
+        kilnId,
+        movementType: 'production',
+        refType: 'kharaba_entry',
+        refId: kharabaId,
+      })
+    ).toBe(1);
 
     const jalayeeRes = await withTransientRetryOnce(() =>
       request(app)

@@ -11,6 +11,14 @@ const { requireRole } = require('../middleware/roles');
 const { validate } = require('../middleware/validate');
 const { createWithAudit, updateWithAudit, softDeleteWithAudit } = require('../services/audit.service');
 const { getTodayIST, runAtomic, validateEntryDateForRole } = require('../services/ledger.service');
+const {
+  createProductionMovement,
+  replaceProductionMovement,
+  softDeleteProductionMovement,
+  buildStockWarning,
+} = require('../services/stock.service');
+
+const KACHA_KHARABA_STAGES = new Set(['pather', 'kachi_bharayee']);
 const { hashRequestPayload } = require('../utils/idempotency');
 const {
   createKharabaSchema,
@@ -181,8 +189,9 @@ router.post('/', validate(createKharabaSchema), async (req, res, next) => {
       }
     }
 
-    const entry = await runAtomic((session) =>
-      createWithAudit(
+    const { entry, stockWarnings } = await runAtomic(async (session) => {
+      const localStockWarnings = [];
+      const created = await createWithAudit(
         KharabaEntry,
         {
           entryDate,
@@ -198,14 +207,38 @@ router.post('/', validate(createKharabaSchema), async (req, res, next) => {
         },
         { kilnId: req.kilnId, actorId: req.user._id, entity: 'KharabaEntry' },
         session
-      )
-    );
+      );
+
+      if (KACHA_KHARABA_STAGES.has(stage)) {
+        await createProductionMovement(
+          {
+            kilnId: req.kilnId,
+            entryDate,
+            stockType: 'kacha',
+            productItemId: item._id,
+            quantity: -quantity,
+            refType: 'kharaba_entry',
+            refId: created._id,
+            createdBy: req.user._id,
+          },
+          session
+        );
+        const warn = await buildStockWarning(
+          { kilnId: req.kilnId, stockType: 'kacha', productItemId: item._id, role: req.role },
+          session
+        );
+        if (warn) localStockWarnings.push(warn);
+      }
+
+      return { entry: created, stockWarnings: localStockWarnings };
+    });
 
     return res.status(201).json({
       success: true,
       data: {
         entry: { ...entry.toObject(), id: String(entry._id) },
         warnings,
+        ...(stockWarnings.length > 0 ? { stockWarnings } : {}),
       },
     });
   } catch (err) {
@@ -247,20 +280,63 @@ router.patch(
         if (!gher) throw new AppError('Active gher not found', 400, 'INVALID_GHER');
       }
 
-      const updated = await runAtomic((session) =>
-        updateWithAudit(
+      const { updated, stockWarnings } = await runAtomic(async (session) => {
+        const localStockWarnings = [];
+        const doc = await updateWithAudit(
           KharabaEntry,
           { _id: req.params.id },
           req.body,
           { kilnId: req.kilnId, actorId: req.user._id, entity: 'KharabaEntry' },
           session
-        )
-      );
+        );
+        if (!doc) return { updated: null, stockWarnings: [] };
+
+        if (KACHA_KHARABA_STAGES.has(doc.stage)) {
+          await replaceProductionMovement(
+            {
+              kilnId: req.kilnId,
+              entryDate: doc.entryDate,
+              stockType: 'kacha',
+              productItemId: doc.productItemId,
+              quantity: -doc.quantity,
+              refType: 'kharaba_entry',
+              refId: doc._id,
+              actorId: req.user._id,
+            },
+            session
+          );
+          const warn = await buildStockWarning(
+            {
+              kilnId: req.kilnId,
+              stockType: 'kacha',
+              productItemId: doc.productItemId,
+              role: req.role,
+            },
+            session
+          );
+          if (warn) localStockWarnings.push(warn);
+        } else {
+          await softDeleteProductionMovement(
+            {
+              kilnId: req.kilnId,
+              refType: 'kharaba_entry',
+              refId: doc._id,
+              actorId: req.user._id,
+            },
+            session
+          );
+        }
+
+        return { updated: doc, stockWarnings: localStockWarnings };
+      });
       if (!updated) throw new AppError('Kharaba entry not found', 404, 'NOT_FOUND');
 
       return res.json({
         success: true,
-        data: { entry: { ...updated.toObject(), id: String(updated._id) } },
+        data: {
+          entry: { ...updated.toObject(), id: String(updated._id) },
+          ...(stockWarnings.length > 0 ? { stockWarnings } : {}),
+        },
       });
     } catch (err) {
       return next(err);
@@ -273,14 +349,26 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       throw new AppError('Invalid kharaba ID', 400, 'INVALID_ID');
     }
-    const deleted = await runAtomic((session) =>
-      softDeleteWithAudit(
+    const deleted = await runAtomic(async (session) => {
+      const doc = await softDeleteWithAudit(
         KharabaEntry,
         { _id: req.params.id },
         { kilnId: req.kilnId, actorId: req.user._id, entity: 'KharabaEntry' },
         session
-      )
-    );
+      );
+      if (doc) {
+        await softDeleteProductionMovement(
+          {
+            kilnId: req.kilnId,
+            refType: 'kharaba_entry',
+            refId: doc._id,
+            actorId: req.user._id,
+          },
+          session
+        );
+      }
+      return doc;
+    });
     if (!deleted) throw new AppError('Kharaba entry not found', 404, 'NOT_FOUND');
     return res.json({ success: true, data: { deleted: true } });
   } catch (err) {

@@ -14,6 +14,13 @@ const { requireRole } = require('../middleware/roles');
 const { validate } = require('../middleware/validate');
 const { recordAudit } = require('../services/audit.service');
 const { getTodayIST, runAtomic, validateEntryDateForRole } = require('../services/ledger.service');
+const {
+  createProductionMovement,
+  replaceProductionMovement,
+  softDeleteProductionMovement,
+  buildStockWarning,
+} = require('../services/stock.service');
+const { StockMovement } = require('../models/StockMovement');
 const { computePerThousandWagePaise } = require('../utils/wage');
 const { hashRequestPayload } = require('../utils/idempotency');
 const {
@@ -270,13 +277,14 @@ router.post('/bulk', validate(bulkNikashiSchema), async (req, res, next) => {
       }
     }
 
-    let fallbackCleanup = { entryIds: [], txIds: [] };
+    let fallbackCleanup = { entryIds: [], txIds: [], movementIds: [] };
 
-    const { createdEntries, txWarnings } = await runAtomic(
+    const { createdEntries, txWarnings, stockWarnings } = await runAtomic(
       async (session) => {
-        if (!session) fallbackCleanup = { entryIds: [], txIds: [] };
+        if (!session) fallbackCleanup = { entryIds: [], txIds: [], movementIds: [] };
         const localEntries = [];
         const localWarnings = [];
+        const localStockWarnings = [];
         const opts = session ? { session } : {};
         const seenLaboursInRequest = new Set();
 
@@ -414,6 +422,34 @@ router.post('/bulk', validate(bulkNikashiSchema), async (req, res, next) => {
             if (!session) fallbackCleanup.txIds.push(tx._id);
           }
 
+          const movement = await createProductionMovement(
+            {
+              kilnId: req.kilnId,
+              entryDate,
+              stockType: 'pakka',
+              productItemId: item._id,
+              chakkaId: chakka ? chakka._id : null,
+              quantity: row.quantity,
+              refType: 'nikashi_entry',
+              refId: entry._id,
+              createdBy: req.user._id,
+            },
+            session
+          );
+          if (!session) fallbackCleanup.movementIds.push(movement._id);
+
+          const stockWarn = await buildStockWarning(
+            {
+              kilnId: req.kilnId,
+              stockType: 'pakka',
+              productItemId: item._id,
+              chakkaId: chakka ? chakka._id : null,
+              role: req.role,
+            },
+            session
+          );
+          if (stockWarn) localStockWarnings.push(stockWarn);
+
           await recordAudit(
             {
               kilnId: req.kilnId,
@@ -427,9 +463,16 @@ router.post('/bulk', validate(bulkNikashiSchema), async (req, res, next) => {
             session
           );
         }
-        return { createdEntries: localEntries, txWarnings: localWarnings };
+        return {
+          createdEntries: localEntries,
+          txWarnings: localWarnings,
+          stockWarnings: localStockWarnings,
+        };
       },
       async () => {
+        for (const mId of fallbackCleanup.movementIds) {
+          await StockMovement.deleteOne({ _id: mId });
+        }
         for (const txId of fallbackCleanup.txIds) {
           await Transaction.deleteOne({ _id: txId });
         }
@@ -444,6 +487,7 @@ router.post('/bulk', validate(bulkNikashiSchema), async (req, res, next) => {
       data: {
         entries: createdEntries.map((d) => formatEntryForRole(d, req.role)),
         warnings: [...warnings, ...txWarnings],
+        ...(stockWarnings.length > 0 ? { stockWarnings } : {}),
       },
     });
   } catch (err) {
@@ -536,9 +580,10 @@ router.patch(
       }).lean();
 
       let fallbackCleanup = {};
-      const { updatedEntry } = await runAtomic(
+      const { updatedEntry, stockWarnings } = await runAtomic(
         async (session) => {
           if (!session) fallbackCleanup = {};
+          const localStockWarnings = [];
           const opts = session ? { session } : {};
           if (oldTx) {
             await Transaction.updateOne(
@@ -584,6 +629,49 @@ router.patch(
             if (!session) fallbackCleanup.newTxId = tx._id;
           }
 
+          await replaceProductionMovement(
+            {
+              kilnId: req.kilnId,
+              entryDate: nextDate,
+              stockType: 'pakka',
+              productItemId: item._id,
+              chakkaId: chakka ? chakka._id : null,
+              quantity: nextQty,
+              refType: 'nikashi_entry',
+              refId: doc._id,
+              actorId: req.user._id,
+            },
+            session
+          );
+
+          const stockWarn = await buildStockWarning(
+            {
+              kilnId: req.kilnId,
+              stockType: 'pakka',
+              productItemId: item._id,
+              chakkaId: chakka ? chakka._id : null,
+              role: req.role,
+            },
+            session
+          );
+          if (stockWarn) localStockWarnings.push(stockWarn);
+          if (
+            String(before.productItemId) !== String(item._id) ||
+            String(before.chakkaId || '') !== String(chakka ? chakka._id : '')
+          ) {
+            const oldBucketWarn = await buildStockWarning(
+              {
+                kilnId: req.kilnId,
+                stockType: 'pakka',
+                productItemId: before.productItemId,
+                chakkaId: before.chakkaId || null,
+                role: req.role,
+              },
+              session
+            );
+            if (oldBucketWarn) localStockWarnings.push(oldBucketWarn);
+          }
+
           await recordAudit(
             {
               kilnId: req.kilnId,
@@ -597,7 +685,7 @@ router.patch(
             session
           );
 
-          return { updatedEntry: doc };
+          return { updatedEntry: doc, stockWarnings: localStockWarnings };
         },
         async () => {
           if (fallbackCleanup.newTxId) await Transaction.deleteOne({ _id: fallbackCleanup.newTxId });
@@ -630,7 +718,11 @@ router.patch(
 
       return res.json({
         success: true,
-        data: { entry: formatEntryForRole(updatedEntry, req.role), warnings },
+        data: {
+          entry: formatEntryForRole(updatedEntry, req.role),
+          warnings,
+          ...(stockWarnings.length > 0 ? { stockWarnings } : {}),
+        },
       });
     } catch (err) {
       return next(err);
@@ -662,6 +754,16 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
       doc.deletedBy = req.user._id;
       doc.deletedAt = new Date();
       await doc.save(opts);
+
+      await softDeleteProductionMovement(
+        {
+          kilnId: req.kilnId,
+          refType: 'nikashi_entry',
+          refId: doc._id,
+          actorId: req.user._id,
+        },
+        session
+      );
 
       await recordAudit(
         {
