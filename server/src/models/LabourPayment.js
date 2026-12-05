@@ -50,6 +50,10 @@ const labourPaymentSchema = new mongoose.Schema(
       trim: true,
       default: undefined,
     },
+    clientRequestHash: {
+      type: String,
+      default: undefined,
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

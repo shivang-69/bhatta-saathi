@@ -9,6 +9,7 @@ const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
 const { validate } = require('../middleware/validate');
 const { recordAudit } = require('../services/audit.service');
+const { hashRequestPayload } = require('../utils/idempotency');
 const {
   getTodayIST,
   runAtomic,
@@ -56,12 +57,30 @@ router.post('/', validate(createLabourPaymentSchema), async (req, res, next) => 
       throw new AppError('Invalid labourId', 400, 'INVALID_ID');
     }
 
+    const requestHash = clientRequestId
+      ? hashRequestPayload({
+          labourId: String(labourId),
+          type,
+          amountPaise,
+          entryDate,
+          mode,
+          note: note || '',
+        })
+      : undefined;
+
     if (clientRequestId) {
       const existing = await LabourPayment.findOne({
         kilnId: req.kilnId,
         clientRequestId,
       });
       if (existing) {
+        if (existing.clientRequestHash && existing.clientRequestHash !== requestHash) {
+          throw new AppError(
+            'Idempotency key reused with a different payload',
+            409,
+            'IDEMPOTENCY_KEY_REUSED'
+          );
+        }
         return res.status(200).json({
           success: true,
           data: {
@@ -95,6 +114,7 @@ router.post('/', validate(createLabourPaymentSchema), async (req, res, next) => 
               mode,
               note,
               clientRequestId,
+              clientRequestHash: requestHash,
               createdBy: req.user._id,
             },
           ],

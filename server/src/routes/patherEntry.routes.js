@@ -14,6 +14,7 @@ const { validate } = require('../middleware/validate');
 const { recordAudit } = require('../services/audit.service');
 const { getTodayIST, runAtomic } = require('../services/ledger.service');
 const { computePatherWagePaise } = require('../utils/patherWage');
+const { hashRequestPayload } = require('../utils/idempotency');
 const {
   bulkPatherEntrySchema,
   updatePatherEntrySchema,
@@ -216,7 +217,18 @@ router.post('/bulk', validate(bulkPatherEntrySchema), async (req, res, next) => 
       throw new AppError('Munshi cannot override pather rate', 403, 'FORBIDDEN_RATE_OVERRIDE');
     }
 
-    // Check idempotency across rows
+    // Compute per-row payload hashes and check idempotency across rows
+    const rowHashes = nonEmptyRows.map((row) =>
+      hashRequestPayload({
+        labourId: String(row.labourId),
+        entryDate,
+        patherLocationId: String(patherLocationId),
+        productItemId: String(productItemId),
+        quantity: row.quantity,
+        ratePerThousandPaise: row.ratePerThousandPaise ?? null,
+      })
+    );
+
     const reqIds = nonEmptyRows.map((r) => r.clientRequestId).filter(Boolean);
     const existingByReqId = new Map();
     if (reqIds.length > 0) {
@@ -227,6 +239,20 @@ router.post('/bulk', validate(bulkPatherEntrySchema), async (req, res, next) => 
       for (const doc of existingDocs) {
         existingByReqId.set(doc.clientRequestId, doc);
       }
+
+      for (let idx = 0; idx < nonEmptyRows.length; idx += 1) {
+        const row = nonEmptyRows[idx];
+        if (!row.clientRequestId) continue;
+        const existing = existingByReqId.get(row.clientRequestId);
+        if (existing && existing.clientRequestHash && existing.clientRequestHash !== rowHashes[idx]) {
+          throw new AppError(
+            'Idempotency key reused with a different payload',
+            409,
+            'IDEMPOTENCY_KEY_REUSED'
+          );
+        }
+      }
+
       if (existingDocs.length === nonEmptyRows.length && reqIds.length === nonEmptyRows.length) {
         return res.status(200).json({
           success: true,
@@ -348,6 +374,7 @@ router.post('/bulk', validate(bulkPatherEntrySchema), async (req, res, next) => 
                 wagePaise,
                 note: row.note || '',
                 clientRequestId: row.clientRequestId,
+                clientRequestHash: row.clientRequestId ? rowHashes[idx] : undefined,
                 createdBy: req.user._id,
               },
             ],

@@ -245,7 +245,7 @@ describe('Pather Module API', () => {
     expect(bulkOk.body.data.warnings.some((w) => w.code === 'DUPLICATE_PATHER_ENTRY')).toBe(true);
     expect(bulkOk.body.data.warnings.some((w) => w.code === 'NON_PER_THOUSAND_LABOUR')).toBe(true);
 
-    // Idempotent replay
+    // Idempotent replay (same key + same payload -> 200)
     const replay = await request(app)
       .post('/api/v1/pather-entries/bulk')
       .set('Authorization', `Bearer ${ownerToken}`)
@@ -261,6 +261,19 @@ describe('Pather Module API', () => {
       });
     expect(replay.status).toBe(200);
     expect(replay.body.data.idempotentReplay).toBe(true);
+
+    // Same key + changed quantity -> 409 IDEMPOTENCY_KEY_REUSED
+    const conflict = await request(app)
+      .post('/api/v1/pather-entries/bulk')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        entryDate: '2025-01-01',
+        patherLocationId: locationId,
+        productItemId: itemId,
+        entries: [{ labourId: pathera1Id, quantity: 1500, clientRequestId: 'pe-1' }],
+      });
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
   });
 
   test('munshi create-only, cannot override rate, and reads only own today entries without wage/rate', async () => {

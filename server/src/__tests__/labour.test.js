@@ -386,6 +386,13 @@ describe('Labour Module API', () => {
     expect(replay.status).toBe(200);
     expect(replay.body.data.idempotentReplay).toBe(true);
     expect(replay.body.data.advance._id).toBe(first.body.data.advance._id);
+
+    const conflict = await request(app)
+      .post('/api/v1/advances')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ labourId, amountPaise: 60000, mode: 'cash', clientRequestId: 'req-abc-1' });
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
   });
 
   test('tenant isolation & soft delete + audit on labour module', async () => {
