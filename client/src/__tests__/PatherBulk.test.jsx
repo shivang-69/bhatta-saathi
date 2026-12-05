@@ -85,7 +85,23 @@ describe('PatherBulkEntryPage', () => {
     const firstReqId = firstBody.entries[0].clientRequestId;
     expect(firstReqId).toBeTruthy();
 
-    // Retry succeeds -> same clientRequestId reused, success screen shown
+    // Retry with unchanged payload -> same clientRequestId reused
+    apiClient.apiRequest.mockRejectedValueOnce(new Error('Still offline'));
+    fireEvent.click(screen.getByText('सेव करें'));
+    fireEvent.click(screen.getByText('पक्का करें और सेव करें'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Still offline');
+    });
+
+    const retryCalls = apiClient.apiRequest.mock.calls.filter(
+      ([p]) => p === '/pather-entries/bulk'
+    );
+    const retryBody = JSON.parse(retryCalls[1][1].body);
+    expect(retryBody.entries[0].clientRequestId).toBe(firstReqId);
+
+    // Change quantity (1200 -> 12000) -> clientRequestId MUST regenerate
+    fireEvent.click(screen.getByRole('button', { name: '0' }));
     apiClient.apiRequest.mockResolvedValueOnce({ entries: [{ id: 'e1' }], warnings: [] });
     fireEvent.click(screen.getByText('सेव करें'));
     fireEvent.click(screen.getByText('पक्का करें और सेव करें'));
@@ -94,10 +110,11 @@ describe('PatherBulkEntryPage', () => {
       expect(screen.getByText('पाथर एंट्री सेव हो गई')).toBeInTheDocument();
     });
 
-    const postCalls = apiClient.apiRequest.mock.calls.filter(
+    const allPostCalls = apiClient.apiRequest.mock.calls.filter(
       ([p]) => p === '/pather-entries/bulk'
     );
-    const secondBody = JSON.parse(postCalls[1][1].body);
-    expect(secondBody.entries[0].clientRequestId).toBe(firstReqId);
+    const changedBody = JSON.parse(allPostCalls[2][1].body);
+    expect(changedBody.entries[0].quantity).toBe(12000);
+    expect(changedBody.entries[0].clientRequestId).not.toBe(firstReqId);
   });
 });

@@ -48,14 +48,18 @@ export default function PatherBulkEntryPage() {
   const [submitting, setSubmitting] = useState(false);
   const [savedResult, setSavedResult] = useState(null);
 
-  // One stable clientRequestId per labourId for the lifetime of this sheet (reused on retries)
+  // One stable clientRequestId per labourId+payload signature (reused on unchanged retries, regenerated on payload change)
   const requestIdsRef = useRef({});
 
-  const getOrCreateRequestId = (labourId) => {
-    if (!requestIdsRef.current[labourId]) {
-      requestIdsRef.current[labourId] = makeUuid();
+  const getOrCreateRequestId = (labourId, quantity) => {
+    const signature = `${entryDate}|${patherLocationId}|${productItemId}|${quantity}`;
+    const existing = requestIdsRef.current[labourId];
+    if (existing && existing.signature === signature) {
+      return existing.id;
     }
-    return requestIdsRef.current[labourId];
+    const id = makeUuid();
+    requestIdsRef.current[labourId] = { id, signature };
+    return id;
   };
 
   useEffect(() => {
@@ -76,12 +80,7 @@ export default function PatherBulkEntryPage() {
 
         if (locs[0]) setPatherLocationId(locs[0].id);
         if (prodItems[0]) setProductItemId(prodItems[0].id);
-
-        const initialIds = {};
-        for (const w of workers) {
-          initialIds[w.id] = makeUuid();
-        }
-        requestIdsRef.current = initialIds;
+        requestIdsRef.current = {};
       })
       .catch((err) => setError(err.message || t('common.errorGeneric')))
       .finally(() => setLoading(false));
@@ -115,7 +114,7 @@ export default function PatherBulkEntryPage() {
         entries: nonZeroRows.map((r) => ({
           labourId: r.labour.id,
           quantity: r.quantity,
-          clientRequestId: getOrCreateRequestId(r.labour.id),
+          clientRequestId: getOrCreateRequestId(r.labour.id, r.quantity),
         })),
       };
 
@@ -151,11 +150,7 @@ export default function PatherBulkEntryPage() {
   };
 
   const handleAddMore = () => {
-    const freshIds = {};
-    for (const w of patheras) {
-      freshIds[w.id] = makeUuid();
-    }
-    requestIdsRef.current = freshIds;
+    requestIdsRef.current = {};
     setQuantities({});
     setActiveLabourId(null);
     setRowErrors({});
