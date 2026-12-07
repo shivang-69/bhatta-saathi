@@ -150,36 +150,36 @@ export default function MittiEntryPage() {
 
   return (
     <div
-      className="relative min-h-full overflow-hidden rounded-2xl border border-[#E5EAE6] bg-[#F5F2E9] bg-cover bg-top bg-no-repeat"
+      className="relative min-h-full overflow-hidden rounded-2xl border border-[#D7DFD8] bg-[#F5F2E9] bg-cover bg-center bg-no-repeat"
       style={{ backgroundImage: `url(${kilnBg})` }}
     >
-      {/* Warm readable overlay preserving kiln scenery at header & outer margins */}
+      {/* Light balanced overlay so loader, clay piles, brick stacks, and chimney stay recognizable */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#F5F2E9]/30 via-[#F5F2E9]/75 to-[#F5F2E9]/95"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#F5F2E9]/10 via-[#F5F2E9]/30 to-[#F5F2E9]/45"
       />
 
       <div className="relative z-10 space-y-5 p-4 sm:p-6">
         {/* Page Header over Brick Kiln Background */}
-        <header className="flex items-center justify-between gap-3 pt-1 sm:pb-2">
-          <div className="inline-flex items-center gap-3 rounded-2xl border border-white/80 bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur-sm">
+        <header className="flex items-center justify-between gap-3 pt-1 sm:pt-2 sm:pb-6">
+          <div className="inline-flex items-center gap-3.5 rounded-2xl border border-white bg-white/95 px-5 py-3 shadow-[0_8px_24px_rgba(31,27,22,0.12)] backdrop-blur-sm">
             <button
               type="button"
               onClick={() => navigate(-1)}
               aria-label={t('common.back')}
-              className="flex h-10 w-10 min-h-0 shrink-0 items-center justify-center rounded-xl border border-[#E5EAE6] bg-white text-ink hover:bg-cream"
+              className="flex h-10 w-10 min-h-0 shrink-0 items-center justify-center rounded-xl border border-[#D7DFD8] bg-white text-ink hover:bg-cream"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
-              <Tractor className="h-5 w-5" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-forest/15 text-forest">
+              <Tractor className="h-6 w-6" />
             </div>
             <div className="min-w-0">
               <BiText
                 k="mitti.title"
                 className="block"
-                hiClassName="font-devanagari text-lg font-extrabold leading-tight text-ink sm:text-xl"
-                enClassName="text-xs font-semibold text-muted"
+                hiClassName="font-devanagari text-xl font-extrabold leading-tight text-ink sm:text-2xl"
+                enClassName="text-xs font-semibold text-muted sm:text-sm"
               />
             </div>
           </div>
@@ -197,7 +197,7 @@ export default function MittiEntryPage() {
         {/* Two-Column Desktop Layout: Material Details (Left) + Quantity Keypad (Right) */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* LEFT COLUMN — MATERIAL DETAILS */}
-          <section className="space-y-5 rounded-2xl border border-[#E5EAE6] bg-white p-5 shadow-card lg:col-span-7">
+          <section className="space-y-5 rounded-2xl border border-[#D7DFD8] bg-white p-5 shadow-[0_12px_32px_rgba(23,99,61,0.10),0_2px_6px_rgba(31,27,22,0.08)] lg:col-span-7">
             <div className="flex items-center gap-2.5 border-b border-[#E5EAE6] pb-3">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-forest/10 text-forest">
                 <Layers className="h-4 w-4" />
@@ -341,7 +341,7 @@ export default function MittiEntryPage() {
           </section>
 
           {/* RIGHT COLUMN — QUANTITY */}
-          <section className="flex flex-col justify-between space-y-4 rounded-2xl border border-[#E5EAE6] bg-white p-5 shadow-card lg:col-span-5">
+          <section className="flex flex-col justify-between space-y-4 rounded-2xl border border-[#D7DFD8] bg-white p-5 shadow-[0_12px_32px_rgba(23,99,61,0.10),0_2px_6px_rgba(31,27,22,0.08)] lg:col-span-5">
             <div className="flex items-center gap-2.5 border-b border-[#E5EAE6] pb-3">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-forest/10 text-forest">
                 <Calculator className="h-4 w-4" />
@@ -371,7 +371,7 @@ export default function MittiEntryPage() {
         </div>
 
         {/* ADDITIONAL DETAILS — Full Width */}
-        <section className="space-y-4 rounded-2xl border border-[#E5EAE6] bg-white p-5 shadow-card">
+        <section className="space-y-4 rounded-2xl border border-[#D7DFD8] bg-white p-5 shadow-[0_12px_32px_rgba(23,99,61,0.10),0_2px_6px_rgba(31,27,22,0.08)]">
           <div className="flex items-center gap-2.5 border-b border-[#E5EAE6] pb-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-forest/10 text-forest">
               <Calendar className="h-4 w-4" />
@@ -455,7 +455,7 @@ export default function MittiEntryPage() {
           type="button"
           disabled={!mittiSourceId || !quantity || Number(quantity) <= 0 || submitting}
           onClick={() => setConfirmOpen(true)}
-          className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 py-3 text-white shadow-card transition-colors hover:bg-[#104A31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-xl bg-forest px-5 py-3.5 text-white shadow-[0_8px_20px_rgba(23,99,61,0.28)] ring-1 ring-white/20 transition-all hover:bg-[#104A31] hover:shadow-[0_10px_24px_rgba(23,99,61,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Save className="h-5 w-5 shrink-0" />
           <BiText
