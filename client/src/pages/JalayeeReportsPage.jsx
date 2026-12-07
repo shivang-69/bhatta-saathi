@@ -140,7 +140,7 @@ export default function JalayeeReportsPage() {
               enClassName="text-[13px] font-semibold text-slate-600"
             />
             {(dailyData?.byGher || []).length === 0 ? (
-              <BiText k="labour.noLedger" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
+              <BiText k="common.noEntries" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
             ) : (
               <div className="divide-y divide-slate-200">
                 {(dailyData?.byGher || []).map((r, i) => (
@@ -166,7 +166,7 @@ export default function JalayeeReportsPage() {
               enClassName="text-[13px] font-semibold text-slate-600"
             />
             {(dailyData?.byFuel || []).length === 0 ? (
-              <BiText k="labour.noLedger" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
+              <BiText k="common.noEntries" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
             ) : (
               <div className="divide-y divide-slate-200">
                 {(dailyData?.byFuel || []).map((r, i) => (
@@ -190,7 +190,7 @@ export default function JalayeeReportsPage() {
       ) : tab === 'fuelSummary' ? (
         <div className="space-y-2.5 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
           {fuelSummaryRows.length === 0 ? (
-            <BiText k="labour.noLedger" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
+            <BiText k="common.noEntries" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
           ) : (
             <div className="divide-y divide-slate-200">
               {fuelSummaryRows.map((r, i) => (
@@ -222,7 +222,7 @@ export default function JalayeeReportsPage() {
 
           <div className="space-y-2.5 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
             {perThousandRows.length === 0 ? (
-              <BiText k="labour.noLedger" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
+              <BiText k="common.noEntries" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
             ) : (
               <div className="divide-y divide-slate-200">
                 {perThousandRows.map((r, i) => (

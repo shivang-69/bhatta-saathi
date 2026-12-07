@@ -150,7 +150,7 @@ export default function NikashiEntriesPage() {
         </div>
       ) : entries.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-6 text-center">
-          <BiText k="labour.noLedger" className="items-center text-slate-600" />
+          <BiText k="common.noEntries" className="items-center text-slate-600" />
         </div>
       ) : (
         <div className="space-y-2.5">

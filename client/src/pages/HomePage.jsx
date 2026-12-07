@@ -114,6 +114,29 @@ export default function HomePage() {
     attention: 'border-amber-600 bg-amber-50 text-amber-950',
   };
 
+  const entryButtonsGrid = (
+    <div className="grid grid-cols-2 gap-2.5">
+      {entryButtons.map(({ to, key, icon: Icon, tone }) => (
+        <Link
+          key={to}
+          to={to}
+          className={`flex min-h-[52px] items-center gap-2 rounded-xl border-2 px-3 py-2 shadow-sm ${
+            buttonToneClass[tone]
+          }`}
+        >
+          <Icon className="h-5 w-5 shrink-0" />
+          <BiText
+            k={key}
+            hiClassName="text-base font-extrabold leading-tight"
+            enClassName={`text-[13px] font-semibold leading-tight ${
+              tone === 'primary' ? 'text-green-50' : ''
+            }`}
+          />
+        </Link>
+      ))}
+    </div>
+  );
+
   return (
     <section className="space-y-3.5">
       <BiText
@@ -122,12 +145,16 @@ export default function HomePage() {
         enClassName="text-[13px] font-semibold text-slate-700"
       />
 
+      {/* Munshi sees entry actions first with no scrolling required */}
+      {isMunshi && entryButtonsGrid}
+
       {/* Top 2x2 compact summary grid */}
       <div className="grid grid-cols-2 gap-2.5">
         <Link to="/pather" className="block">
           <StatCard
             compact
             titleKey="home.bricksMadeToday"
+            hintKey="common.view"
             value={todayBricks !== null ? formatIndianNumber(todayBricks) : '—'}
             icon={Flame}
             tone="green"
@@ -138,6 +165,7 @@ export default function HomePage() {
           <StatCard
             compact
             titleKey="kachi.loadedToday"
+            hintKey="common.view"
             value={todayLoadedBricks !== null ? formatIndianNumber(todayLoadedBricks) : '—'}
             icon={Layers}
             tone="green"
@@ -148,6 +176,7 @@ export default function HomePage() {
           <StatCard
             compact
             titleKey="nikashi.unloadedToday"
+            hintKey="common.view"
             value={todayUnloadedBricks !== null ? formatIndianNumber(todayUnloadedBricks) : '—'}
             icon={PackageCheck}
             tone="green"
@@ -158,6 +187,7 @@ export default function HomePage() {
           <StatCard
             compact
             titleKey="kharaba.wastageToday"
+            hintKey="common.view"
             value={todayWastageBricks !== null ? formatIndianNumber(todayWastageBricks) : '—'}
             icon={Trash2}
             tone="red"
@@ -170,6 +200,7 @@ export default function HomePage() {
         <StatCard
           compact
           titleKey="jalayee.firingToday"
+          hintKey="common.view"
           value={
             todayJalayee !== null
               ? `${formatIndianNumber(todayJalayee.ghersFiredCount)} / ${formatIndianNumber(todayJalayee.entryCount)}`
@@ -186,7 +217,7 @@ export default function HomePage() {
           <Link to="/labour" className="block">
             <StatCard
               titleKey="home.labourAdvances"
-              subKey="vocab.advance"
+              hintKey="common.view"
               value={labourTotalPaise !== null ? formatRupees(labourTotalPaise) : '₹ —'}
               icon={Wallet}
               tone="yellow"
@@ -197,6 +228,7 @@ export default function HomePage() {
             <StatCard
               compact
               titleKey="stock.totalKacha"
+              hintKey="common.view"
               value={stockTotals ? formatIndianNumber(stockTotals.kacha) : '—'}
               icon={Boxes}
               tone={stockTotals && stockTotals.kacha < 0 ? 'red' : 'green'}
@@ -204,6 +236,7 @@ export default function HomePage() {
             <StatCard
               compact
               titleKey="stock.totalPakka"
+              hintKey="common.view"
               value={stockTotals ? formatIndianNumber(stockTotals.pakka) : '—'}
               icon={Boxes}
               tone={stockTotals && stockTotals.pakka < 0 ? 'red' : 'green'}
@@ -215,6 +248,7 @@ export default function HomePage() {
               <StatCard
                 compact
                 titleKey="sales.soldToday"
+                hintKey="common.view"
                 value={soldTodayPaise !== null ? formatRupees(soldTodayPaise) : '₹ —'}
                 icon={ShoppingCart}
                 tone="green"
@@ -224,6 +258,7 @@ export default function HomePage() {
               <StatCard
                 compact
                 titleKey="parties.pendingMoney"
+                hintKey="common.view"
                 value={pendingMoneyPaise !== null ? formatRupees(pendingMoneyPaise) : '₹ —'}
                 icon={Wallet}
                 tone={pendingMoneyPaise > 0 ? 'red' : 'green'}
@@ -233,27 +268,8 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Entry buttons in real kiln work order */}
-      <div className="grid grid-cols-2 gap-2.5">
-        {entryButtons.map(({ to, key, icon: Icon, tone }) => (
-          <Link
-            key={to}
-            to={to}
-            className={`flex min-h-[52px] items-center gap-2 rounded-xl border-2 px-3 py-2 shadow-sm ${
-              buttonToneClass[tone]
-            }`}
-          >
-            <Icon className="h-5 w-5 shrink-0" />
-            <BiText
-              k={key}
-              hiClassName="text-base font-extrabold leading-tight"
-              enClassName={`text-[13px] font-semibold leading-tight ${
-                tone === 'primary' ? 'text-green-50' : ''
-              }`}
-            />
-          </Link>
-        ))}
-      </div>
+      {/* Entry buttons in real kiln work order for owner/accountant */}
+      {!isMunshi && entryButtonsGrid}
     </section>
   );
 }

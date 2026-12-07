@@ -145,6 +145,11 @@ export default function LabourListPage() {
                         </span>
                       )}
                     </div>
+                    {[item.village, item.agentId?.name].filter(Boolean).length > 0 && (
+                      <div className="text-xs font-medium text-slate-600">
+                        {[item.village, item.agentId?.name].filter(Boolean).join(' • ')}
+                      </div>
+                    )}
                     <BiText
                       k={`labour.types.${item.labourType}`}
                       layout="inline"

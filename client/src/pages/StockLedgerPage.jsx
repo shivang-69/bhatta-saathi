@@ -166,7 +166,7 @@ export default function StockLedgerPage() {
           </div>
 
           {(ledger.movements || []).length === 0 ? (
-            <BiText k="labour.noLedger" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
+            <BiText k="common.noEntries" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
           ) : (
             <div className="divide-y divide-slate-200">
               {ledger.movements.map((m) => (

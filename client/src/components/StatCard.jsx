@@ -1,9 +1,9 @@
 import BiText from './BiText';
 
 const TONE_CLASSES = {
-  green: 'border-green-700 bg-green-50 text-green-950',
-  yellow: 'border-amber-600 bg-amber-50 text-amber-950',
-  red: 'border-red-700 bg-red-50 text-red-950',
+  green: 'border-green-200 bg-green-50 text-green-950',
+  yellow: 'border-amber-200 bg-amber-50 text-amber-950',
+  red: 'border-red-200 bg-red-50 text-red-950',
 };
 
 const ICON_CLASSES = {
@@ -18,12 +18,13 @@ export default function StatCard({
   icon: Icon,
   tone = 'green',
   subKey,
+  hintKey,
   compact = false,
 }) {
   if (compact) {
     return (
       <div
-        className={`flex min-h-[96px] flex-col justify-between gap-1.5 rounded-2xl border-2 p-3 shadow-sm ${
+        className={`flex min-h-[96px] flex-col justify-between gap-1.5 rounded-2xl border p-3 ${
           TONE_CLASSES[tone] || TONE_CLASSES.green
         }`}
       >
@@ -41,14 +42,24 @@ export default function StatCard({
             <Icon className="h-4 w-4" />
           </div>
         </div>
-        <div className="text-2xl font-black tabular-nums leading-none">{value}</div>
+        <div className="flex items-end justify-between gap-2">
+          <div className="text-2xl font-black tabular-nums leading-none">{value}</div>
+          {hintKey && (
+            <BiText
+              k={hintKey}
+              layout="inline"
+              hiClassName="text-xs font-semibold opacity-75"
+              enClassName="text-[11px] font-medium opacity-70"
+            />
+          )}
+        </div>
       </div>
     );
   }
 
   return (
     <div
-      className={`flex min-h-[92px] items-center justify-between gap-3 rounded-2xl border-2 p-3.5 shadow-sm ${
+      className={`flex min-h-[92px] items-center justify-between gap-3 rounded-2xl border p-3.5 ${
         TONE_CLASSES[tone] || TONE_CLASSES.green
       }`}
     >
@@ -79,7 +90,17 @@ export default function StatCard({
         </div>
       </div>
 
-      <div className="shrink-0 text-right text-2xl font-black tabular-nums">{value}</div>
+      <div className="shrink-0 text-right">
+        <div className="text-2xl font-black tabular-nums">{value}</div>
+        {hintKey && (
+          <BiText
+            k={hintKey}
+            layout="inline"
+            hiClassName="text-xs font-semibold opacity-75"
+            enClassName="text-[11px] font-medium opacity-70"
+          />
+        )}
+      </div>
     </div>
   );
 }

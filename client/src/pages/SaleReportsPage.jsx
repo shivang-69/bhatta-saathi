@@ -107,7 +107,7 @@ export default function SaleReportsPage() {
           <div className="space-y-2.5 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
             <BiText k="parties.title" layout="inline" hiClassName="text-base font-extrabold" enClassName="text-[13px] text-slate-600" />
             {(dailyData?.byParty || []).length === 0 ? (
-              <BiText k="labour.noLedger" hiClassName="text-base text-slate-600" enClassName="text-[13px]" />
+              <BiText k="common.noEntries" hiClassName="text-base text-slate-600" enClassName="text-[13px]" />
             ) : (
               <div className="divide-y divide-slate-200">
                 {dailyData.byParty.map((r) => (
@@ -132,7 +132,7 @@ export default function SaleReportsPage() {
 
           <div className="space-y-2.5 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
             {(outstandingData?.parties || []).length === 0 ? (
-              <BiText k="labour.noLedger" hiClassName="text-base text-slate-600" enClassName="text-[13px]" />
+              <BiText k="common.noEntries" hiClassName="text-base text-slate-600" enClassName="text-[13px]" />
             ) : (
               <div className="divide-y divide-slate-200">
                 {outstandingData.parties.map((p) => (

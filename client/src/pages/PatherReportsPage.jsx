@@ -54,7 +54,7 @@ export default function PatherReportsPage() {
       <BiText k={titleKey} layout="inline" hiClassName="text-base font-extrabold" />
       {rows.length === 0 ? (
         <div className="py-2">
-          <BiText k="labour.noLedger" className="text-slate-500" />
+          <BiText k="common.noEntries" className="text-slate-500" />
         </div>
       ) : (
         <div className="divide-y divide-slate-200">

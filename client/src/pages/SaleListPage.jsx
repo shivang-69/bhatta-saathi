@@ -78,7 +78,7 @@ export default function SaleListPage() {
         </div>
       ) : sales.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
-          <BiText k="labour.noLedger" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
+          <BiText k="common.noEntries" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
         </div>
       ) : (
         <div className="space-y-2.5">

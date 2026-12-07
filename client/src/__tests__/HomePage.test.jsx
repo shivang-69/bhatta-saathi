@@ -50,7 +50,15 @@ describe('HomePage role-based layout', () => {
     expect(screen.getByText('आज निकासी')).toBeInTheDocument();
     expect(screen.getByText('आज खराबा')).toBeInTheDocument();
     expect(screen.getByText('मज़दूरों की पेशगी')).toBeInTheDocument();
+    expect(screen.queryByText('पेशगी')).not.toBeInTheDocument();
     expect(screen.getByText('पेशगी दें')).toBeInTheDocument();
+
+    // Owner sees summary cards above entry buttons
+    const summaryEl = screen.getByText('आज बनी ईंट');
+    const entryBtnEl = screen.getByText('पाथर एंट्री');
+    expect(
+      Boolean(summaryEl.compareDocumentPosition(entryBtnEl) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
 
     // Real Sold today and Pending money cards for owner
     expect(screen.getByText('Sold today')).toBeInTheDocument();
@@ -76,5 +84,12 @@ describe('HomePage role-based layout', () => {
     expect(screen.getByText('पेशगी दें')).toBeInTheDocument();
     expect(screen.queryByText('मज़दूरों की पेशगी')).not.toBeInTheDocument();
     expect(container.textContent).not.toContain('₹');
+
+    // Munshi sees entry buttons above summary cards
+    const entryBtnEl = screen.getByText('पाथर एंट्री');
+    const summaryEl = screen.getByText('आज बनी ईंट');
+    expect(
+      Boolean(entryBtnEl.compareDocumentPosition(summaryEl) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
   });
 });

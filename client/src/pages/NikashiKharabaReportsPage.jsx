@@ -57,7 +57,7 @@ export default function NikashiKharabaReportsPage() {
     <div className="space-y-2.5 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
       <BiText k={titleKey} layout="inline" hiClassName="text-base font-extrabold" />
       {rows.length === 0 ? (
-        <BiText k="labour.noLedger" className="text-slate-500" />
+        <BiText k="common.noEntries" className="text-slate-500" />
       ) : (
         <div className="divide-y divide-slate-200">
           {rows.map((r, i) => (
@@ -164,7 +164,7 @@ export default function NikashiKharabaReportsPage() {
           ) : tab === 'grades' ? (
             <div className="space-y-2.5 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
               {!gradeData?.grades?.length ? (
-                <BiText k="labour.noLedger" className="text-slate-500" />
+                <BiText k="common.noEntries" className="text-slate-500" />
               ) : (
                 <div className="divide-y divide-slate-200">
                   {gradeData.grades.map((g) => (
@@ -185,7 +185,7 @@ export default function NikashiKharabaReportsPage() {
           ) : (
             <div className="space-y-2.5 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
               {!kharabaRows.length ? (
-                <BiText k="labour.noLedger" className="text-slate-500" />
+                <BiText k="common.noEntries" className="text-slate-500" />
               ) : (
                 <div className="divide-y divide-slate-200">
                   {kharabaRows.map((r, i) => (

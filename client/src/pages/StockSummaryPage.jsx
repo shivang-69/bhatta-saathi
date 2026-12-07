@@ -133,7 +133,7 @@ export default function StockSummaryPage() {
               enClassName="text-[13px] font-semibold text-slate-600"
             />
             {(summary?.kachaByItem || []).length === 0 ? (
-              <BiText k="labour.noLedger" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
+              <BiText k="common.noEntries" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
             ) : (
               <div className="divide-y divide-slate-200">
                 {(summary?.kachaByItem || []).map((row) => (
@@ -168,7 +168,7 @@ export default function StockSummaryPage() {
               enClassName="text-[13px] font-semibold text-slate-600"
             />
             {(summary?.pakkaByItemChakka || []).length === 0 ? (
-              <BiText k="labour.noLedger" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
+              <BiText k="common.noEntries" hiClassName="text-base text-slate-600" enClassName="text-[13px] text-slate-500" />
             ) : (
               <div className="divide-y divide-slate-200">
                 {(summary?.pakkaByItemChakka || []).map((row, idx) => (
