@@ -8,6 +8,7 @@ import { rupeesToPaise } from '../utils/money';
 import BiText from '../components/BiText';
 import NumericKeypad from '../components/NumericKeypad';
 import ConfirmActionModal from '../components/ConfirmActionModal';
+import EmptyMasterHint from '../components/EmptyMasterHint';
 
 const UNITS = ['kg', 'quintal', 'tonne', 'other'];
 const STAGES = [
@@ -183,7 +184,7 @@ export default function JalayeeEntryPage() {
             <BiText k="kachi.gher" layout="inline" />
           </label>
           {ghers.length === 0 ? (
-            <p className="text-sm font-bold text-red-700">{t('kachi.noGhers')}</p>
+            <EmptyMasterHint titleKey="kachi.noGhers" addTo="/kachi/masters" />
           ) : (
             <select
               value={gherId}
@@ -201,25 +202,31 @@ export default function JalayeeEntryPage() {
 
         <div>
           <BiText k="jalayee.fuelType" layout="inline" />
-          <div className="mt-1.5 grid grid-cols-3 gap-2">
-            {fuelTypes.map((ft) => (
-              <button
-                key={ft.id}
-                type="button"
-                onClick={() => {
-                  setFuelTypeId(ft.id);
-                  setFuelUnit(ft.defaultUnit || 'kg');
-                }}
-                className={`flex min-h-[54px] flex-col items-center justify-center rounded-xl border-2 p-2 ${
-                  fuelTypeId === ft.id ? 'border-green-700 bg-green-50 text-green-950' : 'border-slate-200'
-                }`}
-              >
-                <Fuel className="h-4 w-4" />
-                <span className="text-base font-extrabold leading-tight">{ft.nameHi}</span>
-                <span className="text-[13px] font-semibold leading-tight text-slate-700">{ft.nameEn}</span>
-              </button>
-            ))}
-          </div>
+          {fuelTypes.length === 0 ? (
+            <div className="mt-1.5">
+              <EmptyMasterHint titleKey="jalayee.fuelType" addTo="/jalayee/masters" />
+            </div>
+          ) : (
+            <div className="mt-1.5 grid grid-cols-3 gap-2">
+              {fuelTypes.map((ft) => (
+                <button
+                  key={ft.id}
+                  type="button"
+                  onClick={() => {
+                    setFuelTypeId(ft.id);
+                    setFuelUnit(ft.defaultUnit || 'kg');
+                  }}
+                  className={`flex min-h-[54px] flex-col items-center justify-center rounded-xl border-2 p-2 ${
+                    fuelTypeId === ft.id ? 'border-green-700 bg-green-50 text-green-950' : 'border-slate-200'
+                  }`}
+                >
+                  <Fuel className="h-4 w-4" />
+                  <span className="text-base font-extrabold leading-tight">{ft.nameHi}</span>
+                  <span className="text-[13px] font-semibold leading-tight text-slate-700">{ft.nameEn}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div>

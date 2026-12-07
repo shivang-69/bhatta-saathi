@@ -7,6 +7,7 @@ import { formatIndianNumber } from '../utils/money';
 import BiText from './BiText';
 import NumericKeypad from './NumericKeypad';
 import ConfirmActionModal from './ConfirmActionModal';
+import EmptyMasterHint from './EmptyMasterHint';
 
 function getTodayIST() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -255,7 +256,7 @@ export default function BulkBrickSheet({
     .join(', ')} — Total ${formatIndianNumber(totalBricks)} bricks`;
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" data-unsaved={nonZeroRows.length > 0 ? 'true' : 'false'}>
       <div className="sticky top-16 z-10 flex items-center justify-between rounded-2xl border-2 border-green-700 bg-green-700 px-4 py-3 text-white shadow">
         <div className="flex items-center gap-2">
           <Flame className="h-6 w-6" />
@@ -300,7 +301,16 @@ export default function BulkBrickSheet({
               <BiText k={keys.locationLabel} layout="inline" />
             </label>
             {locations.length === 0 ? (
-              <p className="text-sm font-bold text-red-700">{t(keys.noLocations)}</p>
+              <EmptyMasterHint
+                titleKey={keys.noLocations}
+                addTo={
+                  labourType === 'pathera'
+                    ? '/pather/masters'
+                    : labourType === 'kachi_bharayee'
+                    ? '/kachi/masters'
+                    : '/nikashi/masters'
+                }
+              />
             ) : (
               <select
                 value={selectedLocationId}
@@ -321,9 +331,7 @@ export default function BulkBrickSheet({
               <BiText k="pather.productItem" layout="inline" />
             </label>
             {items.length === 0 ? (
-              <div className="rounded-xl border-2 border-amber-500 bg-amber-50 p-2.5 text-amber-950">
-                <BiText k="pather.noItemsHint" hiClassName="text-xs font-extrabold" enClassName="text-[11px]" />
-              </div>
+              <EmptyMasterHint titleKey="pather.noItemsHint" addTo="/pather/masters" />
             ) : (
               <select
                 value={productItemId}
@@ -382,9 +390,7 @@ export default function BulkBrickSheet({
       </div>
 
       {visibleWorkers.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-6 text-center">
-          <BiText k={keys.noWorkers} className="items-center text-slate-600" />
-        </div>
+        <EmptyMasterHint titleKey={keys.noWorkers} addTo="/labour/new" />
       ) : (
         <div className="space-y-2.5">
           {visibleWorkers.map((p) => {
@@ -392,6 +398,12 @@ export default function BulkBrickSheet({
             const qtyNum = parseInt(qtyStr || '0', 10) || 0;
             const isActive = activeLabourId === p.id;
             const rowErr = rowErrors[p.id];
+            const jamadarName = p.agentId
+              ? typeof p.agentId === 'object'
+                ? p.agentId.name
+                : jamadars.find((j) => j.id === String(p.agentId))?.name
+              : null;
+            const subtext = [p.village, jamadarName].filter(Boolean).join(' • ');
 
             return (
               <div
@@ -405,7 +417,12 @@ export default function BulkBrickSheet({
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-lg font-extrabold text-slate-900">{p.name}</span>
+                  <div className="min-w-0">
+                    <span className="block text-lg font-extrabold text-slate-900">{p.name}</span>
+                    {subtext && (
+                      <span className="block text-[13px] font-semibold text-slate-600">{subtext}</span>
+                    )}
+                  </div>
 
                   <button
                     type="button"

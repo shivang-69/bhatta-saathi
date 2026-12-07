@@ -7,6 +7,7 @@ import { formatIndianNumber } from '../utils/money';
 import BiText from '../components/BiText';
 import NumericKeypad from '../components/NumericKeypad';
 import ConfirmActionModal from '../components/ConfirmActionModal';
+import EmptyMasterHint from '../components/EmptyMasterHint';
 
 const STAGES = [
   { value: 'pather', icon: Hammer },
@@ -185,17 +186,21 @@ export default function KharabaEntryPage() {
           <label className="mb-1 block">
             <BiText k="pather.productItem" layout="inline" />
           </label>
-          <select
-            value={productItemId}
-            onChange={(e) => setProductItemId(e.target.value)}
-            className="w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-base font-bold"
-          >
-            {items.map((it) => (
-              <option key={it.id} value={it.id}>
-                {it.nameHi} / {it.nameEn}
-              </option>
-            ))}
-          </select>
+          {items.length === 0 ? (
+            <EmptyMasterHint titleKey="pather.noItemsHint" addTo="/pather/masters" />
+          ) : (
+            <select
+              value={productItemId}
+              onChange={(e) => setProductItemId(e.target.value)}
+              className="w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-base font-bold"
+            >
+              {items.map((it) => (
+                <option key={it.id} value={it.id}>
+                  {it.nameHi} / {it.nameEn}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 

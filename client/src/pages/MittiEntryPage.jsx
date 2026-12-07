@@ -8,6 +8,7 @@ import { rupeesToPaise } from '../utils/money';
 import BiText from '../components/BiText';
 import NumericKeypad from '../components/NumericKeypad';
 import ConfirmActionModal from '../components/ConfirmActionModal';
+import EmptyMasterHint from '../components/EmptyMasterHint';
 
 const MATERIALS = ['mitti', 'sand', 'other'];
 const UNITS = [
@@ -148,7 +149,7 @@ export default function MittiEntryPage() {
             <BiText k="mitti.source" layout="inline" />
           </label>
           {sources.length === 0 ? (
-            <p className="text-sm font-bold text-red-700">{t('mitti.noSources')}</p>
+            <EmptyMasterHint titleKey="mitti.noSources" addTo="/kachi/masters" />
           ) : (
             <select
               value={mittiSourceId}

@@ -7,6 +7,7 @@ import { computePerThousandPaise, formatIndianNumber, formatRupees, rupeesToPais
 import BiText from '../components/BiText';
 import NumericKeypad from '../components/NumericKeypad';
 import ConfirmActionModal from '../components/ConfirmActionModal';
+import EmptyMasterHint from '../components/EmptyMasterHint';
 
 function getTodayIST() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -193,7 +194,7 @@ export default function SaleEntryPage() {
   const summaryEn = `${selectedParty?.name || ''} · ${lines.length} items · Total ${formatRupees(totalPaise)} · Received ${formatRupees(receivedNowPaise)} · Due ${formatRupees(remainingPaise)}`;
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" data-unsaved={lines.length > 0 ? 'true' : 'false'}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <button
@@ -219,21 +220,25 @@ export default function SaleEntryPage() {
       {step === 1 && (
         <div className="space-y-3 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
           <BiText k="sales.selectParty" hiClassName="text-base font-extrabold text-slate-900" enClassName="text-[13px] text-slate-600" />
-          <div className="space-y-2">
-            {parties.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setPartyId(p.id)}
-                className={`flex min-h-[52px] w-full items-center justify-between rounded-xl border-2 px-3 py-2 text-left ${
-                  partyId === p.id ? 'border-green-800 bg-green-50 text-green-950' : 'border-slate-200 text-slate-900'
-                }`}
-              >
-                <span className="text-base font-bold">{p.name}</span>
-                {p.mobile && <span className="text-[13px] font-semibold text-slate-600">{p.mobile}</span>}
-              </button>
-            ))}
-          </div>
+          {parties.length === 0 ? (
+            <EmptyMasterHint titleKey="parties.title" addTo="/parties" />
+          ) : (
+            <div className="space-y-2">
+              {parties.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPartyId(p.id)}
+                  className={`flex min-h-[52px] w-full items-center justify-between rounded-xl border-2 px-3 py-2 text-left ${
+                    partyId === p.id ? 'border-green-800 bg-green-50 text-green-950' : 'border-slate-200 text-slate-900'
+                  }`}
+                >
+                  <span className="text-base font-bold">{p.name}</span>
+                  {p.mobile && <span className="text-[13px] font-semibold text-slate-600">{p.mobile}</span>}
+                </button>
+              ))}
+            </div>
+          )}
           <input
             type="date"
             value={entryDate}
