@@ -356,7 +356,11 @@
     "quantity": "मात्रा",
     "costRupees": "लागत / खर्च (₹, वैकल्पिक)",
     "savedSuccess": "मिट्टी / रेत एंट्री सेव हो गई",
-    "summaryTitle": "मिट्टी / रेत रिपोर्ट"
+    "summaryTitle": "मिट्टी / रेत रिपोर्ट",
+    "materialDetails": "सामग्री विवरण",
+    "additionalDetails": "अतिरिक्त विवरण",
+    "dateLabel": "दिनांक",
+    "remarksLabel": "टिप्पणी"
   },
   "nikashi": {
     "title": "निकासी एंट्री",

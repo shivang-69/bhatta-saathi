@@ -356,7 +356,11 @@
     "quantity": "Quantity",
     "costRupees": "Cost (₹, Optional)",
     "savedSuccess": "Mitti / Sand Entry Saved",
-    "summaryTitle": "Mitti / Sand Summary"
+    "summaryTitle": "Mitti / Sand Summary",
+    "materialDetails": "Material Details",
+    "additionalDetails": "Additional Details",
+    "dateLabel": "Date",
+    "remarksLabel": "Remarks"
   },
   "nikashi": {
     "title": "Nikashi Entry",
