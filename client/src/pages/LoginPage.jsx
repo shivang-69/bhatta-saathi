@@ -75,6 +75,16 @@ export default function LoginPage({ brandConfig = brand }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submittingRef.current) return;
+
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+      setErrorState({ key: 'auth.errorMobileInvalid' });
+      return;
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      setErrorState({ key: 'auth.errorPinInvalid' });
+      return;
+    }
+
     submittingRef.current = true;
     setErrorState(null);
     setSubmitting(true);
@@ -333,7 +343,12 @@ export default function LoginPage({ brandConfig = brand }) {
                       hiClassName="font-devanagari text-xs font-medium text-ink"
                       enClassName="text-[11px] text-muted"
                     />{' '}
-                    <span className="font-semibold text-brick">{brandConfig.supportContact}</span>
+                    <a
+                      href={`tel:${String(brandConfig.supportContact || '').replace(/[^\d+]/g, '')}`}
+                      className="inline min-h-0 font-semibold text-brick underline-offset-2 hover:underline"
+                    >
+                      {brandConfig.supportContact}
+                    </a>
                   </p>
                 </div>
               )}

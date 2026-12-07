@@ -40,21 +40,24 @@ describe('LoginPage redesign', () => {
     const { unmount } = renderLogin('bilingual');
     expect(screen.getAllByText('लॉगिन').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Login').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('भट्टे का पक्का हिसाब, अब आसान।').length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Your bhatta's accounts, simple and safe.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText('आपका पूरा भट्टा। एक आसान प्लेटफॉर्म।').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Your entire bhatta. One simple platform.').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Complete production management').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Labour & payment tracking').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Stock, sales & accounts').length).toBeGreaterThan(0);
     unmount();
 
     const hiView = renderLogin('hi');
     expect(screen.getAllByText('लॉगिन').length).toBeGreaterThan(0);
     expect(screen.queryByText('Login')).not.toBeInTheDocument();
-    expect(screen.getAllByText('भट्टे का पक्का हिसाब, अब आसान।').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('आपका पूरा भट्टा। एक आसान प्लेटफॉर्म।').length).toBeGreaterThan(0);
     hiView.unmount();
 
     renderLogin('en');
     expect(screen.queryByText('लॉगिन')).not.toBeInTheDocument();
-    expect(screen.queryByText('भट्टे का पक्का हिसाब, अब आसान।')).not.toBeInTheDocument();
+    expect(screen.queryByText('आपका पूरा भट्टा। एक आसान प्लेटफॉर्म।')).not.toBeInTheDocument();
     expect(screen.getAllByText('Login').length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Your bhatta's accounts, simple and safe.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Your entire bhatta. One simple platform.').length).toBeGreaterThan(0);
   });
 
   it('toggles PIN visibility via Show/Hide button with aria-pressed', () => {
@@ -177,5 +180,27 @@ describe('LoginPage redesign', () => {
     });
     expect(screen.getByText(/नियम और शर्तें/)).toBeInTheDocument();
     expect(screen.getByText(/Register a new bhatta/)).toBeInTheDocument();
+  });
+
+  it('validates mobile and PIN before calling login and opens Forgot PIN recovery help for munshi and owner', () => {
+    renderLogin('bilingual');
+    const form = screen.getByLabelText(/मोबाइल नंबर/).closest('form');
+
+    fireEvent.change(screen.getByLabelText(/मोबाइल नंबर/), { target: { value: '12345' } });
+    fireEvent.change(screen.getByLabelText(/4 अंकों का पिन/), { target: { value: '1234' } });
+    fireEvent.submit(form);
+    expect(loginMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid 10-digit Indian mobile number');
+
+    fireEvent.change(screen.getByLabelText(/मोबाइल नंबर/), { target: { value: '9876543210' } });
+    fireEvent.change(screen.getByLabelText(/4 अंकों का पिन/), { target: { value: '12' } });
+    fireEvent.submit(form);
+    expect(loginMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('PIN must be exactly 4 digits');
+
+    fireEvent.click(screen.getByRole('button', { name: /Forgot PIN\?/ }));
+    expect(screen.getByText(/Munshi \/ Staff: contact your bhatta owner or admin/)).toBeInTheDocument();
+    expect(screen.getByText(/Owner: contact support for PIN recovery/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: brand.supportContact })).toHaveAttribute('href', 'tel:+919876500000');
   });
 });
