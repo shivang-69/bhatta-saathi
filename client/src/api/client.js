@@ -77,6 +77,7 @@ export async function apiRequest(path, options = {}) {
     const err = new Error(message);
     err.status = res.status;
     err.code = data?.error?.code;
+    err.details = data?.error?.details;
     throw err;
   }
 

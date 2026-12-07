@@ -8,35 +8,94 @@ import BiText from '../components/BiText';
 import Logo from '../components/Logo';
 
 const HERO_POINTS = ['auth.heroPoint1', 'auth.heroPoint2', 'auth.heroPoint3'];
+const REMEMBER_MOBILE_KEY = 'bs_remembered_mobile';
 
-export default function LoginPage() {
+function getStoredMobile() {
+  try {
+    const saved = localStorage.getItem(REMEMBER_MOBILE_KEY) || '';
+    return saved.replace(/\D/g, '').slice(0, 10);
+  } catch {
+    return '';
+  }
+}
+
+function mapLoginError(err) {
+  if (!err) return { key: 'auth.errorGeneric' };
+  if (err.code === 'ACCOUNT_LOCKED' || err.status === 429) {
+    const lockedUntil = err.details?.lockedUntil;
+    if (lockedUntil) {
+      const diffMs = new Date(lockedUntil).getTime() - Date.now();
+      if (Number.isFinite(diffMs) && diffMs > 0) {
+        const minutes = Math.max(1, Math.ceil(diffMs / 60000));
+        return { key: 'auth.errorLockedWithMinutes', values: { minutes } };
+      }
+    }
+    return { key: 'auth.errorLockedGeneric' };
+  }
+  if (err.code === 'INVALID_CREDENTIALS' || err.status === 401) {
+    return { key: 'auth.errorInvalidCredentials' };
+  }
+  if (!err.status || err.name === 'TypeError') {
+    return { key: 'auth.errorNetwork' };
+  }
+  return { key: 'auth.errorGeneric' };
+}
+
+export default function LoginPage({ brandConfig = brand }) {
   const { t } = useTranslation();
   const { login } = useAuth();
   const { mode, setMode } = useDisplayMode();
   const navigate = useNavigate();
   const submittingRef = useRef(false);
 
-  const [mobile, setMobile] = useState('');
+  const initialMobile = getStoredMobile();
+  const [mobile, setMobile] = useState(initialMobile);
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(Boolean(initialMobile));
   const [showForgotHelp, setShowForgotHelp] = useState(false);
-  const [error, setError] = useState(null);
+  const [errorState, setErrorState] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const isEnglishOnly = mode === 'en';
+  const showTerms = brandConfig.showTerms === true;
+  const allowPublicRegister = brandConfig.allowPublicRegister !== false;
+
+  const handleRememberChange = (checked) => {
+    setRememberMe(checked);
+    if (!checked) {
+      try {
+        localStorage.removeItem(REMEMBER_MOBILE_KEY);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submittingRef.current) return;
     submittingRef.current = true;
-    setError(null);
+    setErrorState(null);
     setSubmitting(true);
     try {
-      await login({ mobile, pin });
-      navigate('/', { replace: true });
+      const data = await login({ mobile, pin });
+      try {
+        if (rememberMe && mobile) {
+          localStorage.setItem(REMEMBER_MOBILE_KEY, mobile);
+        } else {
+          localStorage.removeItem(REMEMBER_MOBILE_KEY);
+        }
+      } catch {
+        // ignore storage errors
+      }
+      if (data?.user?.mustChangePin || data?.mustChangePin) {
+        navigate('/settings', { replace: true });
+      } else {
+        navigate('/', { replace: true });
+      }
     } catch (err) {
-      setError(err.message || t('auth.errorGeneric'));
+      setErrorState(mapLoginError(err));
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -126,13 +185,18 @@ export default function LoginPage() {
               />
             </div>
 
-            {error && (
+            {errorState && (
               <div
                 role="alert"
                 aria-live="assertive"
-                className="mb-4 rounded-sm14 border border-danger/30 bg-danger/10 px-4 py-3 text-sm font-semibold text-danger"
+                className="mb-4 rounded-sm14 border border-danger/30 bg-danger/10 px-4 py-3 text-danger"
               >
-                {error}
+                <BiText
+                  k={errorState.key}
+                  values={errorState.values}
+                  hiClassName="font-devanagari text-sm font-bold text-danger"
+                  enClassName="text-xs font-medium text-danger/90"
+                />
               </div>
             )}
 
@@ -210,7 +274,7 @@ export default function LoginPage() {
                   <input
                     type="checkbox"
                     checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
+                    onChange={(e) => handleRememberChange(e.target.checked)}
                     className="h-4 w-4 min-h-0 rounded border-line text-brick accent-brick focus:ring-brick"
                   />
                   <BiText
@@ -269,7 +333,7 @@ export default function LoginPage() {
                       hiClassName="font-devanagari text-xs font-medium text-ink"
                       enClassName="text-[11px] text-muted"
                     />{' '}
-                    <span className="font-semibold text-brick">{brand.supportContact}</span>
+                    <span className="font-semibold text-brick">{brandConfig.supportContact}</span>
                   </p>
                 </div>
               )}
@@ -297,7 +361,7 @@ export default function LoginPage() {
               />
             </p>
 
-            {brand.allowPublicRegister !== false && (
+            {allowPublicRegister && (
               <div className="mt-5 border-t border-line pt-4 text-center">
                 <Link
                   to="/register"
@@ -346,7 +410,7 @@ export default function LoginPage() {
 
         {/* Footer / Terms flag */}
         <footer className="pt-4 text-center">
-          {brand.showTerms === true && (
+          {showTerms && (
             <p className="text-xs text-muted">
               <BiText
                 k="auth.termsLine"
