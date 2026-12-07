@@ -94,6 +94,10 @@ A mobile-first, installable PWA for Indian brick kiln (*bhatta*) owners and thei
    - Only `owner` and `accountant` can create/view parties, sales, receipts, and sale reports (`munshi` receives `403`; money-free dispatch slip deferred).
    - Default `"नकद ग्राहक / Cash customer"` party is seeded at kiln registration and via owner-only idempotent `POST /parties/seed-default` (never on read).
    - *Deferred*: purchase, order booking, vehicle P&L, agent commission, GST/e-way bill, invoice PDF/printing, kharaba-during-sale, and munshi dispatch slips.
+9. **First-Day UX & Security Hardening (Step 7A)** *(Done)*
+   - **Display Mode & PWA Caching**: `AuthContext` resets `bs_display_mode` to `'bilingual'` on logout/401 and honors `user.displayMode` on login. `vite.config.js` uses `registerType: 'prompt'`, `cleanupOutdatedCaches: true`, and `NetworkOnly` for `/api/*`. `PwaUpdateBanner` guards against reloading while `[data-unsaved="true"]` is active.
+   - **PIN Management**: `POST /users/:id/reset-pin` (owner-only, rejects self/owner and users with memberships in other kilns via `409 USER_HAS_OTHER_KILN`, generates a non-trivial 4-digit PIN via `crypto.randomInt`, clears lockout, revokes refresh tokens, returns `Cache-Control: no-store`, and logs `AuditLog` without the PIN). `POST /auth/change-pin` lets any logged-in user change their own PIN.
+   - **Empty Master Hints, Home Layout & Disambiguation**: `EmptyMasterHint` guides owners/accountants to `+ जोड़ें / Add` and munshis to ask the owner. `munshi` Home places entry action buttons above summary cards; `StatCard` uses softer borders with a `common.view` hint; non-ledger empty lists use `common.noEntries`; `LabourListPage` and `BulkBrickSheet` show `[village, jamadar]` under worker names.
 5. **Parties, Sales & Purchases (`Party`, `Sale`, `Purchase`)**
 6. **Accounts & Common Ledger (`Transaction`)**
 7. **Reports & Owner Dashboard**

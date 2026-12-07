@@ -12,7 +12,8 @@ All UI is bilingual (Hindi main + English sub). Mark [x] when done.
 - [x] Roles: owner / munshi / accountant, mobile + PIN login
 - [x] Settings: kiln type (BTK, zigzag, high draft, vertical shaft, Hoffman, other), advance limit (`advanceLimitPaise`) *(financial year & products deferred)*
 - [x] Audit log, soft delete *(backup/restore, Excel/CSV export deferred)*
-- [x] Display modes: Hindi+English / Hindi / English
+- [x] Display modes: Hindi+English / Hindi / English *(persisted per user; cleared on logout)*
+- [x] Staff PIN reset (owner-only, single-kiln check, one-time display) & self-service PIN change; PWA update banner with unsaved-form guard
 
 ## Phase 2 — Labour (मज़दूर)
 - [x] Labour master (pathera, jamadar/mate, kachi bharayee, jalayee, nikashi, other) with agent/contractor link
