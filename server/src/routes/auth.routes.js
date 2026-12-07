@@ -22,14 +22,16 @@ const {
   parseExpiryToDate,
 } = require('../services/token.service');
 const { validate } = require('../middleware/validate');
-const { authRateLimiter } = require('../middleware/rateLimit');
+const { authRateLimiter, pinRateLimiter } = require('../middleware/rateLimit');
 const { authenticate } = require('../middleware/auth');
+const { runAtomic } = require('../services/ledger.service');
 const {
   registerSchema,
   loginSchema,
   refreshSchema,
   logoutSchema,
   preferencesSchema,
+  changePinSchema,
 } = require('../validators/auth.validator');
 
 const router = express.Router();
@@ -492,6 +494,84 @@ router.patch('/me/preferences', authenticate, validate(preferencesSchema), async
         user: sanitizeUser(req.user),
       },
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/change-pin', authenticate, pinRateLimiter, validate(changePinSchema), async (req, res, next) => {
+  try {
+    const { currentPin, newPin, refreshToken } = req.body;
+    const user = await User.findById(req.user._id).select('+pinHash +refreshTokens');
+    if (!user) {
+      throw new AppError('User not found', 404, 'NOT_FOUND');
+    }
+
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      throw new AppError('Account temporarily locked due to too many failed attempts', 429, 'ACCOUNT_LOCKED', {
+        lockedUntil: user.lockedUntil.toISOString(),
+      });
+    }
+
+    const isValid = await verifyPin(currentPin, user.pinHash);
+    if (!isValid) {
+      user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+      if (user.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) {
+        user.lockoutLevel = (user.lockoutLevel || 0) + 1;
+        const idx = Math.min(user.lockoutLevel - 1, LOCKOUT_MINUTES.length - 1);
+        const cooldownMs = LOCKOUT_MINUTES[idx] * 60 * 1000;
+        user.lockedUntil = new Date(Date.now() + cooldownMs);
+        user.failedLoginAttempts = 0;
+        await user.save();
+
+        await recordAudit({
+          kilnId: req.kilnId,
+          actorId: user._id,
+          action: 'lockout',
+          entity: 'User',
+          entityId: user._id,
+          meta: { reason: 'failed_change_pin_attempts', lockoutLevel: user.lockoutLevel },
+        });
+        throw new AppError('Too many failed PIN attempts. Account locked.', 429, 'ACCOUNT_LOCKED', {
+          lockedUntil: user.lockedUntil.toISOString(),
+        });
+      }
+      await user.save();
+      throw new AppError('Invalid current PIN', 401, 'INVALID_CREDENTIALS');
+    }
+
+    const newPinHash = await hashPin(newPin);
+    const keepTokenHash = refreshToken ? hashToken(refreshToken) : null;
+
+    await runAtomic(async (session) => {
+      const opts = session ? { session } : {};
+      const freshUser = await User.findById(user._id).select('+pinHash +refreshTokens').session(session || null);
+      freshUser.pinHash = newPinHash;
+      freshUser.failedLoginAttempts = 0;
+      freshUser.lockoutLevel = 0;
+      freshUser.lockedUntil = null;
+      freshUser.refreshTokens = keepTokenHash
+        ? freshUser.refreshTokens.filter((rt) => rt.tokenHash === keepTokenHash)
+        : [];
+      await freshUser.save(opts);
+
+      await recordAudit(
+        {
+          kilnId: req.kilnId,
+          actorId: freshUser._id,
+          action: 'update',
+          entity: 'User',
+          entityId: freshUser._id,
+          before: null,
+          after: null,
+          meta: { pinChanged: true },
+        },
+        session
+      );
+    });
+
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, data: { changed: true } });
   } catch (err) {
     return next(err);
   }

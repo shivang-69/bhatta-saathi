@@ -49,10 +49,17 @@ const preferencesSchema = z.object({
   displayMode: z.enum(DISPLAY_MODES),
 });
 
+const changePinSchema = z.object({
+  currentPin: pinSchema,
+  newPin: pinSchema,
+  refreshToken: z.string().optional(),
+});
+
 module.exports = {
   registerSchema,
   loginSchema,
   refreshSchema,
   logoutSchema,
   preferencesSchema,
+  changePinSchema,
 };

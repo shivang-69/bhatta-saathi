@@ -1,18 +1,39 @@
 const express = require('express');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
 const AppError = require('../utils/AppError');
 const { User } = require('../models/User');
 const { Membership } = require('../models/Membership');
 const { recordAudit } = require('../services/audit.service');
+const { runAtomic } = require('../services/ledger.service');
 const { hashPin, hashPassword } = require('../services/token.service');
 const { authenticate } = require('../middleware/auth');
 const { requireRole } = require('../middleware/roles');
 const { scopeToKiln } = require('../middleware/tenantScope');
 const { validate } = require('../middleware/validate');
+const { pinRateLimiter } = require('../middleware/rateLimit');
 const { createStaffSchema } = require('../validators/user.validator');
 
 const router = express.Router();
 
 router.use(authenticate, scopeToKiln, requireRole('owner'));
+
+function isTrivialPin(pin) {
+  if (/^(\d)\1{3}$/.test(pin)) return true; // 0000, 1111, etc.
+  if (/^(\d{2})\1$/.test(pin)) return true; // 1212, 0101, etc.
+  const digits = pin.split('').map(Number);
+  const inc = digits.every((d, i) => i === 0 || d === digits[i - 1] + 1);
+  const dec = digits.every((d, i) => i === 0 || d === digits[i - 1] - 1);
+  return inc || dec;
+}
+
+function generateSecurePin() {
+  let pin;
+  do {
+    pin = String(crypto.randomInt(0, 10000)).padStart(4, '0');
+  } while (isTrivialPin(pin));
+  return pin;
+}
 
 router.get('/', async (req, res, next) => {
   try {
@@ -104,6 +125,86 @@ router.post('/', validate(createStaffSchema), async (req, res, next) => {
           displayMode: user.displayMode,
           role: membership.role,
         },
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/:id/reset-pin', pinRateLimiter, async (req, res, next) => {
+  try {
+    const targetUserId = req.params.id;
+    if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
+      throw new AppError('Invalid user ID', 400, 'INVALID_ID');
+    }
+    if (String(targetUserId) === String(req.user._id)) {
+      throw new AppError('Cannot reset your own PIN via this route', 403, 'CANNOT_RESET_OWN_PIN');
+    }
+
+    const membership = await Membership.findOne({
+      kilnId: req.kilnId,
+      userId: targetUserId,
+      isActive: true,
+    });
+    if (!membership) {
+      throw new AppError('Staff member not found in this kiln', 404, 'NOT_FOUND');
+    }
+    if (membership.role === 'owner') {
+      throw new AppError('Cannot reset another owner PIN', 403, 'CANNOT_RESET_OWNER_PIN');
+    }
+
+    const otherMembershipCount = await Membership.countDocuments({
+      userId: targetUserId,
+      isActive: true,
+      kilnId: { $ne: req.kilnId },
+    });
+    if (otherMembershipCount > 0) {
+      throw new AppError(
+        'यह व्यक्ति दूसरे भट्ठे में भी काम करता है, उनसे खुद PIN बदलने को कहें / This user also works at another bhatta, ask them to change their own PIN',
+        409,
+        'USER_HAS_OTHER_KILN'
+      );
+    }
+
+    const newPin = generateSecurePin();
+    const newPinHash = await hashPin(newPin);
+
+    await runAtomic(async (session) => {
+      const opts = session ? { session } : {};
+      const targetUser = await User.findById(targetUserId).session(session || null);
+      if (!targetUser) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
+      }
+
+      targetUser.pinHash = newPinHash;
+      targetUser.failedLoginAttempts = 0;
+      targetUser.lockoutLevel = 0;
+      targetUser.lockedUntil = null;
+      targetUser.refreshTokens = [];
+      await targetUser.save(opts);
+
+      await recordAudit(
+        {
+          kilnId: req.kilnId,
+          actorId: req.user._id,
+          action: 'update',
+          entity: 'User',
+          entityId: targetUser._id,
+          before: null,
+          after: null,
+          meta: { pinReset: true },
+        },
+        session
+      );
+    });
+
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+      success: true,
+      data: {
+        userId: String(targetUserId),
+        pin: newPin,
       },
     });
   } catch (err) {

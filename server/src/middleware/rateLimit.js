@@ -15,4 +15,19 @@ const authRateLimiter = rateLimit({
   },
 });
 
-module.exports = { authRateLimiter };
+const pinRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test' && process.env.ENABLE_PIN_RATE_LIMIT_TEST !== 'true',
+  message: {
+    success: false,
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many PIN reset/change requests, please try again later.',
+    },
+  },
+});
+
+module.exports = { authRateLimiter, pinRateLimiter };
