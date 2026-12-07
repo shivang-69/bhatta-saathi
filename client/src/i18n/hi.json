@@ -119,7 +119,9 @@
     "kilnNameLabel": "भट्टा नाम",
     "kilnTypeLabel": "प्रकार",
     "locationLabel": "स्थान",
-    "editKiln": "बदलें"
+    "editKiln": "बदलें",
+    "dataUnavailable": "उपलब्ध नहीं",
+    "stockUnavailable": "स्टॉक डेटा उपलब्ध नहीं है"
   },
   "settings": {
     "title": "सेटिंग्स",

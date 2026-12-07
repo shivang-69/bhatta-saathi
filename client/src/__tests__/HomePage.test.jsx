@@ -122,4 +122,40 @@ describe('HomePage role-based layout', () => {
       Boolean(entryBtnEl.compareDocumentPosition(summaryEl) & Node.DOCUMENT_POSITION_FOLLOWING)
     ).toBe(true);
   });
+
+  it('displays 0 / ₹ 0 for genuine zero API responses and Unavailable when APIs fail', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ activeRole: 'owner' });
+    apiClient.apiRequest.mockImplementation((path) => {
+      if (path.includes('today-summary')) return Promise.resolve({ totalBricks: 0, ghersFiredCount: 0, entryCount: 0 });
+      if (path === '/labour/summary') return Promise.resolve({ totalAdvancesOutstandingPaise: 0 });
+      if (path === '/reports/sales/daily') return Promise.resolve({ totals: { totalPaise: 0 } });
+      if (path === '/parties/summary') return Promise.resolve({ totalReceivablePaise: 0 });
+      if (path === '/stock/summary') return Promise.resolve({ totals: { kacha: 0, pakka: 0 } });
+      return Promise.resolve({});
+    });
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <HomePage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getAllByText('₹ 0').length).toBeGreaterThanOrEqual(3));
+    expect(screen.getAllByText('0').length).toBeGreaterThan(0);
+    unmount();
+
+    apiClient.apiRequest.mockRejectedValue(new Error('Network error'));
+    render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <HomePage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0));
+    expect(screen.getByText('Stock data unavailable')).toBeInTheDocument();
+  });
 });

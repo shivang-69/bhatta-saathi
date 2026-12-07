@@ -119,7 +119,9 @@
     "kilnNameLabel": "Kiln Name",
     "kilnTypeLabel": "Type",
     "locationLabel": "Location",
-    "editKiln": "Edit"
+    "editKiln": "Edit",
+    "dataUnavailable": "Unavailable",
+    "stockUnavailable": "Stock data unavailable"
   },
   "settings": {
     "title": "Settings",

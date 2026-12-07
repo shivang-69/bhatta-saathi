@@ -36,15 +36,15 @@ export default function HomePage() {
   const { mode } = useDisplayMode();
   const isMunshi = activeRole === 'munshi';
 
-  const [todayBricks, setTodayBricks] = useState(null);
-  const [todayLoadedBricks, setTodayLoadedBricks] = useState(null);
-  const [todayUnloadedBricks, setTodayUnloadedBricks] = useState(null);
-  const [todayWastageBricks, setTodayWastageBricks] = useState(null);
-  const [todayJalayee, setTodayJalayee] = useState(null);
-  const [labourTotalPaise, setLabourTotalPaise] = useState(null);
-  const [stockTotals, setStockTotals] = useState(null);
-  const [soldTodayPaise, setSoldTodayPaise] = useState(null);
-  const [pendingMoneyPaise, setPendingMoneyPaise] = useState(null);
+  const [todayBricks, setTodayBricks] = useState({ status: 'loading', value: 0 });
+  const [todayLoadedBricks, setTodayLoadedBricks] = useState({ status: 'loading', value: 0 });
+  const [todayUnloadedBricks, setTodayUnloadedBricks] = useState({ status: 'loading', value: 0 });
+  const [todayWastageBricks, setTodayWastageBricks] = useState({ status: 'loading', value: 0 });
+  const [todayJalayee, setTodayJalayee] = useState({ status: 'loading', value: null });
+  const [labourTotalPaise, setLabourTotalPaise] = useState({ status: 'loading', value: 0 });
+  const [stockState, setStockState] = useState({ status: 'loading', value: null });
+  const [soldTodayPaise, setSoldTodayPaise] = useState({ status: 'loading', value: 0 });
+  const [pendingMoneyPaise, setPendingMoneyPaise] = useState({ status: 'loading', value: 0 });
   const [weeklyPatherEntries, setWeeklyPatherEntries] = useState([]);
   const [recentActivity, setRecentActivity] = useState([]);
 
@@ -56,64 +56,121 @@ export default function HomePage() {
 
     apiRequest('/pather-entries/today-summary')
       .then((d) => {
-        if (!cancelled && typeof d?.totalBricks === 'number') setTodayBricks(d.totalBricks);
+        if (cancelled) return;
+        if (typeof d?.totalBricks === 'number') {
+          setTodayBricks({ status: 'ready', value: d.totalBricks });
+        } else {
+          setTodayBricks({ status: 'error', value: 0 });
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setTodayBricks({ status: 'error', value: 0 });
+      });
 
     apiRequest('/kachi-bharayee/today-summary')
       .then((d) => {
-        if (!cancelled && typeof d?.totalBricks === 'number') setTodayLoadedBricks(d.totalBricks);
+        if (cancelled) return;
+        if (typeof d?.totalBricks === 'number') {
+          setTodayLoadedBricks({ status: 'ready', value: d.totalBricks });
+        } else {
+          setTodayLoadedBricks({ status: 'error', value: 0 });
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setTodayLoadedBricks({ status: 'error', value: 0 });
+      });
 
     apiRequest('/nikashi/today-summary')
       .then((d) => {
-        if (!cancelled && typeof d?.totalBricks === 'number') setTodayUnloadedBricks(d.totalBricks);
+        if (cancelled) return;
+        if (typeof d?.totalBricks === 'number') {
+          setTodayUnloadedBricks({ status: 'ready', value: d.totalBricks });
+        } else {
+          setTodayUnloadedBricks({ status: 'error', value: 0 });
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setTodayUnloadedBricks({ status: 'error', value: 0 });
+      });
 
     apiRequest('/kharaba/today-summary')
       .then((d) => {
-        if (!cancelled && typeof d?.totalBricks === 'number') setTodayWastageBricks(d.totalBricks);
+        if (cancelled) return;
+        if (typeof d?.totalBricks === 'number') {
+          setTodayWastageBricks({ status: 'ready', value: d.totalBricks });
+        } else {
+          setTodayWastageBricks({ status: 'error', value: 0 });
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setTodayWastageBricks({ status: 'error', value: 0 });
+      });
 
     apiRequest('/jalayee/today-summary')
       .then((d) => {
-        if (!cancelled && typeof d?.entryCount === 'number') setTodayJalayee(d);
+        if (cancelled) return;
+        if (typeof d?.entryCount === 'number') {
+          setTodayJalayee({ status: 'ready', value: d });
+        } else {
+          setTodayJalayee({ status: 'error', value: null });
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setTodayJalayee({ status: 'error', value: null });
+      });
 
     if (!isMunshi) {
       apiRequest('/labour/summary')
         .then((d) => {
-          if (!cancelled && typeof d?.totalAdvancesOutstandingPaise === 'number') {
-            setLabourTotalPaise(d.totalAdvancesOutstandingPaise);
+          if (cancelled) return;
+          if (typeof d?.totalAdvancesOutstandingPaise === 'number') {
+            setLabourTotalPaise({ status: 'ready', value: d.totalAdvancesOutstandingPaise });
+          } else {
+            setLabourTotalPaise({ status: 'error', value: 0 });
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setLabourTotalPaise({ status: 'error', value: 0 });
+        });
 
       apiRequest('/stock/summary')
         .then((d) => {
-          if (!cancelled && d?.totals) setStockTotals(d.totals);
+          if (cancelled) return;
+          if (d?.totals) {
+            setStockState({ status: 'ready', value: d.totals });
+          } else {
+            setStockState({ status: 'error', value: null });
+          }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setStockState({ status: 'error', value: null });
+        });
 
       apiRequest('/reports/sales/daily')
         .then((d) => {
-          if (!cancelled && typeof d?.totals?.totalPaise === 'number') {
-            setSoldTodayPaise(d.totals.totalPaise);
+          if (cancelled) return;
+          if (typeof d?.totals?.totalPaise === 'number') {
+            setSoldTodayPaise({ status: 'ready', value: d.totals.totalPaise });
+          } else {
+            setSoldTodayPaise({ status: 'error', value: 0 });
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setSoldTodayPaise({ status: 'error', value: 0 });
+        });
 
       apiRequest('/parties/summary')
         .then((d) => {
-          if (!cancelled && typeof d?.totalReceivablePaise === 'number') {
-            setPendingMoneyPaise(d.totalReceivablePaise);
+          if (cancelled) return;
+          if (typeof d?.totalReceivablePaise === 'number') {
+            setPendingMoneyPaise({ status: 'ready', value: d.totalReceivablePaise });
+          } else {
+            setPendingMoneyPaise({ status: 'error', value: 0 });
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setPendingMoneyPaise({ status: 'error', value: 0 });
+        });
     }
 
     const patherUrl = isMunshi
@@ -273,6 +330,7 @@ export default function HomePage() {
     <div className="space-y-3">
       <BiText
         k="home.title"
+        className="block"
         hiClassName="font-devanagari text-lg font-extrabold text-ink"
         enClassName="text-xs font-medium text-muted"
       />
@@ -282,7 +340,9 @@ export default function HomePage() {
             compact
             titleKey="home.bricksMadeToday"
             hintKey="common.view"
-            value={todayBricks !== null ? formatIndianNumber(todayBricks) : '—'}
+            loading={todayBricks.status === 'loading'}
+            error={todayBricks.status === 'error'}
+            value={formatIndianNumber(todayBricks.value)}
             icon={Flame}
             tone="green"
           />
@@ -293,7 +353,9 @@ export default function HomePage() {
             compact
             titleKey="kachi.loadedToday"
             hintKey="common.view"
-            value={todayLoadedBricks !== null ? formatIndianNumber(todayLoadedBricks) : '—'}
+            loading={todayLoadedBricks.status === 'loading'}
+            error={todayLoadedBricks.status === 'error'}
+            value={formatIndianNumber(todayLoadedBricks.value)}
             icon={Layers}
             tone="green"
           />
@@ -304,7 +366,9 @@ export default function HomePage() {
             compact
             titleKey="nikashi.unloadedToday"
             hintKey="common.view"
-            value={todayUnloadedBricks !== null ? formatIndianNumber(todayUnloadedBricks) : '—'}
+            loading={todayUnloadedBricks.status === 'loading'}
+            error={todayUnloadedBricks.status === 'error'}
+            value={formatIndianNumber(todayUnloadedBricks.value)}
             icon={PackageCheck}
             tone="green"
           />
@@ -315,7 +379,9 @@ export default function HomePage() {
             compact
             titleKey="kharaba.wastageToday"
             hintKey="common.view"
-            value={todayWastageBricks !== null ? formatIndianNumber(todayWastageBricks) : '—'}
+            loading={todayWastageBricks.status === 'loading'}
+            error={todayWastageBricks.status === 'error'}
+            value={formatIndianNumber(todayWastageBricks.value)}
             icon={Trash2}
             tone="red"
           />
@@ -327,10 +393,12 @@ export default function HomePage() {
         <StatCard
           titleKey="jalayee.firingToday"
           hintKey="common.view"
+          loading={todayJalayee.status === 'loading'}
+          error={todayJalayee.status === 'error'}
           value={
-            todayJalayee !== null
-              ? `${formatIndianNumber(todayJalayee.ghersFiredCount)} / ${formatIndianNumber(todayJalayee.entryCount)}`
-              : '—'
+            todayJalayee.value
+              ? `${formatIndianNumber(todayJalayee.value.ghersFiredCount)} / ${formatIndianNumber(todayJalayee.value.entryCount)}`
+              : '0 / 0'
           }
           icon={Flame}
           tone="green"
@@ -341,14 +409,16 @@ export default function HomePage() {
 
   const quickActionsSection = (
     <section className="rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
-      <div className="mb-3.5">
+      <div className="mb-4 space-y-1">
         <BiText
           k="home.quickActionsTitle"
+          className="block"
           hiClassName="font-devanagari text-lg font-extrabold text-ink"
           enClassName="text-xs font-medium text-muted"
         />
         <BiText
           k="home.quickActionsSubtitle"
+          className="block"
           hiClassName="text-xs text-muted"
           enClassName="text-[11px] text-muted"
         />
@@ -445,7 +515,7 @@ export default function HomePage() {
               {quickActionsSection}
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <WeeklyProductionChart days={weeklyDays} />
-                <StockDonutCard stockTotals={stockTotals} />
+                <StockDonutCard stockTotals={stockState.value} status={stockState.status} />
               </div>
             </>
           )}
@@ -523,7 +593,9 @@ export default function HomePage() {
                       compact
                       titleKey="sales.soldToday"
                       hintKey="common.view"
-                      value={soldTodayPaise !== null ? formatRupees(soldTodayPaise) : '₹ —'}
+                      loading={soldTodayPaise.status === 'loading'}
+                      error={soldTodayPaise.status === 'error'}
+                      value={formatRupees(soldTodayPaise.value)}
                       icon={ShoppingCart}
                       tone="green"
                     />
@@ -533,9 +605,11 @@ export default function HomePage() {
                       compact
                       titleKey="parties.pendingMoney"
                       hintKey="common.view"
-                      value={pendingMoneyPaise !== null ? formatRupees(pendingMoneyPaise) : '₹ —'}
+                      loading={pendingMoneyPaise.status === 'loading'}
+                      error={pendingMoneyPaise.status === 'error'}
+                      value={formatRupees(pendingMoneyPaise.value)}
                       icon={Wallet}
-                      tone={pendingMoneyPaise > 0 ? 'red' : 'green'}
+                      tone={pendingMoneyPaise.status === 'ready' && pendingMoneyPaise.value > 0 ? 'red' : 'green'}
                     />
                   </Link>
                 </div>
@@ -544,7 +618,9 @@ export default function HomePage() {
                   <StatCard
                     titleKey="home.labourAdvances"
                     hintKey="common.view"
-                    value={labourTotalPaise !== null ? formatRupees(labourTotalPaise) : '₹ —'}
+                    loading={labourTotalPaise.status === 'loading'}
+                    error={labourTotalPaise.status === 'error'}
+                    value={formatRupees(labourTotalPaise.value)}
                     icon={Wallet}
                     tone="yellow"
                   />

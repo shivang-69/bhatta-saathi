@@ -105,10 +105,10 @@ export default function AppShell() {
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  `flex min-h-[48px] items-center gap-3 rounded-xl px-3 py-2.5 transition-colors ${
+                  `flex min-h-[48px] items-center gap-3 rounded-xl px-3 py-2.5 transition-all duration-150 ${
                     isActive
-                      ? 'border-l-4 border-accent bg-white/15 text-white'
-                      : 'text-cream/85 hover:bg-white/10 hover:text-white'
+                      ? 'border-l-4 border-accent bg-white/15 text-white shadow-sm ring-1 ring-white/15'
+                      : 'border-l-4 border-transparent text-cream/85 hover:bg-white/10 hover:text-white'
                   }`
                 }
               >
@@ -117,6 +117,7 @@ export default function AppShell() {
                   <BiText
                     k={key}
                     layout="inline"
+                    className="items-baseline"
                     hiClassName="font-devanagari text-sm font-bold leading-tight"
                     enClassName="text-xs font-medium opacity-85"
                   />
