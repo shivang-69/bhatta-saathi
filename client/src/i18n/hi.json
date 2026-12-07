@@ -64,7 +64,15 @@
     "staffRole": "भूमिका",
     "addStaff": "स्टाफ जोड़ें",
     "staffList": "मौजूदा स्टाफ",
-    "saved": "सेटिंग सेव हो गई"
+    "saved": "सेटिंग सेव हो गई",
+    "resetPin": "PIN बदलें",
+    "resetPinConfirmHi": "क्या इस स्टाफ सदस्य का नया 4 अंकों का PIN बनाना है?",
+    "resetPinConfirmEn": "Generate a new 4-digit PIN for this staff member?",
+    "resetPinPrivateWarning": "नया PIN केवल एक बार दिख रहा है। इसे स्टाफ सदस्य को अकेले में बताएं।",
+    "changeMyPin": "मेरा PIN बदलें",
+    "currentPin": "मौजूदा PIN",
+    "newPin": "नया PIN (4 अंक)",
+    "pinChanged": "PIN बदल गया है"
   },
   "roles": {
     "owner": "मालिक",
@@ -92,7 +100,11 @@
     "next": "आगे बढ़ें",
     "back": "पीछे",
     "save": "सेव करें",
-    "all": "सभी"
+    "all": "सभी",
+    "add": "+ जोड़ें",
+    "askOwnerToAdd": "मालिक से कहें कि जोड़ दें",
+    "noEntries": "अभी कोई एंट्री नहीं है",
+    "view": "देखें"
   },
   "labour": {
     "title": "मज़दूर",

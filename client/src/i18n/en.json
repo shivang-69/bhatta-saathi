@@ -64,7 +64,15 @@
     "staffRole": "Role",
     "addStaff": "Add Staff",
     "staffList": "Current Staff",
-    "saved": "Settings saved"
+    "saved": "Settings saved",
+    "resetPin": "Reset PIN",
+    "resetPinConfirmHi": "क्या इस स्टाफ सदस्य का नया 4 अंकों का PIN बनाना है?",
+    "resetPinConfirmEn": "Generate a new 4-digit PIN for this staff member?",
+    "resetPinPrivateWarning": "This PIN is shown once. Tell it to the staff member privately.",
+    "changeMyPin": "Change my PIN",
+    "currentPin": "Current PIN",
+    "newPin": "New PIN (4 digits)",
+    "pinChanged": "PIN updated"
   },
   "roles": {
     "owner": "Owner",
@@ -92,7 +100,11 @@
     "next": "Next",
     "back": "Back",
     "save": "Save",
-    "all": "All"
+    "all": "All",
+    "add": "+ Add",
+    "askOwnerToAdd": "Ask the owner to add it",
+    "noEntries": "No entries yet",
+    "view": "View"
   },
   "labour": {
     "title": "Labour",
