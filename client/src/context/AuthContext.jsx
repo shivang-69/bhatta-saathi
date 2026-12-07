@@ -10,7 +10,7 @@ import { useDisplayMode } from './DisplayModeContext';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const { setMode } = useDisplayMode();
+  const { setMode, resetMode } = useDisplayMode();
   const [user, setUser] = useState(null);
   const [activeKiln, setActiveKiln] = useState(null);
   const [activeRole, setActiveRole] = useState(null);
@@ -23,9 +23,7 @@ export function AuthProvider({ children }) {
       setActiveKiln(data.activeKiln);
       setActiveRole(data.activeRole);
       setMemberships(data.memberships || []);
-      if (data.user?.displayMode) {
-        setMode(data.user.displayMode);
-      }
+      setMode(data.user?.displayMode || 'bilingual');
       if (data.accessToken || data.refreshToken || data.activeKiln?.id) {
         setStoredTokens({
           accessToken: data.accessToken,
@@ -47,9 +45,10 @@ export function AuthProvider({ children }) {
       .then(applySession)
       .catch(() => {
         clearStoredTokens();
+        resetMode();
       })
       .finally(() => setLoading(false));
-  }, [applySession]);
+  }, [applySession, resetMode]);
 
   const login = async (payload) => {
     const data = await apiRequest('/auth/login', {
@@ -87,6 +86,7 @@ export function AuthProvider({ children }) {
       body: JSON.stringify({ refreshToken }),
     }).catch(() => {});
     clearStoredTokens();
+    resetMode();
     setUser(null);
     setActiveKiln(null);
     setActiveRole(null);

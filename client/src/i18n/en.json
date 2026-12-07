@@ -396,5 +396,10 @@
     "dailyReport": "Daily Sale",
     "next": "Next",
     "back": "Back"
+  },
+  "pwa": {
+    "updateAvailable": "New update available",
+    "updateNow": "Update",
+    "saveFirst": "Save your current entry first"
   }
 }

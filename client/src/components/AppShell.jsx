@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useDisplayMode } from '../context/DisplayModeContext';
 import BiText from './BiText';
 import BottomNav from './BottomNav';
+import PwaUpdateBanner from './PwaUpdateBanner';
 
 export default function AppShell() {
   const { activeKiln, activeRole } = useAuth() || {};
@@ -39,6 +40,8 @@ export default function AppShell() {
           )}
         </div>
       </header>
+
+      <PwaUpdateBanner />
 
       <main className="mx-auto max-w-lg px-3 py-3.5">
         <Outlet />

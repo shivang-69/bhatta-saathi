@@ -6,6 +6,7 @@ const VALID_MODES = ['bilingual', 'hi', 'en'];
 const DisplayModeContext = createContext({
   mode: 'bilingual',
   setMode: () => {},
+  resetMode: () => {},
 });
 
 export function DisplayModeProvider({ children, initialMode }) {
@@ -21,8 +22,13 @@ export function DisplayModeProvider({ children, initialMode }) {
     localStorage.setItem(STORAGE_KEY, nextMode);
   }, []);
 
+  const resetMode = useCallback(() => {
+    setModeState('bilingual');
+    localStorage.removeItem(STORAGE_KEY);
+  }, []);
+
   return (
-    <DisplayModeContext.Provider value={{ mode, setMode }}>
+    <DisplayModeContext.Provider value={{ mode, setMode, resetMode }}>
       {children}
     </DisplayModeContext.Provider>
   );
