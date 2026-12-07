@@ -14,6 +14,7 @@ All UI is bilingual (Hindi main + English sub). Mark [x] when done.
 - [x] Audit log, soft delete *(backup/restore, Excel/CSV export deferred)*
 - [x] Display modes: Hindi+English / Hindi / English *(persisted per user; cleared on logout)*
 - [x] Staff PIN reset (owner-only, single-kiln check, one-time display) & self-service PIN change; PWA update banner with unsaved-form guard
+- [x] Login page redesign (`ui-redesign`): two-panel desktop / stacked mobile layout, self-hosted Noto Sans Devanagari & Inter fonts, `<Logo />` brand mark, Remember-me mobile-only storage, Forgot-PIN help, and bilingual lockout/error mapping
 
 ## Phase 2 — Labour (मज़दूर)
 - [x] Labour master (pathera, jamadar/mate, kachi bharayee, jalayee, nikashi, other) with agent/contractor link
