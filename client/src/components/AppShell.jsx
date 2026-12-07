@@ -71,16 +71,20 @@ export default function AppShell() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#F5F7F5] text-ink lg:flex">
-      {/* Desktop Left Sidebar (>=1024px) */}
+    <div className="min-h-screen overflow-x-hidden bg-[#F5F7F5] text-ink lg:flex lg:h-screen lg:overflow-hidden">
+      {/* Desktop Left Sidebar (>=1024px, fixed full-height inside 100vh shell) */}
       <aside
         aria-label="Sidebar Navigation"
-        className={`hidden shrink-0 flex-col justify-between bg-forest text-cream transition-all duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen ${
+        className={`hidden shrink-0 flex-col justify-between bg-forest text-cream transition-all duration-200 lg:flex lg:h-full lg:overflow-y-auto ${
           collapsed ? 'w-[80px]' : 'w-[250px]'
         }`}
       >
         <div>
-          <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
+          <div
+            className={`flex items-center border-b border-white/10 ${
+              collapsed ? 'flex-col gap-2 px-2 py-3' : 'justify-between px-4 py-4'
+            }`}
+          >
             <Link to="/" className="flex min-h-0 items-center overflow-hidden">
               <Logo variant={collapsed ? 'mark' : 'reversed'} size={36} />
             </Link>
@@ -88,6 +92,7 @@ export default function AppShell() {
               type="button"
               onClick={() => setCollapsed((v) => !v)}
               aria-label={collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
+              title={collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
               className="flex h-9 w-9 min-h-0 shrink-0 items-center justify-center rounded-lg text-cream/80 hover:bg-white/10 hover:text-white"
             >
               {collapsed ? (
@@ -99,38 +104,49 @@ export default function AppShell() {
           </div>
 
           <nav className="mt-4 space-y-1.5 px-3">
-            {sidebarItems.map(({ to, key, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  `flex min-h-[48px] items-center gap-3 rounded-xl px-3 py-2.5 transition-all duration-150 ${
-                    isActive
-                      ? 'border-l-4 border-accent bg-white/15 text-white shadow-sm ring-1 ring-white/15'
-                      : 'border-l-4 border-transparent text-cream/85 hover:bg-white/10 hover:text-white'
-                  }`
-                }
-              >
-                <Icon className="h-5 w-5 shrink-0" />
-                {!collapsed && (
-                  <BiText
-                    k={key}
-                    layout="inline"
-                    className="items-baseline"
-                    hiClassName="font-devanagari text-sm font-bold leading-tight"
-                    enClassName="text-xs font-medium opacity-85"
-                  />
-                )}
-              </NavLink>
-            ))}
+            {sidebarItems.map(({ to, key, icon: Icon, end }) => {
+              const labelText = `${t(key, { lng: 'hi' })} / ${t(key, { lng: 'en' })}`;
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  title={collapsed ? labelText : undefined}
+                  aria-label={collapsed ? labelText : undefined}
+                  className={({ isActive }) =>
+                    `flex min-h-[48px] items-center rounded-xl py-2.5 transition-all duration-150 ${
+                      collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+                    } ${
+                      isActive
+                        ? 'border-l-4 border-accent bg-white/15 text-white shadow-sm ring-1 ring-white/15'
+                        : 'border-l-4 border-transparent text-cream/85 hover:bg-white/10 hover:text-white'
+                    }`
+                  }
+                >
+                  <Icon className="h-5 w-5 shrink-0" />
+                  {!collapsed && (
+                    <BiText
+                      k={key}
+                      layout="inline"
+                      className="items-baseline"
+                      hiClassName="font-devanagari text-sm font-bold leading-tight"
+                      enClassName="text-xs font-medium opacity-85"
+                    />
+                  )}
+                </NavLink>
+              );
+            })}
           </nav>
         </div>
 
         <div className="border-t border-white/10 p-3">
           <Link
             to="/settings"
-            className="flex min-h-[48px] items-center gap-3 rounded-xl bg-white/10 px-3 py-2.5 text-cream/90 hover:bg-white/15"
+            title={collapsed ? `${t('nav.support', { lng: 'hi' })} / ${t('nav.support', { lng: 'en' })}` : undefined}
+            aria-label={collapsed ? t('nav.support') : undefined}
+            className={`flex min-h-[48px] items-center rounded-xl bg-white/10 py-2.5 text-cream/90 hover:bg-white/15 ${
+              collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+            }`}
           >
             <HelpCircle className="h-5 w-5 shrink-0 text-accent" />
             {!collapsed && (
@@ -145,9 +161,9 @@ export default function AppShell() {
       </aside>
 
       {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col lg:h-full lg:min-h-0">
         {/* Unified Responsive Top Header */}
-        <header className="sticky top-0 z-20 border-b border-green-900 bg-forest px-3 py-2.5 text-white shadow lg:border-line lg:bg-white lg:px-7 lg:py-3 lg:text-ink lg:shadow-none">
+        <header className="sticky top-0 z-20 shrink-0 border-b border-green-900 bg-forest px-3 py-2.5 text-white shadow lg:border-line lg:bg-white lg:px-7 lg:py-3 lg:text-ink lg:shadow-none">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 lg:max-w-none">
             <div className="flex min-w-0 items-center gap-3">
               <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest lg:flex">
@@ -227,7 +243,7 @@ export default function AppShell() {
 
         <PwaUpdateBanner />
 
-        <main className="mx-auto w-full max-w-2xl flex-1 px-3 py-3.5 pb-24 lg:max-w-none lg:px-7 lg:py-6 lg:pb-8">
+        <main className="mx-auto w-full max-w-2xl flex-1 px-3 py-3.5 pb-24 lg:min-h-0 lg:max-w-none lg:overflow-y-auto lg:overflow-x-hidden lg:px-7 lg:py-6 lg:pb-8">
           <Outlet />
         </main>
       </div>
