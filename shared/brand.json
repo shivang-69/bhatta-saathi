@@ -5,5 +5,8 @@
   "tagline": "Simple Brick Kiln Management",
   "taglineHi": "आसान ईंट भट्टा प्रबंधन",
   "themeColor": "#15803d",
-  "backgroundColor": "#f8fafc"
+  "backgroundColor": "#f8fafc",
+  "showTerms": false,
+  "allowPublicRegister": true,
+  "supportContact": "+91 98765 00000"
 }
