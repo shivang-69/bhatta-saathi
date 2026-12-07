@@ -28,12 +28,32 @@ describe('HomePage role-based layout', () => {
       if (path === '/parties/summary') {
         return Promise.resolve({ totalReceivablePaise: 80000 });
       }
+      if (path === '/stock/summary') {
+        return Promise.resolve({ totals: { kacha: 600, pakka: 1500 } });
+      }
+      if (path.startsWith('/pather-entries?')) {
+        return Promise.resolve({
+          entries: [
+            {
+              id: 'p1',
+              entryDate: '2026-12-08',
+              createdAt: '2026-12-08T05:00:00Z',
+              quantity: 1200,
+              labour: { name: 'Ramesh' },
+            },
+          ],
+        });
+      }
       return Promise.resolve({});
     });
   });
 
   it('owner sees 4 production summary cards, Labour advances card, Give advance button, and no placeholder cards', async () => {
-    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ activeRole: 'owner' });
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      activeRole: 'owner',
+      user: { name: 'Bharat Sharma' },
+      activeKiln: { name: 'Bharat Brick Kiln', kilnType: 'BTK', location: 'Greater Noida' },
+    });
 
     render(
       <MemoryRouter>
@@ -65,6 +85,16 @@ describe('HomePage role-based layout', () => {
     expect(screen.getByText('Pending Money')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('₹ 1,500')).toBeInTheDocument());
     expect(screen.getByText('₹ 800')).toBeInTheDocument();
+
+    // Enterprise dashboard sections: welcome, kiln details, stock donut, 8th quick action, recent activity
+    expect(screen.getByText('Bharat Sharma')).toBeInTheDocument();
+    expect(screen.getAllByText('Bharat Brick Kiln').length).toBeGreaterThan(0);
+    expect(screen.getByText('Greater Noida')).toBeInTheDocument();
+    expect(screen.getByText('All Operations')).toBeInTheDocument();
+    expect(screen.getByText('2,100')).toBeInTheDocument();
+    expect(screen.getByText('1,500')).toBeInTheDocument();
+    expect(screen.getAllByText('600').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Ramesh/)).toBeInTheDocument();
   });
 
   it('munshi sees production summary cards and entry buttons with zero money cards or ₹ text', async () => {
@@ -91,5 +121,41 @@ describe('HomePage role-based layout', () => {
     expect(
       Boolean(entryBtnEl.compareDocumentPosition(summaryEl) & Node.DOCUMENT_POSITION_FOLLOWING)
     ).toBe(true);
+  });
+
+  it('displays 0 / ₹ 0 for genuine zero API responses and Unavailable when APIs fail', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ activeRole: 'owner' });
+    apiClient.apiRequest.mockImplementation((path) => {
+      if (path.includes('today-summary')) return Promise.resolve({ totalBricks: 0, ghersFiredCount: 0, entryCount: 0 });
+      if (path === '/labour/summary') return Promise.resolve({ totalAdvancesOutstandingPaise: 0 });
+      if (path === '/reports/sales/daily') return Promise.resolve({ totals: { totalPaise: 0 } });
+      if (path === '/parties/summary') return Promise.resolve({ totalReceivablePaise: 0 });
+      if (path === '/stock/summary') return Promise.resolve({ totals: { kacha: 0, pakka: 0 } });
+      return Promise.resolve({});
+    });
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <HomePage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getAllByText('₹ 0').length).toBeGreaterThanOrEqual(3));
+    expect(screen.getAllByText('0').length).toBeGreaterThan(0);
+    unmount();
+
+    apiClient.apiRequest.mockRejectedValue(new Error('Network error'));
+    render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <HomePage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0));
+    expect(screen.getByText('Stock data unavailable')).toBeInTheDocument();
   });
 });

@@ -2,9 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bs-brick: #A6451F;
+  --bs-forest: #14532D;
+  --bs-cream: #FBF7F1;
+  --bs-ink: #1F1B16;
+  --bs-muted: #6B6258;
+  --bs-placeholder: #8A8176;
+  --bs-line: #EDE5DA;
+  --bs-amber: #F4B860;
+  --bs-danger: #B42318;
+}
+
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-900;
+    @apply bg-slate-50 font-sans text-ink;
     -webkit-tap-highlight-color: transparent;
   }
 

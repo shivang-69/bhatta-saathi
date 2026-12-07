@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { DisplayModeProvider } from '../context/DisplayModeContext';
 import BottomNav from '../components/BottomNav';
 import WorkHubPage from '../pages/WorkHubPage';
@@ -107,5 +107,37 @@ describe('UI Polish: BottomNav, WorkHub, ProtectedRoute NoAccess, and AppShell H
     expect(screen.getByText('Shree Ram Bhatta')).toBeInTheDocument();
     expect(screen.getByText('मुंशी')).toBeInTheDocument();
     expect(screen.getByText('Supervisor')).toBeInTheDocument();
+  });
+
+  it('AppShell pins full-height sidebar, sticky header, scrollable main, and adds tooltips when collapsed', () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      activeKiln: { name: 'Shree Ram Bhatta' },
+      activeRole: 'owner',
+      user: { name: 'Bharat' },
+    });
+
+    const { container } = render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <AppShell />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    const shell = container.firstChild;
+    const aside = screen.getByLabelText('Sidebar Navigation');
+    const main = container.querySelector('main');
+    const header = container.querySelector('header');
+
+    expect(shell.className).toContain('lg:h-screen');
+    expect(shell.className).toContain('lg:overflow-hidden');
+    expect(aside.className).toContain('lg:h-full');
+    expect(aside.className).toContain('w-[250px]');
+    expect(header.className).toContain('sticky');
+    expect(main.className).toContain('lg:overflow-y-auto');
+
+    fireEvent.click(screen.getByRole('button', { name: /साइडबार छोटा करें/ }));
+    expect(aside.className).toContain('w-[80px]');
+    expect(aside.querySelector('a[href="/work"]')).toHaveAttribute('title', 'काम / Work');
   });
 });

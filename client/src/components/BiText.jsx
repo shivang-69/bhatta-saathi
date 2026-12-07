@@ -8,6 +8,7 @@ import { useDisplayMode } from '../context/DisplayModeContext';
  */
 export default function BiText({
   k,
+  values,
   layout = 'stack',
   className = '',
   hiClassName = 'text-base font-bold leading-tight',
@@ -16,8 +17,8 @@ export default function BiText({
   const { t } = useTranslation();
   const { mode } = useDisplayMode();
 
-  const hiText = t(k, { lng: 'hi' });
-  const enText = t(k, { lng: 'en' });
+  const hiText = t(k, { lng: 'hi', ...(values || {}) });
+  const enText = t(k, { lng: 'en', ...(values || {}) });
 
   if (mode === 'hi') {
     return <span className={`${hiClassName} ${className}`}>{hiText}</span>;

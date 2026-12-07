@@ -20,19 +20,38 @@ export default function StatCard({
   subKey,
   hintKey,
   compact = false,
+  loading = false,
+  error = false,
 }) {
+  const valueNode = loading ? (
+    <div
+      className="h-7 w-20 animate-pulse rounded-lg bg-black/10"
+      role="status"
+      aria-label="Loading"
+    />
+  ) : error ? (
+    <BiText
+      k="home.dataUnavailable"
+      layout="inline"
+      hiClassName="text-sm font-semibold text-muted"
+      enClassName="text-xs font-medium text-muted"
+    />
+  ) : (
+    <span className="text-2xl font-black tabular-nums leading-none">{value}</span>
+  );
+
   if (compact) {
     return (
       <div
-        className={`flex min-h-[96px] flex-col justify-between gap-1.5 rounded-2xl border p-3 ${
+        className={`flex min-h-[104px] flex-col justify-between gap-2 rounded-2xl border p-3.5 transition-shadow hover:shadow-sm ${
           TONE_CLASSES[tone] || TONE_CLASSES.green
         }`}
       >
         <div className="flex items-start justify-between gap-2">
           <BiText
             k={titleKey}
-            hiClassName="text-base font-extrabold leading-tight"
-            enClassName="text-[13px] font-semibold leading-tight"
+            hiClassName="text-sm font-extrabold leading-snug"
+            enClassName="text-xs font-semibold leading-tight opacity-85"
           />
           <div
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
@@ -42,9 +61,9 @@ export default function StatCard({
             <Icon className="h-4 w-4" />
           </div>
         </div>
-        <div className="flex items-end justify-between gap-2">
-          <div className="text-2xl font-black tabular-nums leading-none">{value}</div>
-          {hintKey && (
+        <div className="flex items-end justify-between gap-2 pt-1">
+          <div>{valueNode}</div>
+          {hintKey && !loading && (
             <BiText
               k={hintKey}
               layout="inline"
@@ -59,7 +78,7 @@ export default function StatCard({
 
   return (
     <div
-      className={`flex min-h-[92px] items-center justify-between gap-3 rounded-2xl border p-3.5 ${
+      className={`flex min-h-[96px] items-center justify-between gap-3 rounded-2xl border p-4 transition-shadow hover:shadow-sm ${
         TONE_CLASSES[tone] || TONE_CLASSES.green
       }`}
     >
@@ -75,7 +94,7 @@ export default function StatCard({
           <BiText
             k={titleKey}
             hiClassName="text-base font-extrabold leading-snug"
-            enClassName="text-[13px] font-semibold leading-tight"
+            enClassName="text-[13px] font-semibold leading-tight opacity-85"
           />
           {subKey && (
             <div className="mt-0.5">
@@ -90,9 +109,9 @@ export default function StatCard({
         </div>
       </div>
 
-      <div className="shrink-0 text-right">
-        <div className="text-2xl font-black tabular-nums">{value}</div>
-        {hintKey && (
+      <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+        <div>{valueNode}</div>
+        {hintKey && !loading && (
           <BiText
             k={hintKey}
             layout="inline"
