@@ -17,7 +17,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Bottom Navigation"
-      className="fixed bottom-0 left-0 right-0 z-30 border-t-2 border-slate-300 bg-white shadow-lg"
+      className="fixed bottom-0 left-0 right-0 z-30 border-t-2 border-slate-300 bg-white shadow-lg lg:hidden"
     >
       <div
         className={`mx-auto grid max-w-lg ${
