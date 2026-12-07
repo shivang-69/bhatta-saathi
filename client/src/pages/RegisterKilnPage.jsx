@@ -118,9 +118,9 @@ export default function RegisterKilnPage() {
   );
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-cream text-ink lg:grid lg:grid-cols-2">
-      {/* Desktop Left Panel (>=1024px) */}
-      <aside className="hidden bg-forest px-10 py-10 text-cream lg:flex lg:flex-col lg:justify-between xl:px-16 xl:py-12">
+    <div className="min-h-screen w-full overflow-x-hidden bg-cream text-ink lg:grid lg:h-screen lg:grid-cols-2 lg:overflow-hidden">
+      {/* Desktop Left Panel (>=1024px, fixed 100vh) */}
+      <aside className="hidden bg-forest px-10 py-10 text-cream lg:flex lg:h-full lg:flex-col lg:justify-between lg:overflow-hidden xl:px-16 xl:py-12">
         <div>
           <Logo variant="reversed" size={44} />
         </div>
@@ -158,8 +158,8 @@ export default function RegisterKilnPage() {
         <p className="text-xs text-cream/75">{t('auth.copyright')}</p>
       </aside>
 
-      {/* Right Panel (and stacked mobile/tablet layout <1024px) */}
-      <main className="flex min-h-screen flex-col justify-between bg-cream px-4 py-4 sm:px-8 sm:py-8 lg:px-12 lg:py-8">
+      {/* Right Panel (scrollable on desktop; stacked natural scroll <1024px) */}
+      <main className="flex min-h-screen flex-col justify-between bg-cream px-4 py-4 sm:px-8 sm:py-8 lg:h-full lg:min-h-0 lg:justify-start lg:overflow-y-auto lg:overflow-x-hidden lg:px-12 lg:py-0">
         {/* Mobile/Tablet compact header (<1024px) */}
         <header className="space-y-3 pb-4 lg:hidden">
           <div className="flex items-center justify-between gap-2">
@@ -182,11 +182,13 @@ export default function RegisterKilnPage() {
           </div>
         </header>
 
-        {/* Desktop top-right language pill (>=1024px) */}
-        <div className="hidden justify-end lg:flex">{languagePill}</div>
+        {/* Desktop sticky top-right language pill (>=1024px) */}
+        <div className="sticky top-0 z-10 hidden justify-end bg-cream/95 py-6 backdrop-blur-sm lg:flex">
+          {languagePill}
+        </div>
 
         {/* Centered Registration Card */}
-        <div className="my-auto flex w-full flex-col items-center py-2 sm:py-4">
+        <div className="my-auto flex w-full flex-col items-center py-2 sm:py-4 lg:pb-10">
           <div className="w-full max-w-[460px] rounded-lg24 border border-line bg-white p-6 shadow-card sm:p-9">
             <div className="mb-6">
               <BiText
