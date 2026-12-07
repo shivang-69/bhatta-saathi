@@ -149,41 +149,41 @@ export default function MittiEntryPage() {
   }
 
   return (
-    <div
-      className="relative min-h-full overflow-hidden rounded-2xl border border-[#D7DFD8] bg-[#F5F2E9] bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: `url(${kilnBg})` }}
-    >
-      {/* Light balanced overlay so loader, clay piles, brick stacks, and chimney stay recognizable */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#F5F2E9]/10 via-[#F5F2E9]/30 to-[#F5F2E9]/45"
-      />
-
-      <div className="relative z-10 space-y-5 p-4 sm:p-6">
-        {/* Page Header over Brick Kiln Background */}
-        <header className="flex items-center justify-between gap-3 pt-1 sm:pt-2 sm:pb-6">
-          <div className="inline-flex items-center gap-3.5 rounded-2xl border border-white bg-white/95 px-5 py-3 shadow-[0_8px_24px_rgba(31,27,22,0.12)] backdrop-blur-sm">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              aria-label={t('common.back')}
-              className="flex h-10 w-10 min-h-0 shrink-0 items-center justify-center rounded-xl border border-[#D7DFD8] bg-white text-ink hover:bg-cream"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-forest/15 text-forest">
-              <Tractor className="h-6 w-6" />
-            </div>
-            <div className="min-w-0">
-              <BiText
-                k="mitti.title"
-                className="block"
-                hiClassName="font-devanagari text-xl font-extrabold leading-tight text-ink sm:text-2xl"
-                enClassName="text-xs font-semibold text-muted sm:text-sm"
-              />
-            </div>
+    <div className="space-y-5 bg-[#F5F7F5]">
+      {/* Hero Banner ONLY — brick kiln photograph ends at the bottom of this banner */}
+      <header
+        data-testid="mitti-hero-banner"
+        className="relative flex min-h-[120px] items-center overflow-hidden rounded-[16px] border border-[#E5EAE6] bg-forest bg-cover bg-center px-4 py-4 shadow-sm sm:min-h-[180px] sm:px-6"
+        style={{ backgroundImage: `url(${kilnBg})` }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#104A31]/90 via-[#17633D]/50 to-transparent"
+        />
+        <div className="relative z-10 flex items-center gap-3.5">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label={t('common.back')}
+            className="flex h-10 w-10 min-h-0 shrink-0 items-center justify-center rounded-xl bg-white/95 text-ink shadow-sm hover:bg-white"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-100 text-forest shadow-sm">
+            <Tractor className="h-6 w-6" />
           </div>
-        </header>
+          <div className="min-w-0">
+            <BiText
+              k="mitti.title"
+              className="block"
+              hiClassName="font-devanagari text-xl font-extrabold leading-tight text-white drop-shadow-sm sm:text-2xl"
+              enClassName="text-xs font-semibold text-green-100 sm:text-sm"
+            />
+          </div>
+        </div>
+      </header>
+
+      <div className="space-y-5">
 
         {error && (
           <div

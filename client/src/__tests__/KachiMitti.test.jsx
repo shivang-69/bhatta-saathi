@@ -112,6 +112,11 @@ describe('KachiBulkEntryPage & MittiEntryPage', () => {
 
     await waitFor(() => expect(screen.getByText('East Field')).toBeInTheDocument());
 
+    // Hero banner carries the background image, while outer wrapper stays solid #F5F7F5
+    const heroBanner = screen.getByTestId('mitti-hero-banner');
+    expect(heroBanner.style.backgroundImage).toContain('kiln-mitti-bg');
+    expect(heroBanner.parentElement.style.backgroundImage).toBe('');
+
     fireEvent.click(screen.getByRole('button', { name: /Sand/ }));
     fireEvent.click(screen.getByRole('button', { name: /Truck/ }));
     fireEvent.click(screen.getByRole('button', { name: '3' }));
