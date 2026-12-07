@@ -11,11 +11,17 @@ coverage/
 
 # Environment files
 .env
+.env.*
 .env.local
 server/.env
 client/.env
+!.env.example
+!client/.env.example
+!server/.env.example
 
-# Logs & OS
+# Keys & Logs
+*.pem
+*.key
 *.log
 npm-debug.log*
 .DS_Store
