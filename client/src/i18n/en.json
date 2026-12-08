@@ -382,9 +382,11 @@
   },
   "kharaba": {
     "title": "Kharaba (Wastage)",
+    "heroTitle": "Kharaba (Wastage) Entry",
     "entriesTitle": "Kharaba List",
     "wastageToday": "Wastage today",
     "stage": "Stage",
+    "stageLabel": "Stage",
     "reason": "Reason",
     "savedSuccess": "Kharaba Entry Saved",
     "summaryTitle": "Kharaba Summary",

@@ -382,9 +382,11 @@
   },
   "kharaba": {
     "title": "खराबा एंट्री",
+    "heroTitle": "खराबा (नुकसान) एंट्री",
     "entriesTitle": "खराबा सूची",
     "wastageToday": "आज खराबा",
     "stage": "चरण (Stage)",
+    "stageLabel": "कार्य चरण",
     "reason": "कारण",
     "savedSuccess": "खराबा एंट्री सेव हो गई",
     "summaryTitle": "खराबा सारांश",

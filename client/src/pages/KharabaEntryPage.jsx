@@ -1,13 +1,26 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, CloudRain, Flame, Hammer, Layers, MoreHorizontal, CheckCircle2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  Boxes,
+  Calculator,
+  CalendarDays,
+  CheckCircle2,
+  CloudRain,
+  Flame,
+  Hammer,
+  Layers,
+  MessageSquare,
+  MoreHorizontal,
+  Save,
+} from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { formatIndianNumber } from '../utils/money';
 import BiText from '../components/BiText';
 import NumericKeypad from '../components/NumericKeypad';
 import ConfirmActionModal from '../components/ConfirmActionModal';
 import EmptyMasterHint from '../components/EmptyMasterHint';
+import kharabaBg from '../assets/kiln-kharaba-bg.jpg';
 
 const STAGES = [
   { value: 'pather', icon: Hammer },
@@ -36,7 +49,6 @@ function makeUuid() {
 
 export default function KharabaEntryPage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
 
   const [items, setItems] = useState([]);
   const [productItemId, setProductItemId] = useState('');
@@ -126,65 +138,120 @@ export default function KharabaEntryPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="flex min-h-[48px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <BiText k="kharaba.title" hiClassName="text-xl font-extrabold text-slate-900" enClassName="text-xs font-semibold text-slate-500" />
-      </div>
+      <header
+        data-testid="kharaba-hero-banner"
+        className="relative flex min-h-[150px] items-center overflow-hidden rounded-2xl border border-[#E5EAE6] bg-[#17633D] bg-cover bg-center px-4 py-4 shadow-sm sm:min-h-[180px] sm:px-6"
+        style={{ backgroundImage: `url(${kharabaBg})` }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#104A31]/95 via-[#17633D]/75 to-transparent"
+        />
+        <div className="relative z-10 flex items-center gap-3.5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#FFF6EC] text-[#A7472D] shadow-sm">
+            <Boxes className="h-6 w-6" />
+          </div>
+          <div className="min-w-0">
+            <BiText
+              k="kharaba.heroTitle"
+              className="block"
+              hiClassName="font-devanagari text-xl font-extrabold leading-tight text-white drop-shadow-sm sm:text-2xl"
+              enClassName="text-xs font-semibold text-green-100 sm:text-sm"
+            />
+          </div>
+        </div>
+      </header>
 
       {error && (
-        <div role="alert" className="rounded-xl border-2 border-red-600 bg-red-50 p-3 text-sm font-bold text-red-900">
+        <div role="alert" className="rounded-xl border border-[#BD4545] bg-[#FFF1F1] p-3 text-sm font-bold text-[#BD4545]">
           {error}
         </div>
       )}
 
-      <div className="space-y-3 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
+      <div className="space-y-5 rounded-2xl border border-[#E5EAE6] bg-white p-5 shadow-sm">
         <div>
-          <BiText k="kharaba.stage" layout="inline" />
-          <div className="mt-1.5 grid grid-cols-3 gap-2">
-            {STAGES.map(({ value, icon: Icon }) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setStage(value)}
-                className={`flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl border-2 p-2 ${
-                  stage === value ? 'border-red-600 bg-red-50 text-red-950' : 'border-slate-200 text-slate-700'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <BiText k={`kharaba.stages.${value}`} layout="inline" hiClassName="text-[11px] font-bold" enClassName="text-[9px]" />
-              </button>
-            ))}
+          <div className="mb-2.5 flex items-center gap-2">
+            <Layers className="h-4 w-4 text-[#17633D]" />
+            <BiText
+              k="kharaba.stageLabel"
+              layout="inline"
+              hiClassName="text-sm font-bold text-[#243129]"
+              enClassName="text-xs font-semibold text-[#68736C]"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
+            {STAGES.map(({ value, icon: Icon }) => {
+              const active = stage === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setStage(value)}
+                  className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-3 py-2.5 transition ${
+                    active
+                      ? 'border-[#BD4545] bg-[#FFF1F1] text-[#BD4545] shadow-sm'
+                      : 'border-[#E5EAE6] bg-white text-[#243129] hover:border-slate-300 hover:bg-[#F5F7F5]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <BiText
+                    k={`kharaba.stages.${value}`}
+                    layout="inline"
+                    hiClassName="text-xs font-bold sm:text-sm"
+                    enClassName="text-[11px] font-medium opacity-80"
+                  />
+                </button>
+              );
+            })}
           </div>
         </div>
 
         <div>
-          <BiText k="kharaba.reason" layout="inline" />
-          <div className="mt-1.5 grid grid-cols-3 gap-2">
-            {REASONS.map(({ value, icon: Icon }) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setReason(value)}
-                className={`flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl border-2 p-2 ${
-                  reason === value ? 'border-red-600 bg-red-50 text-red-950' : 'border-slate-200 text-slate-700'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <BiText k={`kharaba.reasons.${value}`} layout="inline" hiClassName="text-[11px] font-bold" enClassName="text-[9px]" />
-              </button>
-            ))}
+          <div className="mb-2.5 flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-[#BD4545]" />
+            <BiText
+              k="kharaba.reason"
+              layout="inline"
+              hiClassName="text-sm font-bold text-[#243129]"
+              enClassName="text-xs font-semibold text-[#68736C]"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
+            {REASONS.map(({ value, icon: Icon }) => {
+              const active = reason === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setReason(value)}
+                  className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-3 py-2.5 transition ${
+                    active
+                      ? 'border-[#BD4545] bg-[#FFF1F1] text-[#BD4545] shadow-sm'
+                      : 'border-[#E5EAE6] bg-white text-[#243129] hover:border-slate-300 hover:bg-[#F5F7F5]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <BiText
+                    k={`kharaba.reasons.${value}`}
+                    layout="inline"
+                    hiClassName="text-xs font-bold sm:text-sm"
+                    enClassName="text-[11px] font-medium opacity-80"
+                  />
+                </button>
+              );
+            })}
           </div>
         </div>
 
         <div>
-          <label className="mb-1 block">
-            <BiText k="pather.productItem" layout="inline" />
+          <label className="mb-2 flex items-center gap-2">
+            <Boxes className="h-4 w-4 text-[#17633D]" />
+            <BiText
+              k="pather.productItem"
+              layout="inline"
+              hiClassName="text-sm font-bold text-[#243129]"
+              enClassName="text-xs font-semibold text-[#68736C]"
+            />
           </label>
           {items.length === 0 ? (
             <EmptyMasterHint titleKey="pather.noItemsHint" addTo="/pather/masters" />
@@ -192,7 +259,7 @@ export default function KharabaEntryPage() {
             <select
               value={productItemId}
               onChange={(e) => setProductItemId(e.target.value)}
-              className="w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-base font-bold"
+              className="w-full rounded-xl border border-[#E5EAE6] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#243129] focus:border-[#17633D] focus:outline-none focus:ring-2 focus:ring-[#17633D]/20"
             >
               {items.map((it) => (
                 <option key={it.id} value={it.id}>
@@ -204,10 +271,18 @@ export default function KharabaEntryPage() {
         </div>
       </div>
 
-      <div className="space-y-3 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-center justify-between rounded-xl border-2 border-red-600 bg-red-50 px-4 py-3">
-          <BiText k="pather.quantity" layout="inline" />
-          <span className="text-3xl font-black tabular-nums text-red-950">
+      <div className="space-y-4 rounded-2xl border border-[#E5EAE6] bg-white p-5 shadow-sm">
+        <div className="flex items-center justify-between rounded-xl border border-[#BD4545] bg-[#FFF1F1] px-4 py-3">
+          <div className="flex items-center gap-2 text-[#BD4545]">
+            <Calculator className="h-4 w-4 shrink-0" />
+            <BiText
+              k="pather.quantity"
+              layout="inline"
+              hiClassName="text-sm font-bold text-[#BD4545]"
+              enClassName="text-xs font-medium text-[#BD4545]/80"
+            />
+          </div>
+          <span className="text-2xl font-extrabold tabular-nums text-[#BD4545] sm:text-3xl">
             {formatIndianNumber(qtyNum)}
           </span>
         </div>
@@ -217,28 +292,41 @@ export default function KharabaEntryPage() {
         />
       </div>
 
-      <div className="space-y-3 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
-        <input
-          type="date"
-          value={entryDate}
-          onChange={(e) => setEntryDate(e.target.value)}
-          className="w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-base font-bold"
-        />
-        <input
-          type="text"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder={t('labour.note')}
-          className="w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-base"
-        />
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-[#E5EAE6] bg-white p-5 shadow-sm sm:grid-cols-2">
+        <div>
+          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#243129]">
+            <CalendarDays className="h-4 w-4 text-[#17633D]" />
+            <BiText k="common.date" layout="inline" />
+          </label>
+          <input
+            type="date"
+            value={entryDate}
+            onChange={(e) => setEntryDate(e.target.value)}
+            className="w-full rounded-xl border border-[#E5EAE6] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#243129] focus:border-[#17633D] focus:outline-none focus:ring-2 focus:ring-[#17633D]/20"
+          />
+        </div>
+        <div>
+          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#243129]">
+            <MessageSquare className="h-4 w-4 text-[#68736C]" />
+            <BiText k="labour.note" layout="inline" />
+          </label>
+          <input
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={t('labour.note')}
+            className="w-full rounded-xl border border-[#E5EAE6] bg-white px-3.5 py-2.5 text-sm text-[#243129] focus:border-[#17633D] focus:outline-none focus:ring-2 focus:ring-[#17633D]/20"
+          />
+        </div>
       </div>
 
       <button
         type="button"
         disabled={!productItemId || qtyNum <= 0 || submitting}
         onClick={() => setConfirmOpen(true)}
-        className="flex min-h-[54px] w-full items-center justify-center rounded-xl bg-red-700 px-4 py-3 text-white shadow disabled:opacity-50"
+        className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-[#BD4545] px-4 py-3 text-white shadow-sm transition hover:bg-[#a63939] disabled:opacity-50"
       >
+        <Save className="h-5 w-5" />
         <BiText k="common.save" layout="inline" hiClassName="text-lg font-extrabold" enClassName="text-xs text-red-100" />
       </button>
 
