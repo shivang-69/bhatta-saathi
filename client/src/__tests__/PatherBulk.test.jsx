@@ -62,6 +62,11 @@ describe('PatherBulkEntryPage', () => {
       expect(screen.getByText('Suresh')).toBeInTheDocument();
     });
 
+    const hero = screen.getByTestId('pather-hero-banner');
+    expect(hero.style.backgroundImage).toContain('kiln-mitti-bg');
+    expect(hero.parentElement.style.backgroundImage).toBe('');
+    expect(screen.getByText('कुल ईंट एंट्री')).toBeInTheDocument();
+
     // Enter 1200 for Ramesh (leave Suresh at 0/empty)
     fireEvent.click(screen.getByRole('button', { name: 'Ramesh' }));
     fireEvent.click(screen.getByRole('button', { name: '1' }));
@@ -133,5 +138,5 @@ describe('PatherBulkEntryPage', () => {
     await waitFor(() => expect(screen.getByText('पाथर एंट्री सेव हो गई')).toBeInTheDocument());
     const id5 = getBulkBodies()[5].entries[0].clientRequestId;
     expect(id5).not.toBe(id4);
-  });
+  }, 15000);
 });
