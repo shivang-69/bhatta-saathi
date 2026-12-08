@@ -321,6 +321,7 @@
   },
   "kachi": {
     "title": "कच्ची भराई एंट्री",
+    "detailsHero": "कच्ची भराई विवरण",
     "entriesTitle": "कच्ची भराई सूची",
     "loadedToday": "आज भराई",
     "gher": "घेर / चेंबर",

@@ -1,4 +1,5 @@
 import BulkBrickSheet from '../components/BulkBrickSheet';
+import kachiBg from '../assets/kiln-kachi-bg.jpg';
 
 export default function KachiBulkEntryPage() {
   return (
@@ -8,6 +9,11 @@ export default function KachiBulkEntryPage() {
       locationResponseKey="ghers"
       locationFieldName="gherId"
       submitEndpoint="/kachi-bharayee/bulk"
+      heroBanner={{
+        titleKey: 'kachi.detailsHero',
+        image: kachiBg,
+      }}
+      twoColumnWorkers
       keys={{
         locationLabel: 'kachi.gher',
         noLocations: 'kachi.noGhers',
