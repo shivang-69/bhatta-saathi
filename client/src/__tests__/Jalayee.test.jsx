@@ -43,6 +43,11 @@ describe('JalayeeEntryPage & JalayeeReportsPage', () => {
 
     await waitFor(() => expect(screen.getByText('कोयला')).toBeInTheDocument());
 
+    const hero = screen.getByTestId('jalayee-hero-banner');
+    expect(hero.style.backgroundImage).toContain('kiln-jalai-bg');
+    expect(hero.parentElement.style.backgroundImage).toBe('');
+    expect(hero.querySelector('button')).toBeNull();
+
     expect(screen.getByPlaceholderText(/ईंधन खर्च/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '2' }));
