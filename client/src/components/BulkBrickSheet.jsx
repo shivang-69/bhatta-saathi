@@ -273,7 +273,7 @@ export default function BulkBrickSheet({
     <section className="space-y-4" data-unsaved={nonZeroRows.length > 0 ? 'true' : 'false'}>
       {heroBanner && (
         <header
-          data-testid="pather-hero-banner"
+          data-testid={heroBanner.testId || 'pather-hero-banner'}
           className="relative flex min-h-[150px] items-center overflow-hidden rounded-2xl border border-[#E5EAE6] bg-forest bg-cover bg-right px-4 py-4 shadow-sm sm:min-h-[180px] sm:bg-center sm:px-6"
           style={{ backgroundImage: `url(${heroBanner.image})` }}
         >
@@ -282,14 +282,16 @@ export default function BulkBrickSheet({
             className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#104A31]/95 via-[#17633D]/70 to-transparent"
           />
           <div className="relative z-10 flex items-center gap-3.5">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              aria-label={t('common.back')}
-              className="flex h-10 w-10 min-h-0 shrink-0 items-center justify-center rounded-xl bg-white/95 text-ink shadow-sm hover:bg-white"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
+            {heroBanner.showBackButton !== false && (
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                aria-label={t('common.back')}
+                className="flex h-10 w-10 min-h-0 shrink-0 items-center justify-center rounded-xl bg-white/95 text-ink shadow-sm hover:bg-white"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+            )}
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cream text-brick shadow-sm">
               <Boxes className="h-6 w-6" />
             </div>
