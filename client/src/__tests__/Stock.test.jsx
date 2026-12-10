@@ -52,13 +52,20 @@ describe('StockSummaryPage & StockAdjustPage', () => {
       return Promise.resolve({});
     });
 
-    render(
+    const { container } = render(
       <MemoryRouter>
         <DisplayModeProvider initialMode="bilingual">
           <StockSummaryPage />
         </DisplayModeProvider>
       </MemoryRouter>
     );
+
+    const hero = screen.getByTestId('stock-summary-hero-banner');
+    expect(hero).toBeInTheDocument();
+    expect(hero.style.backgroundImage).toContain('kiln-nikashi-bg');
+    expect(container.firstChild.style.backgroundImage).toBe('');
+    expect(screen.getAllByText('माल सारांश').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Stock Summary').length).toBeGreaterThanOrEqual(1);
 
     await waitFor(() => expect(screen.getByText('कच्ची ईंट')).toBeInTheDocument());
     expect(screen.getAllByText('-200').length).toBeGreaterThanOrEqual(1);
