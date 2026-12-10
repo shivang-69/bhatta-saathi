@@ -213,6 +213,7 @@
   },
   "labour": {
     "title": "Labour",
+    "heroTitle": "Labour Ledger",
     "add": "Add Labour",
     "edit": "Edit Labour",
     "searchPlaceholder": "Search name, mobile or village",
