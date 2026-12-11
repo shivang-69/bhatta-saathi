@@ -28,15 +28,17 @@ Enterprise brick-kiln management SaaS (`भट्ठा साथी` / Bhatta S
   - `bs_display_mode` cleared on logout so new sessions default to `bilingual`.
 - **UI Redesign (`ui-redesign` merged to `master`)**:
   - `LoginPage`, `RegisterKilnPage`, `AppShell`, `HomePage` dashboard, `WorkHubPage`, `MittiEntryPage`, `PatherBulkEntryPage`, `KachiBulkEntryPage`, `JalayeeEntryPage`, `NikashiBulkEntryPage`, `KharabaEntryPage`, `LabourListPage` (+ Give Advance modal), `PatherReportsPage`, `KachiMittiReportsPage`, `NikashiKharabaReportsPage`, `JalayeeReportsPage`, and `StockSummaryPage`.
-- **Export & Backup (`master`)**:
-  - Backend: `GET /api/v1/exports/csv` (`owner`/`accountant`), `GET /api/v1/backup/summary` & `GET /api/v1/backup/json` (`owner`-only), all behind `authenticate` (`mustChangePin` guard) and `scopeToKiln`, with `AuditLog` (`action: 'export'`) and `Cache-Control: no-store`.
-  - Frontend: `ExportPage` (`/exports`) and `BackupPage` (`/backup`) built with existing Tailwind tokens and `<BiText>`, linked from `SettingsPage`, responsive down to 360px.
+- **Step 7B — Hardened Export & Streaming ZIP Backup (`master`)**:
+  - Backend Exports: `GET /api/v1/exports/csv` (`owner`/`accountant`, behind `mustChangePin` guard) supporting 14 datasets (`labour`, `pather`, `kachi`, `nikashi`, `kharaba`, `jalayee`, `mitti`, `sales`, `sales-register`, `transactions`, `stock-ledger`, `stock-summary`, `party-ledger`, `parties-outstanding`), `BigInt` paise-to-rupees formatting (`server/src/utils/money.js`), totals rows, 366-day & row-count caps with bilingual errors, cursor streaming with abort cleanup, and `exportRateLimiter`.
+  - Backend Backup: `streamKilnBackupZip` (`server/src/services/backup.service.js`) + `GET /api/v1/backup/zip` (`owner`-only, DB-backed 3/hr rate limit via `AuditLog`, `Cache-Control: no-store`, cursor abort handling) producing a single ZIP with `manifest.json` (`schemaVersion`, `appVersion`, `kiln`, `createdAt`, `consistency: 'snapshot' | 'best-effort'`, `counts`, `sha256`) and 24 NDJSON collection files (including soft-deleted rows, stripping all user credentials/lockout/other-kiln data).
+  - CLI: `scripts/backup-cli.mjs` (`--kilnId` required, refuses output inside git repo, restrictive file permissions, prints SHA-256 & counts, never prints DB URI/secrets; `backups/` & `*.zip` ignored in `.gitignore`).
+  - Frontend: `ExportPage` (`/exports`) with all 14 datasets & bilingual cap errors, `BackupPage` (`/settings/backup`) with ZIP download, last backup timestamp, and `best-effort` note, plus `HomePage` 7-day backup reminder card for owners.
 
 ## What Is Next
-- Continue any remaining secondary UI screens (e.g., Party/Sales pages, Settings, or Master Setup pages) or restore-from-backup workflow if desired.
+- Continue any remaining secondary UI screens (e.g., Party/Sales pages, Settings, or Master Setup pages), XLSX export support, or restore-from-backup workflow if desired.
 
 ## Open Questions
-- When to merge `ui-redesign` into `master` and delete/archive `fix-7a-pin-gaps` if no longer needed.
+- Whether to delete/archive merged branches (`ui-redesign`, `fix-7a-pin-gaps`) on local/origin.
 
 ## Known Gaps
 - `POST /users` and `POST /auth/register` now reject trivial PINs (`PIN_TOO_WEAK`), so any external/manual test scripts using `1234` or `1111` must use non-trivial 4-digit PINs.

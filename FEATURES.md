@@ -59,5 +59,6 @@ All UI is bilingual (Hindi main + English sub). Mark [x] when done.
 - [ ] Daily WhatsApp report to owner
 - [ ] Voice entry (Hindi) with confirm screen, read-aloud button
 - [ ] Alerts: advance limit crossed, low stock, high wastage
+- [x] Data export & kiln backup *(14 CSV datasets with UTF-8 BOM, formula-injection escaping, BigInt paise-to-rupees totals, 366-day/row caps; streaming ZIP backup with manifest.json, SHA-256 checksums, snapshot/best-effort consistency, DB rate limit 3/hr, CLI `scripts/backup-cli.mjs`, and 7-day owner reminder; XLSX deferred)*
 - [ ] Preformatted printable documents / PDF reports
 - [ ] Optional data-entry assistance for kilns (later, as a service)

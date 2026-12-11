@@ -145,3 +145,7 @@ All money-impacting modules (Labour advances/payments/settlements, Production wa
 | **Purchase** | `kilnId`, `partyId`, `entryDate`, `itemName`, `quantity`, `unit`, `totalPaise`, `paidPaise`, `duePaise`, `createdBy`, soft-delete | Coal/material purchase |
 | **Transaction** | `kilnId`, `entryDate`, `sourceType`, `sourceId`, `direction`, `amountPaise`, `paymentMode`, `createdBy`, soft-delete | खाता / Common ledger |
 | **AuditLog** | `kilnId`, `actorId`, `action`, `entity`, `entityId`, `before`, `after`, `createdAt` | Append-only, redacted |
+
+## Export & Backup Contracts
+- **CSV Export (`GET /api/v1/exports/csv`)**: Owner & Accountant; cursor-streamed UTF-8 BOM CSV with formula-injection neutralization, `BigInt` paise-to-rupees formatting (`server/src/utils/money.js`), totals row, 366-day max range (`EXPORT_DATE_RANGE_EXCEEDED`), row cap (`EXPORT_ROW_LIMIT_EXCEEDED`), and rate limiting (`exportRateLimiter`). Datasets: `labour`, `pather`, `kachi`, `nikashi`, `kharaba`, `jalayee`, `mitti`, `sales`, `sales-register`, `transactions`, `stock-ledger`, `stock-summary`, `party-ledger`, `parties-outstanding`.
+- **ZIP Backup (`GET /api/v1/backup/zip` & `scripts/backup-cli.mjs`)**: Owner-only (`BACKUP_RATE_LIMIT`: 3/hr per kiln backed by `AuditLog` count); streams all 24 kiln-scoped collections (including soft-deleted rows) as NDJSON into a ZIP with `manifest.json` (`schemaVersion`, `appVersion`, `kiln`, `createdAt`, `consistency: 'snapshot' | 'best-effort'`, `counts`, `sha256`). Strips all credentials, lockout state, and cross-kiln info from `Users`.
