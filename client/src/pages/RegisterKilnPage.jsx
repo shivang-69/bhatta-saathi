@@ -81,7 +81,11 @@ export default function RegisterKilnPage() {
       setSuccess(true);
       navigate('/', { replace: true });
     } catch (err) {
-      setErrorState({ message: err.message || t('common.errorGeneric') });
+      if (err?.code === 'PIN_TOO_WEAK') {
+        setErrorState({ key: 'auth.errorPinTooWeak' });
+      } else {
+        setErrorState({ message: err.message || t('common.errorGeneric') });
+      }
     } finally {
       submittingRef.current = false;
       setSubmitting(false);

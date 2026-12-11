@@ -142,4 +142,24 @@ describe('RegisterKilnPage redesign', () => {
     resolveRegister({ user: { id: 'u1' } });
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true }));
   });
+
+  it('displays bilingual PIN_TOO_WEAK error when server rejects trivial PIN', async () => {
+    registerKilnMock.mockRejectedValueOnce(Object.assign(new Error('Weak'), { code: 'PIN_TOO_WEAK' }));
+
+    renderRegister('bilingual');
+    const form = screen.getByLabelText(/भट्टे का नाम/).closest('form');
+
+    fireEvent.change(screen.getByLabelText(/भट्टे का नाम/), { target: { value: 'Shiva Kiln' } });
+    fireEvent.change(screen.getByLabelText(/मालिक का नाम/), { target: { value: 'Shivang' } });
+    fireEvent.change(screen.getByLabelText(/मोबाइल नंबर/), { target: { value: '9876543210' } });
+    fireEvent.change(screen.getByLabelText(/4 अंकों का पिन/), { target: { value: '1234' } });
+
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent(/यह PIN बहुत आसान है/);
+      expect(alert).toHaveTextContent(/PIN is too weak/);
+    });
+  });
 });

@@ -68,7 +68,11 @@ export default function SettingsPage() {
       setStaffForm({ name: '', mobile: '', pin: '', role: 'munshi' });
       setMessage(t('settings.saved'));
     } catch (err) {
-      setError(err.message || t('common.errorGeneric'));
+      if (err?.code === 'PIN_TOO_WEAK') {
+        setError(`${t('auth.errorPinTooWeak', { lng: 'hi' })} / ${t('auth.errorPinTooWeak', { lng: 'en' })}`);
+      } else {
+        setError(err.message || t('common.errorGeneric'));
+      }
     }
   };
 
@@ -112,7 +116,11 @@ export default function SettingsPage() {
       setNewPin('');
       setMessage(t('settings.pinChanged'));
     } catch (err) {
-      setError(err.message || t('common.errorGeneric'));
+      if (err?.code === 'PIN_TOO_WEAK') {
+        setError(`${t('auth.errorPinTooWeak', { lng: 'hi' })} / ${t('auth.errorPinTooWeak', { lng: 'en' })}`);
+      } else {
+        setError(err.message || t('common.errorGeneric'));
+      }
     } finally {
       setChangingPin(false);
     }
