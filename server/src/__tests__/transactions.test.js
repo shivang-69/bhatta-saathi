@@ -28,7 +28,7 @@ describe('MongoDB Replica Set Transactions & Compensating Fallback', () => {
       kilnType: 'zigzag',
       ownerName: 'Owner R',
       mobile: '9890000001',
-      pin: '1111',
+      pin: '7913',
     });
     expect(reg.status).toBe(201);
     const token = reg.body.data.accessToken;
@@ -134,7 +134,7 @@ describe('MongoDB Replica Set Transactions & Compensating Fallback', () => {
       kilnType: 'zigzag',
       ownerName: 'Owner Retry',
       mobile: '9890000002',
-      pin: '1111',
+      pin: '7913',
     });
     expect(reg.status).toBe(201);
     const token = reg.body.data.accessToken;
@@ -229,7 +229,7 @@ describe('MongoDB Replica Set Transactions & Compensating Fallback', () => {
         kilnType: 'zigzag',
         ownerName: 'Owner Generic',
         mobile: '9890000099',
-        pin: '1111',
+        pin: '7913',
       })
     );
     expect(reg.status).toBe(201);

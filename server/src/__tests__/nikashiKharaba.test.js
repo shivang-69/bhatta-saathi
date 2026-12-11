@@ -1,4 +1,5 @@
 const request = require('supertest');
+const { User } = require('../models/User');
 const { createApp } = require('../app');
 const { NikashiEntry } = require('../models/NikashiEntry');
 const { KharabaEntry } = require('../models/KharabaEntry');
@@ -29,7 +30,7 @@ describe('Nikashi & Kharaba API', () => {
       kilnType: 'BTK',
       ownerName: 'Owner A',
       mobile: '9870000001',
-      pin: '1111',
+      pin: '7913',
     });
     ownerToken = regA.body.data.accessToken;
     ownerKilnId = regA.body.data.activeKiln.id;
@@ -37,25 +38,26 @@ describe('Nikashi & Kharaba API', () => {
     await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ name: 'Munshi 1', mobile: '9870000002', pin: '2222', role: 'munshi' });
+      .send({ name: 'Munshi 1', mobile: '9870000002', pin: '2468', role: 'munshi' });
     await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ name: 'Munshi 2', mobile: '9870000003', pin: '2222', role: 'munshi' });
+      .send({ name: 'Munshi 2', mobile: '9870000003', pin: '2468', role: 'munshi' });
     await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ name: 'Acc A', mobile: '9870000004', pin: '3333', role: 'accountant' });
+      .send({ name: 'Acc A', mobile: '9870000004', pin: '3691', role: 'accountant' });
 
     munshiToken = (
-      await request(app).post('/api/v1/auth/login').send({ mobile: '9870000002', pin: '2222' })
+      await request(app).post('/api/v1/auth/login').send({ mobile: '9870000002', pin: '2468' })
     ).body.data.accessToken;
     munshi2Token = (
-      await request(app).post('/api/v1/auth/login').send({ mobile: '9870000003', pin: '2222' })
+      await request(app).post('/api/v1/auth/login').send({ mobile: '9870000003', pin: '2468' })
     ).body.data.accessToken;
     accountantToken = (
-      await request(app).post('/api/v1/auth/login').send({ mobile: '9870000004', pin: '3333' })
+      await request(app).post('/api/v1/auth/login').send({ mobile: '9870000004', pin: '3691' })
     ).body.data.accessToken;
+    await User.updateMany({}, { $set: { mustChangePin: false } });
 
     otherOwnerToken = (
       await request(app).post('/api/v1/auth/register').send({
@@ -63,7 +65,7 @@ describe('Nikashi & Kharaba API', () => {
         kilnType: 'zigzag',
         ownerName: 'Owner B',
         mobile: '9880000001',
-        pin: '4444',
+        pin: '4682',
       })
     ).body.data.accessToken;
 

@@ -106,6 +106,10 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
   try {
     const { kilnName, kilnType, location, ownerName, mobile, pin, password, displayMode } = req.body;
 
+    if (isTrivialPin(pin)) {
+      throw new AppError('PIN is too weak; choose a less predictable 4-digit PIN', 400, 'PIN_TOO_WEAK');
+    }
+
     const existingUser = await User.findOne({ mobile });
     if (existingUser) {
       throw new AppError('Mobile number is already registered', 409, 'MOBILE_EXISTS');

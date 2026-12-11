@@ -1,4 +1,5 @@
 const request = require('supertest');
+const { User } = require('../models/User');
 const { createApp } = require('../app');
 const { Advance } = require('../models/Advance');
 const { Transaction } = require('../models/Transaction');
@@ -19,7 +20,7 @@ describe('Labour Module API', () => {
       kilnType: 'BTK',
       ownerName: 'Owner A',
       mobile: '9810000001',
-      pin: '1111',
+      pin: '7913',
     });
     ownerToken = regA.body.data.accessToken;
     ownerKilnId = regA.body.data.activeKiln.id;
@@ -27,29 +28,30 @@ describe('Labour Module API', () => {
     await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ name: 'Munshi A', mobile: '9810000002', pin: '2222', role: 'munshi' });
+      .send({ name: 'Munshi A', mobile: '9810000002', pin: '2468', role: 'munshi' });
 
     await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ name: 'Acc A', mobile: '9810000003', pin: '3333', role: 'accountant' });
+      .send({ name: 'Acc A', mobile: '9810000003', pin: '3691', role: 'accountant' });
 
     const mLogin = await request(app)
       .post('/api/v1/auth/login')
-      .send({ mobile: '9810000002', pin: '2222' });
+      .send({ mobile: '9810000002', pin: '2468' });
     munshiToken = mLogin.body.data.accessToken;
 
     const aLogin = await request(app)
       .post('/api/v1/auth/login')
-      .send({ mobile: '9810000003', pin: '3333' });
+      .send({ mobile: '9810000003', pin: '3691' });
     accountantToken = aLogin.body.data.accessToken;
+    await User.updateMany({}, { $set: { mustChangePin: false } });
 
     const regB = await request(app).post('/api/v1/auth/register').send({
       kilnName: 'Bhatta B',
       kilnType: 'zigzag',
       ownerName: 'Owner B',
       mobile: '9820000001',
-      pin: '4444',
+      pin: '4682',
     });
     otherOwnerToken = regB.body.data.accessToken;
   });

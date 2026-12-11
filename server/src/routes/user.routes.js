@@ -13,7 +13,7 @@ const { scopeToKiln } = require('../middleware/tenantScope');
 const { validate } = require('../middleware/validate');
 const { pinRateLimiter } = require('../middleware/rateLimit');
 const { createStaffSchema } = require('../validators/user.validator');
-const { generateSecurePin } = require('../utils/pin');
+const { generateSecurePin, isTrivialPin } = require('../utils/pin');
 
 const router = express.Router();
 
@@ -50,6 +50,10 @@ router.post('/', validate(createStaffSchema), async (req, res, next) => {
   try {
     const { name, mobile, pin, password, role } = req.body;
 
+    if (isTrivialPin(pin)) {
+      throw new AppError('PIN is too weak; choose a less predictable 4-digit PIN', 400, 'PIN_TOO_WEAK');
+    }
+
     let user = await User.findOne({ mobile });
     let createdNewUser = false;
 
@@ -61,6 +65,7 @@ router.post('/', validate(createStaffSchema), async (req, res, next) => {
         mobile,
         pinHash,
         passwordHash,
+        mustChangePin: true,
       });
       createdNewUser = true;
     } else {

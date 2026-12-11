@@ -1,4 +1,5 @@
 const request = require('supertest');
+const { User } = require('../models/User');
 const { createApp } = require('../app');
 const { KachiBharayeeEntry } = require('../models/KachiBharayeeEntry');
 const { MittiEntry } = require('../models/MittiEntry');
@@ -27,7 +28,7 @@ describe('Mitti & Kachi Bharayee API', () => {
       kilnType: 'BTK',
       ownerName: 'Owner A',
       mobile: '9850000001',
-      pin: '1111',
+      pin: '7913',
     });
     ownerToken = regA.body.data.accessToken;
     ownerKilnId = regA.body.data.activeKiln.id;
@@ -35,18 +36,19 @@ describe('Mitti & Kachi Bharayee API', () => {
     await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ name: 'Munshi 1', mobile: '9850000002', pin: '2222', role: 'munshi' });
+      .send({ name: 'Munshi 1', mobile: '9850000002', pin: '2468', role: 'munshi' });
     await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ name: 'Munshi 2', mobile: '9850000003', pin: '2222', role: 'munshi' });
+      .send({ name: 'Munshi 2', mobile: '9850000003', pin: '2468', role: 'munshi' });
 
     munshiToken = (
-      await request(app).post('/api/v1/auth/login').send({ mobile: '9850000002', pin: '2222' })
+      await request(app).post('/api/v1/auth/login').send({ mobile: '9850000002', pin: '2468' })
     ).body.data.accessToken;
     munshi2Token = (
-      await request(app).post('/api/v1/auth/login').send({ mobile: '9850000003', pin: '2222' })
+      await request(app).post('/api/v1/auth/login').send({ mobile: '9850000003', pin: '2468' })
     ).body.data.accessToken;
+    await User.updateMany({}, { $set: { mustChangePin: false } });
 
     otherOwnerToken = (
       await request(app).post('/api/v1/auth/register').send({
@@ -54,7 +56,7 @@ describe('Mitti & Kachi Bharayee API', () => {
         kilnType: 'zigzag',
         ownerName: 'Owner B',
         mobile: '9860000001',
-        pin: '4444',
+        pin: '4682',
       })
     ).body.data.accessToken;
 

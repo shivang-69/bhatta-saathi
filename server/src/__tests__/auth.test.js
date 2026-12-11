@@ -13,7 +13,7 @@ const baseOwner = {
   location: 'Meerut, UP',
   ownerName: 'Ramesh Sharma',
   mobile: '9876543210',
-  pin: '1234',
+  pin: '7913',
   password: 'secretPassword1',
 };
 
@@ -47,7 +47,7 @@ describe('Auth API', () => {
 
     const pinRes = await request(app)
       .post('/api/v1/auth/login')
-      .send({ mobile: baseOwner.mobile, pin: '1234' });
+      .send({ mobile: baseOwner.mobile, pin: '7913' });
     expect(pinRes.status).toBe(200);
     expect(pinRes.body.data.accessToken).toBeDefined();
 
@@ -77,7 +77,7 @@ describe('Auth API', () => {
     // Even correct PIN is blocked while locked
     const lockedRes = await request(app)
       .post('/api/v1/auth/login')
-      .send({ mobile: baseOwner.mobile, pin: '1234' });
+      .send({ mobile: baseOwner.mobile, pin: '7913' });
     expect(lockedRes.status).toBe(429);
     expect(lockedRes.body.error.code).toBe('ACCOUNT_LOCKED');
   });
@@ -108,7 +108,7 @@ describe('Auth API', () => {
     for (let i = 0; i < MAX_REFRESH_TOKENS + 3; i += 1) {
       await request(app)
         .post('/api/v1/auth/login')
-        .send({ mobile: baseOwner.mobile, pin: '1234' });
+        .send({ mobile: baseOwner.mobile, pin: '7913' });
     }
 
     const user = await User.findOne({ mobile: baseOwner.mobile }).select('+refreshTokens');
@@ -146,7 +146,7 @@ describe('Auth API', () => {
     const munshiCreate = await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ name: 'Munshi R', mobile: '9876543211', pin: '2580', role: 'munshi' });
+      .send({ name: 'Munshi R', mobile: '9876543211', pin: '2468', role: 'munshi' });
     const munshiId = munshiCreate.body.data.user.userId;
 
     await request(app)
@@ -164,7 +164,7 @@ describe('Auth API', () => {
 
     const munshiLogin = await request(app).post('/api/v1/auth/login').send({
       mobile: '9876543211',
-      pin: '2580',
+      pin: '2468',
     });
     const munshiToken = munshiLogin.body.data.accessToken;
     const munshiRefresh = munshiLogin.body.data.refreshToken;
@@ -189,7 +189,7 @@ describe('Auth API', () => {
     for (let i = 0; i < 5; i += 1) {
       await request(app).post('/api/v1/auth/login').send({ mobile: '9876543211', pin: '9999' });
     }
-    const lockedRes = await request(app).post('/api/v1/auth/login').send({ mobile: '9876543211', pin: '2580' });
+    const lockedRes = await request(app).post('/api/v1/auth/login').send({ mobile: '9876543211', pin: '2468' });
     expect(lockedRes.status).toBe(429);
 
     const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -213,7 +213,7 @@ describe('Auth API', () => {
     expect(JSON.stringify(audits)).not.toContain(newPin);
 
     expect(
-      (await request(app).post('/api/v1/auth/login').send({ mobile: '9876543211', pin: '2580' })).status
+      (await request(app).post('/api/v1/auth/login').send({ mobile: '9876543211', pin: '2468' })).status
     ).toBe(401);
     expect(
       (await request(app).post('/api/v1/auth/refresh').send({ refreshToken: munshiRefresh })).status
@@ -529,5 +529,59 @@ describe('Auth API', () => {
       .set('Idempotency-Key', 'same-key-change')
       .send({ currentPin: baseOwner.pin, newPin: '7531' });
     expect(c2.status).toBe(401);
+  });
+
+  test('POST /users sets mustChangePin=true on newly created staff user until change-pin succeeds', async () => {
+    const reg = await request(app).post('/api/v1/auth/register').send(baseOwner);
+    const ownerToken = reg.body.data.accessToken;
+
+    const createRes = await request(app)
+      .post('/api/v1/users')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'New Munshi', mobile: '9876543291', pin: '2468', role: 'munshi' });
+    expect(createRes.status).toBe(201);
+
+    const loginRes = await request(app).post('/api/v1/auth/login').send({ mobile: '9876543291', pin: '2468' });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.data.user.mustChangePin).toBe(true);
+
+    const blockedRes = await request(app)
+      .get('/api/v1/labour')
+      .set('Authorization', `Bearer ${loginRes.body.data.accessToken}`);
+    expect(blockedRes.status).toBe(403);
+    expect(blockedRes.body.error.code).toBe('MUST_CHANGE_PIN');
+
+    const changeRes = await request(app)
+      .post('/api/v1/auth/change-pin')
+      .set('Authorization', `Bearer ${loginRes.body.data.accessToken}`)
+      .send({ currentPin: '2468', newPin: '8642', refreshToken: loginRes.body.data.refreshToken });
+    expect(changeRes.status).toBe(200);
+
+    const okRes = await request(app)
+      .get('/api/v1/labour')
+      .set('Authorization', `Bearer ${loginRes.body.data.accessToken}`);
+    expect(okRes.status).toBe(200);
+  });
+
+  test('POST /auth/register and POST /users reject trivial PINs with PIN_TOO_WEAK', async () => {
+    for (const weakPin of ['0000', '1234', '4321', '1212', '2580', '0852']) {
+      const regWeak = await request(app)
+        .post('/api/v1/auth/register')
+        .send({ ...baseOwner, mobile: '9876543292', pin: weakPin });
+      expect(regWeak.status).toBe(400);
+      expect(regWeak.body.error.code).toBe('PIN_TOO_WEAK');
+    }
+
+    const reg = await request(app).post('/api/v1/auth/register').send(baseOwner);
+    const ownerToken = reg.body.data.accessToken;
+
+    for (const weakPin of ['1111', '2345', '3210', '2121', '1122', '2580']) {
+      const staffWeak = await request(app)
+        .post('/api/v1/users')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Weak Staff', mobile: '9876543293', pin: weakPin, role: 'munshi' });
+      expect(staffWeak.status).toBe(400);
+      expect(staffWeak.body.error.code).toBe('PIN_TOO_WEAK');
+    }
   });
 });

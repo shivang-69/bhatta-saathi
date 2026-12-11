@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const request = require('supertest');
+const { User } = require('../models/User');
 const { createApp } = require('../app');
 const { StockMovement } = require('../models/StockMovement');
 const { PatherEntry } = require('../models/PatherEntry');
@@ -18,7 +19,7 @@ async function setupKilnFixture(mobilePrefix = '97100000') {
     kilnType: 'BTK',
     ownerName: 'Owner S',
     mobile: `${mobilePrefix}01`,
-    pin: '1111',
+    pin: '7913',
   });
   const ownerToken = reg.body.data.accessToken;
   const kilnId = reg.body.data.activeKiln.id;
@@ -26,22 +27,23 @@ async function setupKilnFixture(mobilePrefix = '97100000') {
   const munshiReg = await request(app)
     .post('/api/v1/users')
     .set('Authorization', `Bearer ${ownerToken}`)
-    .send({ name: 'Munshi S', mobile: `${mobilePrefix}02`, pin: '2222', role: 'munshi' });
+    .send({ name: 'Munshi S', mobile: `${mobilePrefix}02`, pin: '2468', role: 'munshi' });
   const munshiLogin = await request(app).post('/api/v1/auth/login').send({
     mobile: `${mobilePrefix}02`,
-    pin: '2222',
+    pin: '2468',
   });
   const munshiToken = munshiLogin.body.data.accessToken;
 
   const accReg = await request(app)
     .post('/api/v1/users')
     .set('Authorization', `Bearer ${ownerToken}`)
-    .send({ name: 'Acc S', mobile: `${mobilePrefix}03`, pin: '3333', role: 'accountant' });
+    .send({ name: 'Acc S', mobile: `${mobilePrefix}03`, pin: '3691', role: 'accountant' });
   const accLogin = await request(app).post('/api/v1/auth/login').send({
     mobile: `${mobilePrefix}03`,
-    pin: '3333',
+    pin: '3691',
   });
   const accountantToken = accLogin.body.data.accessToken;
+  await User.updateMany({}, { $set: { mustChangePin: false } });
 
   const items = await ProductItem.find({ kilnId }).sort({ nameEn: 1 });
   const item1Id = items[0].id;

@@ -14,29 +14,37 @@ describe('Role-based Access Control', () => {
       kilnType: 'BTK',
       ownerName: 'Suresh',
       mobile: '9811111111',
-      pin: '1111',
+      pin: '7913',
     });
     ownerToken = reg.body.data.accessToken;
 
     await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ name: 'Mohan Munshi', mobile: '9822222222', pin: '2222', role: 'munshi' });
+      .send({ name: 'Mohan Munshi', mobile: '9822222222', pin: '2468', role: 'munshi' });
 
     await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ name: 'Anita Acc', mobile: '9833333333', pin: '3333', role: 'accountant' });
+      .send({ name: 'Anita Acc', mobile: '9833333333', pin: '3691', role: 'accountant' });
 
     const mLogin = await request(app)
       .post('/api/v1/auth/login')
-      .send({ mobile: '9822222222', pin: '2222' });
+      .send({ mobile: '9822222222', pin: '2468' });
     munshiToken = mLogin.body.data.accessToken;
+    await request(app)
+      .post('/api/v1/auth/change-pin')
+      .set('Authorization', `Bearer ${munshiToken}`)
+      .send({ currentPin: '2468', newPin: '8426', refreshToken: mLogin.body.data.refreshToken });
 
     const aLogin = await request(app)
       .post('/api/v1/auth/login')
-      .send({ mobile: '9833333333', pin: '3333' });
+      .send({ mobile: '9833333333', pin: '3691' });
     accountantToken = aLogin.body.data.accessToken;
+    await request(app)
+      .post('/api/v1/auth/change-pin')
+      .set('Authorization', `Bearer ${accountantToken}`)
+      .send({ currentPin: '3691', newPin: '9517', refreshToken: aLogin.body.data.refreshToken });
   });
 
   test('owner can list users, update kiln, and view audit logs', async () => {
@@ -64,7 +72,7 @@ describe('Role-based Access Control', () => {
     const addRes = await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${munshiToken}`)
-      .send({ name: 'Test', mobile: '9844444444', pin: '4444', role: 'munshi' });
+      .send({ name: 'Test', mobile: '9844444444', pin: '4682', role: 'munshi' });
     expect(addRes.status).toBe(403);
 
     const kilnRes = await request(app)
@@ -88,7 +96,7 @@ describe('Role-based Access Control', () => {
     const addRes = await request(app)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${accountantToken}`)
-      .send({ name: 'Test', mobile: '9855555555', pin: '5555', role: 'munshi' });
+      .send({ name: 'Test', mobile: '9855555555', pin: '5793', role: 'munshi' });
     expect(addRes.status).toBe(403);
 
     const kilnRes = await request(app)

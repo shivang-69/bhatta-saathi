@@ -31,14 +31,14 @@ describe('Multi-tenant Isolation', () => {
       kilnType: 'BTK',
       ownerName: 'Owner A',
       mobile: '9800000001',
-      pin: '1111',
+      pin: '7913',
     });
     const regB = await request(app).post('/api/v1/auth/register').send({
       kilnName: 'Kiln B',
       kilnType: 'zigzag',
       ownerName: 'Owner B',
       mobile: '9800000002',
-      pin: '2222',
+      pin: '2468',
     });
 
     const tokenA = regA.body.data.accessToken;
