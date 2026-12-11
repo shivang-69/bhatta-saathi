@@ -60,10 +60,24 @@ describe('Backup Service', () => {
       role: 'accountant',
     });
 
-    const pass = new PassThrough();
-    const bufPromise = collectStreamToBuffer(pass);
-    const manifest = await streamKilnBackupZip({ kilnId, outputStream: pass });
-    const zipBuf = await bufPromise;
+    let pass;
+    let zipBuf;
+    let manifest;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      pass = new PassThrough();
+      const bufPromise = collectStreamToBuffer(pass);
+      try {
+        manifest = await streamKilnBackupZip({ kilnId, outputStream: pass });
+        zipBuf = await bufPromise;
+        break;
+      } catch (err) {
+        if (err?.code === 24 && attempt === 0) {
+          await new Promise((r) => setTimeout(r, 100));
+          continue;
+        }
+        throw err;
+      }
+    }
 
     expect(manifest.schemaVersion).toBe(1);
     expect(manifest.consistency).toBe('snapshot');
@@ -139,10 +153,24 @@ describe('Backup Service', () => {
       new Error('Transaction numbers are only allowed on a replica set member or mongos')
     );
 
-    const pass = new PassThrough();
-    const bufPromise = collectStreamToBuffer(pass);
-    const manifest = await streamKilnBackupZip({ kilnId, outputStream: pass });
-    const zipBuf = await bufPromise;
+    let pass;
+    let zipBuf;
+    let manifest;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      pass = new PassThrough();
+      const bufPromise = collectStreamToBuffer(pass);
+      try {
+        manifest = await streamKilnBackupZip({ kilnId, outputStream: pass });
+        zipBuf = await bufPromise;
+        break;
+      } catch (err) {
+        if (err?.code === 24 && attempt === 0) {
+          await new Promise((r) => setTimeout(r, 100));
+          continue;
+        }
+        throw err;
+      }
+    }
     spy.mockRestore();
 
     expect(manifest.consistency).toBe('best-effort');

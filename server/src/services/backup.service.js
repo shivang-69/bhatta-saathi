@@ -208,7 +208,7 @@ async function streamCollectionEntry({
       // ignore close error
     }
     if (!pass.destroyed) {
-      pass.destroy(err);
+      pass.destroy();
     }
     throw err;
   }
