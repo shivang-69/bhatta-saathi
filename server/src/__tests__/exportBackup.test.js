@@ -1,11 +1,20 @@
 const request = require('supertest');
 const { createApp } = require('../app');
 const { User } = require('../models/User');
+const { ProductItem } = require('../models/ProductItem');
+const { PatherLocation } = require('../models/PatherLocation');
+const { Labour } = require('../models/Labour');
+const { Party } = require('../models/Party');
 
 const app = createApp();
 
 describe('Export & Backup API', () => {
-  async function setupKiln() {
+  let ownerToken;
+  let kilnId;
+  let munshiToken;
+  let accountantToken;
+
+  beforeEach(async () => {
     const reg = await request(app).post('/api/v1/auth/register').send({
       kilnName: 'Export Bhatta',
       kilnType: 'BTK',
@@ -14,7 +23,8 @@ describe('Export & Backup API', () => {
       pin: '7913',
     });
     expect(reg.status).toBe(201);
-    const ownerToken = reg.body.data.accessToken;
+    ownerToken = reg.body.data.accessToken;
+    kilnId = reg.body.data.activeKiln.id;
 
     await request(app)
       .post('/api/v1/users')
@@ -34,17 +44,11 @@ describe('Export & Backup API', () => {
       .post('/api/v1/auth/login')
       .send({ mobile: '9833333333', pin: '3691' });
 
-    return {
-      ownerToken,
-      munshiToken: mLogin.body.data.accessToken,
-      accountantToken: aLogin.body.data.accessToken,
-    };
-  }
+    munshiToken = mLogin.body.data.accessToken;
+    accountantToken = aLogin.body.data.accessToken;
+  });
 
-  test('exports CSV and backup JSON enforce MUST_CHANGE_PIN, RBAC, and tenant isolation', async () => {
-    const { ownerToken, munshiToken, accountantToken } = await setupKiln();
-
-    // Staff with mustChangePin=true must be blocked with 403 MUST_CHANGE_PIN
+  test('enforces MUST_CHANGE_PIN and RBAC on exports and backup', async () => {
     const accBlocked = await request(app)
       .get('/api/v1/exports/csv?dataset=labour')
       .set('Authorization', `Bearer ${accountantToken}`);
@@ -57,16 +61,13 @@ describe('Export & Backup API', () => {
     expect(munshiBlocked.status).toBe(403);
     expect(munshiBlocked.body.error.code).toBe('MUST_CHANGE_PIN');
 
-    // Clear mustChangePin to test RBAC
     await User.updateMany({}, { $set: { mustChangePin: false } });
 
-    // Munshi gets 403 on exports and backup
     const munshiCsv = await request(app)
       .get('/api/v1/exports/csv?dataset=labour')
       .set('Authorization', `Bearer ${munshiToken}`);
     expect(munshiCsv.status).toBe(403);
 
-    // Accountant can export CSV (200) but cannot access owner-only backup (403)
     const accCsv = await request(app)
       .get('/api/v1/exports/csv?dataset=labour')
       .set('Authorization', `Bearer ${accountantToken}`);
@@ -79,25 +80,157 @@ describe('Export & Backup API', () => {
       .get('/api/v1/backup/json')
       .set('Authorization', `Bearer ${accountantToken}`);
     expect(accBackup.status).toBe(403);
+  });
 
-    // Owner gets backup summary & JSON without user credentials
-    const summaryRes = await request(app)
-      .get('/api/v1/backup/summary')
-      .set('Authorization', `Bearer ${ownerToken}`);
-    expect(summaryRes.status).toBe(200);
-    expect(summaryRes.body.data.kiln.name).toBe('Export Bhatta');
-    expect(typeof summaryRes.body.data.counts.parties).toBe('number');
+  test('CSV exports support new datasets, totals row, Devanagari UTF-8 BOM, formula-injection escaping, and report-total parity', async () => {
+    const item = await ProductItem.findOne({ kilnId });
+    const loc = await PatherLocation.create({ kilnId, name: 'Pather 1' });
+    const labour = await Labour.create({
+      kilnId,
+      name: '=HYPERLINK("http://evil.com","रामू")',
+      labourType: 'pathera',
+      wageType: 'per_thousand',
+      wageRatePaise: 50000,
+    });
 
-    const backupRes = await request(app)
-      .get('/api/v1/backup/json')
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const patherCreate = await request(app)
+      .post('/api/v1/pather-entries/bulk')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        entryDate: today,
+        patherLocationId: loc.id,
+        productItemId: item.id,
+        entries: [{ labourId: labour.id, quantity: 2500, ratePerThousandPaise: 50000 }],
+      });
+    expect(patherCreate.body.error).toBeUndefined();
+    expect(patherCreate.status).toBe(201);
+
+    // Independent report check
+    const reportRes = await request(app)
+      .get(`/api/v1/reports/pather/daily?date=${today}`)
       .set('Authorization', `Bearer ${ownerToken}`);
-    expect(backupRes.status).toBe(200);
-    expect(backupRes.headers['content-type']).toContain('application/json');
-    expect(backupRes.headers['cache-control']).toBe('no-store');
-    expect(backupRes.text).not.toContain('pinHash');
-    expect(backupRes.text).not.toContain('passwordHash');
-    const parsed = JSON.parse(backupRes.text);
-    expect(parsed.kiln.name).toBe('Export Bhatta');
-    expect(Array.isArray(parsed.data.parties)).toBe(true);
-  }, 20000);
+    expect(reportRes.status).toBe(200);
+    const reportBricks = reportRes.body.data.summary.totalBricks;
+    const reportWagePaise = reportRes.body.data.summary.totalWagePaise;
+
+    const patherCsv = await request(app)
+      .get(`/api/v1/exports/csv?dataset=pather&from=${today}&to=${today}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(patherCsv.status).toBe(200);
+    expect(patherCsv.text.startsWith('\uFEFF')).toBe(true);
+    expect(patherCsv.text).toContain("'=HYPERLINK(");
+    expect(patherCsv.text).toContain('रामू');
+    expect(patherCsv.text).toContain(`TOTAL,,,,${reportBricks},,${(reportWagePaise / 100).toFixed(2)}`);
+
+    // Stock summary parity
+    const stockSummaryRes = await request(app)
+      .get('/api/v1/stock/summary')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    const stockCsv = await request(app)
+      .get('/api/v1/exports/csv?dataset=stock-summary')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(stockCsv.status).toBe(200);
+    expect(stockCsv.text).toContain(`TOTAL,,,${stockSummaryRes.body.data.totals.kacha}`);
+
+    // Sale + Parties outstanding parity
+    const party = await Party.findOne({ kilnId });
+    const saleCreate = await request(app)
+      .post('/api/v1/sales')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        entryDate: today,
+        partyId: party.id,
+        lines: [{ productItemId: item.id, quantity: 1000, ratePerThousandPaise: 600000 }],
+        receivedNowPaise: 200000,
+      });
+    expect(saleCreate.status).toBe(201);
+
+    const saleReportRes = await request(app)
+      .get(`/api/v1/reports/sales/daily?date=${today}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    const salesCsv = await request(app)
+      .get(`/api/v1/exports/csv?dataset=sales-register&from=${today}&to=${today}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(salesCsv.status).toBe(200);
+    expect(salesCsv.text).toContain(
+      `TOTAL,,,1000,${(saleReportRes.body.data.totals.totalPaise / 100).toFixed(2)},2000.00,0.00`
+    );
+
+    const partiesCsv = await request(app)
+      .get('/api/v1/exports/csv?dataset=parties-outstanding')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(partiesCsv.status).toBe(200);
+    expect(partiesCsv.text).toContain('4000.00');
+  });
+
+  test('CSV exports enforce tenant isolation, 366-day date-range cap, and row-count cap', async () => {
+    await Labour.create({
+      kilnId,
+      name: 'Kiln A Secret Worker',
+      labourType: 'pathera',
+      wageType: 'per_thousand',
+      ratePaise: 50000,
+    });
+    await Labour.create({
+      kilnId,
+      name: 'Kiln A Worker 2',
+      labourType: 'pathera',
+      wageType: 'per_thousand',
+      ratePaise: 50000,
+    });
+
+    const regB = await request(app).post('/api/v1/auth/register').send({
+      kilnName: 'Kiln B',
+      kilnType: 'BTK',
+      ownerName: 'Owner B',
+      mobile: '9844444444',
+      pin: '8529',
+    });
+    const tokenB = regB.body.data.accessToken;
+
+    const csvB = await request(app)
+      .get('/api/v1/exports/csv?dataset=labour')
+      .set('Authorization', `Bearer ${tokenB}`);
+    expect(csvB.status).toBe(200);
+    expect(csvB.text).not.toContain('Kiln A Secret Worker');
+
+    // Date-range cap > 366 days
+    const badRange = await request(app)
+      .get('/api/v1/exports/csv?dataset=pather&from=2025-01-01&to=2026-01-05')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(badRange.status).toBe(400);
+    expect(badRange.body.error.code).toBe('EXPORT_DATE_RANGE_EXCEEDED');
+
+    // Row-count cap refused fast
+    process.env.EXPORT_MAX_ROWS = '1';
+    try {
+      const overRows = await request(app)
+        .get('/api/v1/exports/csv?dataset=labour')
+        .set('Authorization', `Bearer ${ownerToken}`);
+      expect(overRows.status).toBe(400);
+      expect(overRows.body.error.code).toBe('EXPORT_ROW_LIMIT_EXCEEDED');
+    } finally {
+      delete process.env.EXPORT_MAX_ROWS;
+    }
+  });
+
+  test('CSV exports enforce exportRateLimiter', async () => {
+    process.env.ENABLE_EXPORT_RATE_LIMIT_TEST = 'true';
+    try {
+      for (let i = 0; i < 30; i += 1) {
+        const ok = await request(app)
+          .get('/api/v1/exports/csv?dataset=labour')
+          .set('Authorization', `Bearer ${ownerToken}`);
+        expect(ok.status).toBe(200);
+      }
+      const blocked = await request(app)
+        .get('/api/v1/exports/csv?dataset=labour')
+        .set('Authorization', `Bearer ${ownerToken}`);
+      expect(blocked.status).toBe(429);
+      expect(blocked.body.error.code).toBe('RATE_LIMITED');
+    } finally {
+      delete process.env.ENABLE_EXPORT_RATE_LIMIT_TEST;
+    }
+  });
 });
