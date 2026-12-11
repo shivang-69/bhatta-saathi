@@ -9,6 +9,7 @@ const AUDIT_ACTIONS = [
   'logout',
   'role_change',
   'lockout',
+  'export',
 ];
 
 const auditLogSchema = new mongoose.Schema(

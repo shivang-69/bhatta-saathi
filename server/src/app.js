@@ -27,6 +27,7 @@ const fuelTypeRoutes = require('./routes/fuelType.routes');
 const jalayeeRoutes = require('./routes/jalayee.routes');
 const jalayeeReportRoutes = require('./routes/jalayeeReport.routes');
 const stockRoutes = require('./routes/stock.routes');
+const exportBackupRoutes = require('./routes/exportBackup.routes');
 const partyRoutes = require('./routes/party.routes');
 const saleRoutes = require('./routes/sale.routes');
 const partyPaymentRoutes = require('./routes/partyPayment.routes');
@@ -84,6 +85,7 @@ function createApp() {
   app.use('/api/v1/sales', saleRoutes);
   app.use('/api/v1/party-payments', partyPaymentRoutes);
   app.use('/api/v1/reports', saleReportRoutes);
+  app.use('/api/v1', exportBackupRoutes);
 
   app.use((req, res) => {
     res.status(404).json({
