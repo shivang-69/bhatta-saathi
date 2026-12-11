@@ -50,6 +50,19 @@ async function authenticate(req, res, next) {
     req.membership = membership;
     req.kilnId = membership.kilnId;
     req.role = membership.role;
+
+    if (user.mustChangePin) {
+      const normalizedPath = `${req.baseUrl || ''}${req.path || ''}`.replace(/\/+$/, '');
+      const isAllowed =
+        (req.method === 'POST' && normalizedPath === '/api/v1/auth/change-pin') ||
+        (req.method === 'GET' && normalizedPath === '/api/v1/auth/me') ||
+        (req.method === 'POST' && normalizedPath === '/api/v1/auth/logout') ||
+        (req.method === 'POST' && normalizedPath === '/api/v1/auth/refresh');
+      if (!isAllowed) {
+        throw new AppError('You must change your PIN before continuing', 403, 'MUST_CHANGE_PIN');
+      }
+    }
+
     return next();
   } catch (err) {
     return next(err);

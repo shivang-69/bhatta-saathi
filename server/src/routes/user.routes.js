@@ -13,27 +13,11 @@ const { scopeToKiln } = require('../middleware/tenantScope');
 const { validate } = require('../middleware/validate');
 const { pinRateLimiter } = require('../middleware/rateLimit');
 const { createStaffSchema } = require('../validators/user.validator');
+const { generateSecurePin } = require('../utils/pin');
 
 const router = express.Router();
 
 router.use(authenticate, scopeToKiln, requireRole('owner'));
-
-function isTrivialPin(pin) {
-  if (/^(\d)\1{3}$/.test(pin)) return true; // 0000, 1111, etc.
-  if (/^(\d{2})\1$/.test(pin)) return true; // 1212, 0101, etc.
-  const digits = pin.split('').map(Number);
-  const inc = digits.every((d, i) => i === 0 || d === digits[i - 1] + 1);
-  const dec = digits.every((d, i) => i === 0 || d === digits[i - 1] - 1);
-  return inc || dec;
-}
-
-function generateSecurePin() {
-  let pin;
-  do {
-    pin = String(crypto.randomInt(0, 10000)).padStart(4, '0');
-  } while (isTrivialPin(pin));
-  return pin;
-}
 
 router.get('/', async (req, res, next) => {
   try {
@@ -178,6 +162,7 @@ router.post('/:id/reset-pin', pinRateLimiter, async (req, res, next) => {
       }
 
       targetUser.pinHash = newPinHash;
+      targetUser.mustChangePin = true;
       targetUser.failedLoginAttempts = 0;
       targetUser.lockoutLevel = 0;
       targetUser.lockedUntil = null;

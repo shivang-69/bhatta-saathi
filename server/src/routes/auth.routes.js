@@ -25,6 +25,7 @@ const { validate } = require('../middleware/validate');
 const { authRateLimiter, pinRateLimiter } = require('../middleware/rateLimit');
 const { authenticate } = require('../middleware/auth');
 const { runAtomic } = require('../services/ledger.service');
+const { isTrivialPin } = require('../utils/pin');
 const {
   registerSchema,
   loginSchema,
@@ -59,6 +60,7 @@ function sanitizeUser(user) {
     name: user.name,
     mobile: user.mobile,
     displayMode: user.displayMode,
+    mustChangePin: Boolean(user.mustChangePin),
   };
 }
 
@@ -540,6 +542,14 @@ router.post('/change-pin', authenticate, pinRateLimiter, validate(changePinSchem
       throw new AppError('Invalid current PIN', 401, 'INVALID_CREDENTIALS');
     }
 
+    if (newPin === currentPin) {
+      throw new AppError('New PIN must differ from current PIN', 400, 'PIN_SAME_AS_OLD');
+    }
+
+    if (isTrivialPin(newPin)) {
+      throw new AppError('PIN is too weak; choose a less predictable 4-digit PIN', 400, 'PIN_TOO_WEAK');
+    }
+
     const newPinHash = await hashPin(newPin);
     const keepTokenHash = refreshToken ? hashToken(refreshToken) : null;
 
@@ -547,6 +557,7 @@ router.post('/change-pin', authenticate, pinRateLimiter, validate(changePinSchem
       const opts = session ? { session } : {};
       const freshUser = await User.findById(user._id).select('+pinHash +refreshTokens').session(session || null);
       freshUser.pinHash = newPinHash;
+      freshUser.mustChangePin = false;
       freshUser.failedLoginAttempts = 0;
       freshUser.lockoutLevel = 0;
       freshUser.lockedUntil = null;

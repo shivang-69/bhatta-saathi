@@ -3,6 +3,7 @@ const { createApp } = require('../app');
 const { User, MAX_REFRESH_TOKENS } = require('../models/User');
 const { Membership } = require('../models/Membership');
 const { AuditLog } = require('../models/AuditLog');
+const { isTrivialPin, generateSecurePin } = require('../utils/pin');
 
 const app = createApp();
 
@@ -345,5 +346,188 @@ describe('Auth API', () => {
       .send({ currentPin: baseOwner.pin, newPin: '7531' });
     expect(whileLocked.status).toBe(429);
     expect(whileLocked.body.error.code).toBe('ACCOUNT_LOCKED');
+  });
+
+  test('mustChangePin blocks other endpoints for munshi until change-pin succeeds, allows me/refresh/logout, and survives double reset', async () => {
+    const reg = await request(app).post('/api/v1/auth/register').send(baseOwner);
+    const ownerToken = reg.body.data.accessToken;
+
+    const m = await request(app)
+      .post('/api/v1/users')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Munshi Flag', mobile: '9876543277', pin: '2468', role: 'munshi' });
+    const munshiId = m.body.data.user.userId;
+
+    const reset1 = await request(app)
+      .post(`/api/v1/users/${munshiId}/reset-pin`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(reset1.status).toBe(200);
+    const tempPin1 = reset1.body.data.pin;
+
+    const loginRes = await request(app).post('/api/v1/auth/login').send({ mobile: '9876543277', pin: tempPin1 });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.data.user.mustChangePin).toBe(true);
+    const munshiToken = loginRes.body.data.accessToken;
+    const munshiRefresh = loginRes.body.data.refreshToken;
+
+    const meRes = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${munshiToken}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.data.user.mustChangePin).toBe(true);
+
+    const refreshRes = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: munshiRefresh });
+    expect(refreshRes.status).toBe(200);
+
+    const patherBlocked = await request(app)
+      .post('/api/v1/pather-entries/bulk')
+      .set('Authorization', `Bearer ${munshiToken}`)
+      .send({});
+    expect(patherBlocked.status).toBe(403);
+    expect(patherBlocked.body.error.code).toBe('MUST_CHANGE_PIN');
+
+    const advanceBlocked = await request(app)
+      .post('/api/v1/advances')
+      .set('Authorization', `Bearer ${munshiToken}`)
+      .send({});
+    expect(advanceBlocked.status).toBe(403);
+    expect(advanceBlocked.body.error.code).toBe('MUST_CHANGE_PIN');
+
+    const labourBlocked = await request(app)
+      .get('/api/v1/labour')
+      .set('Authorization', `Bearer ${munshiToken}`);
+    expect(labourBlocked.status).toBe(403);
+    expect(labourBlocked.body.error.code).toBe('MUST_CHANGE_PIN');
+
+    const changeRes = await request(app)
+      .post('/api/v1/auth/change-pin')
+      .set('Authorization', `Bearer ${munshiToken}`)
+      .send({ currentPin: tempPin1, newPin: '7531', refreshToken: munshiRefresh });
+    expect(changeRes.status).toBe(200);
+
+    const meAfter = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${munshiToken}`);
+    expect(meAfter.status).toBe(200);
+    expect(meAfter.body.data.user.mustChangePin).toBe(false);
+
+    const labourOk = await request(app).get('/api/v1/labour').set('Authorization', `Bearer ${munshiToken}`);
+    expect(labourOk.status).toBe(200);
+
+    // Owner resetting a second time sets mustChangePin back to true and blocks immediately
+    const reset2 = await request(app)
+      .post(`/api/v1/users/${munshiId}/reset-pin`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(reset2.status).toBe(200);
+    const tempPin2 = reset2.body.data.pin;
+
+    const login2 = await request(app).post('/api/v1/auth/login').send({ mobile: '9876543277', pin: tempPin2 });
+    expect(login2.status).toBe(200);
+    expect(login2.body.data.user.mustChangePin).toBe(true);
+
+    const labourBlockedAgain = await request(app)
+      .get('/api/v1/labour')
+      .set('Authorization', `Bearer ${login2.body.data.accessToken}`);
+    expect(labourBlockedAgain.status).toBe(403);
+    expect(labourBlockedAgain.body.error.code).toBe('MUST_CHANGE_PIN');
+
+    const logoutAllowed = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Authorization', `Bearer ${login2.body.data.accessToken}`)
+      .send({ refreshToken: login2.body.data.refreshToken });
+    expect(logoutAllowed.status).toBe(200);
+  });
+
+  test('POST /auth/change-pin rejects PIN_SAME_AS_OLD, rejects each trivial PIN class (PIN_TOO_WEAK), accepts normal PIN, and omits PIN from logs on failing calls', async () => {
+    const reg = await request(app).post('/api/v1/auth/register').send({ ...baseOwner, pin: '7913' });
+    const token = reg.body.data.accessToken;
+    const kilnId = reg.body.data.activeKiln.id;
+
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const sameRes = await request(app)
+      .post('/api/v1/auth/change-pin')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPin: '7913', newPin: '7913' });
+    expect(sameRes.status).toBe(400);
+    expect(sameRes.body.error.code).toBe('PIN_SAME_AS_OLD');
+
+    const trivialSamples = ['0000', '1111', '1234', '2345', '4321', '3210', '1212', '2121', '1122', '2580', '0852'];
+    for (const weakPin of trivialSamples) {
+      const weakRes = await request(app)
+        .post('/api/v1/auth/change-pin')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ currentPin: '7913', newPin: weakPin });
+      expect(weakRes.status).toBe(400);
+      expect(weakRes.body.error.code).toBe('PIN_TOO_WEAK');
+    }
+
+    const failWrong = await request(app)
+      .post('/api/v1/auth/change-pin')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPin: '9191', newPin: '7531' });
+    expect(failWrong.status).toBe(401);
+
+    const okRes = await request(app)
+      .post('/api/v1/auth/change-pin')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPin: '7913', newPin: '7531' });
+    expect(okRes.status).toBe(200);
+
+    const loggedText = [...logSpy.mock.calls, ...errSpy.mock.calls].flat().join(' ');
+    expect(loggedText).not.toContain('7531');
+    expect(loggedText).not.toContain('9191');
+    logSpy.mockRestore();
+    errSpy.mockRestore();
+
+    const audits = await AuditLog.find({ kilnId, entity: 'User' }).lean();
+    expect(JSON.stringify(audits)).not.toContain('7531');
+    expect(JSON.stringify(audits)).not.toContain('9191');
+  });
+
+  test('generateSecurePin never returns a trivial PIN across 500 runs', () => {
+    for (let i = 0; i < 500; i += 1) {
+      const pin = generateSecurePin();
+      expect(pin).toMatch(/^\d{4}$/);
+      expect(isTrivialPin(pin)).toBe(false);
+    }
+  });
+
+  test('reset-pin and change-pin are not behind idempotency or response caching', async () => {
+    const reg = await request(app).post('/api/v1/auth/register').send(baseOwner);
+    const ownerToken = reg.body.data.accessToken;
+
+    const m = await request(app)
+      .post('/api/v1/users')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'NoCache Munshi', mobile: '9876543288', pin: '2468', role: 'munshi' });
+    const mId = m.body.data.user.userId;
+
+    const r1 = await request(app)
+      .post(`/api/v1/users/${mId}/reset-pin`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .set('Idempotency-Key', 'same-key-reset');
+    expect(r1.status).toBe(200);
+    expect(r1.headers['cache-control']).toBe('no-store');
+
+    const r2 = await request(app)
+      .post(`/api/v1/users/${mId}/reset-pin`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .set('Idempotency-Key', 'same-key-reset');
+    expect(r2.status).toBe(200);
+    expect(r2.headers['cache-control']).toBe('no-store');
+
+    const c1 = await request(app)
+      .post('/api/v1/auth/change-pin')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .set('Idempotency-Key', 'same-key-change')
+      .send({ currentPin: baseOwner.pin, newPin: '7531' });
+    expect(c1.status).toBe(200);
+    expect(c1.headers['cache-control']).toBe('no-store');
+
+    // Replaying with same Idempotency-Key must NOT return cached 200; currentPin is now invalid (401)
+    const c2 = await request(app)
+      .post('/api/v1/auth/change-pin')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .set('Idempotency-Key', 'same-key-change')
+      .send({ currentPin: baseOwner.pin, newPin: '7531' });
+    expect(c2.status).toBe(401);
   });
 });

@@ -56,6 +56,10 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    mustChangePin: {
+      type: Boolean,
+      default: false,
+    },
     refreshTokens: {
       type: [refreshTokenSubSchema],
       default: [],
