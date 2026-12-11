@@ -73,6 +73,9 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!res.ok) {
+    if (data?.error?.code === 'MUST_CHANGE_PIN' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('bs:must-change-pin'));
+    }
     const message = data?.error?.message || 'Request failed';
     const err = new Error(message);
     err.status = res.status;

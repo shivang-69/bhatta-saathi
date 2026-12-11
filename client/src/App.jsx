@@ -7,6 +7,7 @@ import HomePage from './pages/HomePage';
 import WorkHubPage from './pages/WorkHubPage';
 import LoginPage from './pages/LoginPage';
 import RegisterKilnPage from './pages/RegisterKilnPage';
+import ChangePinPage from './pages/ChangePinPage';
 import SettingsPage from './pages/SettingsPage';
 import LabourListPage from './pages/LabourListPage';
 import LabourFormPage from './pages/LabourFormPage';
@@ -52,6 +53,14 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterKilnPage />} />
+            <Route
+              path="/change-pin"
+              element={
+                <ProtectedRoute allowWhenMustChangePin>
+                  <ChangePinPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               element={
                 <ProtectedRoute>

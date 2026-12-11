@@ -130,7 +130,7 @@ All money-impacting modules (Labour advances/payments/settlements, Production wa
 | Collection | Key Fields | Notes |
 |---|---|---|
 | **Kiln** | `name`, `kilnType` (`BTK\|zigzag\|high_draft\|vertical_shaft\|hoffman\|other`), `location`, `ownerUserId`, `settings`, soft-delete | Tenant root |
-| **User** | `name`, `mobile` (globally unique), `pinHash`, `passwordHash?`, `displayMode` (`bilingual\|hi\|en`), `failedLoginAttempts`, `lockoutLevel`, `lockedUntil`, `refreshTokens[]`, soft-delete | Global identity |
+| **User** | `name`, `mobile` (globally unique), `pinHash`, `passwordHash?`, `displayMode` (`bilingual\|hi\|en`), `failedLoginAttempts`, `lockoutLevel`, `lockedUntil`, `mustChangePin`, `refreshTokens[]`, soft-delete | Global identity |
 | **Membership** | `userId`, `kilnId`, `role` (`owner\|munshi\|accountant`), `isActive`, soft-delete | Links User <-> Kiln |
 | **Labour** | `kilnId`, `name`, `mobile?`, `roleType` (`pather\|bharayee\|jalayee\|nikashi\|other`), `ratePaise`, `unit`, soft-delete | Worker master |
 | **Advance** | `kilnId`, `labourId`, `entryDate`, `amountPaise`, `type` (`given\|recovered`), `notes`, `createdBy`, soft-delete | पेशगी |

@@ -80,7 +80,18 @@
     "kilnType": "भट्टे का प्रकार",
     "location": "स्थान (गाँव / शहर)",
     "ownerName": "मालिक का नाम",
-    "logout": "बाहर निकलें"
+    "logout": "बाहर निकलें",
+    "changePinTitle": "अपना PIN बदलें",
+    "changePinSubtitle": "आगे बढ़ने से पहले कृपया नया 4-अंकीय PIN चुनें।",
+    "currentPin": "पुराना / अस्थायी PIN",
+    "newPin": "नया 4-अंकीय PIN",
+    "confirmNewPin": "नया PIN पक्का करें",
+    "changePinButton": "PIN बदलें",
+    "changingPin": "PIN बदला जा रहा है...",
+    "errorPinMismatch": "दोनों नए PIN एक जैसे होने चाहिए",
+    "errorPinTooWeak": "यह PIN बहुत आसान है (जैसे 0000, 1234, 2580); दूसरा PIN चुनें",
+    "errorPinSameAsOld": "नया PIN पुराने PIN से अलग होना चाहिए",
+    "errorMustChangePin": "आगे बढ़ने से पहले अपना PIN बदलना ज़रूरी है"
   },
   "kilnTypes": {
     "BTK": "बी.टी.के. (BTK)",

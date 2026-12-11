@@ -80,7 +80,18 @@
     "kilnType": "Kiln Type",
     "location": "Location (Village / City)",
     "ownerName": "Owner Name",
-    "logout": "Sign Out"
+    "logout": "Sign Out",
+    "changePinTitle": "Change your PIN",
+    "changePinSubtitle": "Choose a new 4-digit PIN before continuing.",
+    "currentPin": "Current / Temporary PIN",
+    "newPin": "New 4-digit PIN",
+    "confirmNewPin": "Confirm New PIN",
+    "changePinButton": "Change PIN",
+    "changingPin": "Updating PIN...",
+    "errorPinMismatch": "New PIN and confirmation must match",
+    "errorPinTooWeak": "PIN is too weak (e.g. 0000, 1234, 2580); choose another",
+    "errorPinSameAsOld": "New PIN must differ from current PIN",
+    "errorMustChangePin": "You must change your PIN before continuing"
   },
   "kilnTypes": {
     "BTK": "BTK (Bull's Trench)",

@@ -50,6 +50,14 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, [applySession, resetMode]);
 
+  useEffect(() => {
+    const onMustChangePin = () => {
+      setUser((prev) => (prev ? { ...prev, mustChangePin: true } : prev));
+    };
+    window.addEventListener('bs:must-change-pin', onMustChangePin);
+    return () => window.removeEventListener('bs:must-change-pin', onMustChangePin);
+  }, []);
+
   const login = async (payload) => {
     const data = await apiRequest('/auth/login', {
       method: 'POST',
@@ -79,6 +87,16 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const changePin = async (currentPin, newPin) => {
+    const { refreshToken } = getStoredTokens();
+    const data = await apiRequest('/auth/change-pin', {
+      method: 'POST',
+      body: JSON.stringify({ currentPin, newPin, refreshToken: refreshToken || undefined }),
+    });
+    setUser((prev) => (prev ? { ...prev, mustChangePin: false } : prev));
+    return data;
+  };
+
   const logout = async () => {
     const { refreshToken } = getStoredTokens();
     await apiRequest('/auth/logout', {
@@ -103,6 +121,7 @@ export function AuthProvider({ children }) {
         loading,
         login,
         registerKiln,
+        changePin,
         logout,
         updateDisplayMode,
       }}
