@@ -1,7 +1,18 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, CheckCircle2, Flame, Plus } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Boxes,
+  Calendar,
+  CheckCircle2,
+  Flame,
+  MapPin,
+  Plus,
+  Save,
+  User,
+} from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { formatIndianNumber } from '../utils/money';
 import BiText from './BiText';
@@ -37,8 +48,11 @@ export default function BulkBrickSheet({
   secondaryLabel = null,
   submitEndpoint,
   keys,
+  heroBanner = null,
+  twoColumnWorkers = false,
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
 
   const [entryDate, setEntryDate] = useState(getTodayIST);
   const [locations, setLocations] = useState([]);
@@ -257,15 +271,68 @@ export default function BulkBrickSheet({
 
   return (
     <section className="space-y-4" data-unsaved={nonZeroRows.length > 0 ? 'true' : 'false'}>
-      <div className="sticky top-16 z-10 flex items-center justify-between rounded-2xl border-2 border-green-700 bg-green-700 px-4 py-3 text-white shadow">
-        <div className="flex items-center gap-2">
-          <Flame className="h-6 w-6" />
-          <BiText k="pather.runningTotal" hiClassName="text-base font-extrabold" enClassName="text-xs text-green-100" />
+      {heroBanner && (
+        <header
+          data-testid={heroBanner.testId || 'pather-hero-banner'}
+          className="relative flex min-h-[150px] items-center overflow-hidden rounded-2xl border border-[#E5EAE6] bg-forest bg-cover bg-right px-4 py-4 shadow-sm sm:min-h-[180px] sm:bg-center sm:px-6"
+          style={{ backgroundImage: `url(${heroBanner.image})` }}
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#104A31]/95 via-[#17633D]/70 to-transparent"
+          />
+          <div className="relative z-10 flex items-center gap-3.5">
+            {heroBanner.showBackButton !== false && (
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                aria-label={t('common.back')}
+                className="flex h-10 w-10 min-h-0 shrink-0 items-center justify-center rounded-xl bg-white/95 text-ink shadow-sm hover:bg-white"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+            )}
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cream text-brick shadow-sm">
+              <Boxes className="h-6 w-6" />
+            </div>
+            <div className="min-w-0">
+              <BiText
+                k={heroBanner.titleKey}
+                className="block"
+                hiClassName="font-devanagari text-xl font-extrabold leading-tight text-white drop-shadow-sm sm:text-2xl"
+                enClassName="text-xs font-semibold text-green-100 sm:text-sm"
+              />
+            </div>
+          </div>
+        </header>
+      )}
+
+      <div
+        className={`${
+          heroBanner
+            ? 'flex items-center justify-between rounded-2xl bg-forest px-5 py-3.5 text-white shadow-sm'
+            : 'sticky top-16 z-10 flex items-center justify-between rounded-2xl border-2 border-green-700 bg-green-700 px-4 py-3 text-white shadow'
+        }`}
+      >
+        <div className="flex items-center gap-2.5">
+          <Flame className="h-5 w-5 shrink-0 text-accent" />
+          <BiText
+            k="pather.runningTotal"
+            layout="inline"
+            hiClassName="text-base font-extrabold text-white"
+            enClassName="text-xs font-medium text-green-100"
+          />
         </div>
-        <div className="text-right">
+        <div className="inline-flex items-baseline gap-1.5 rounded-xl bg-white/15 px-3 py-1 text-right">
           <span data-testid="running-total" className="text-2xl font-black tabular-nums">
             {formatIndianNumber(totalBricks)}
           </span>
+          <BiText
+            k="pather.bricksUnit"
+            layout="inline"
+            hiClassName="text-xs font-bold text-green-100"
+            enClassName="text-[11px] text-green-100"
+          />
         </div>
       </div>
 
@@ -282,23 +349,25 @@ export default function BulkBrickSheet({
         </div>
       )}
 
-      <div className="space-y-3 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
+      <div className="space-y-4 rounded-2xl border border-[#E5EAE6] bg-white p-5 shadow-sm">
         <div>
-          <label className="mb-1 block">
-            <BiText k="labour.date" layout="inline" />
+          <label className="mb-1.5 flex items-center gap-1.5 text-ink">
+            <Calendar className="h-4 w-4 text-forest" />
+            <BiText k="labour.date" layout="inline" hiClassName="text-sm font-bold text-ink" enClassName="text-xs text-muted" />
           </label>
           <input
             type="date"
             value={entryDate}
             onChange={(e) => setEntryDate(e.target.value)}
-            className="w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-base font-bold"
+            className="w-full rounded-xl border border-[#E5EAE6] bg-white px-3.5 py-2.5 text-base font-bold text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block">
-              <BiText k={keys.locationLabel} layout="inline" />
+            <label className="mb-1.5 flex items-center gap-1.5 text-ink">
+              <MapPin className="h-4 w-4 text-forest" />
+              <BiText k={keys.locationLabel} layout="inline" hiClassName="text-sm font-bold text-ink" enClassName="text-xs text-muted" />
             </label>
             {locations.length === 0 ? (
               <EmptyMasterHint
@@ -315,7 +384,7 @@ export default function BulkBrickSheet({
               <select
                 value={selectedLocationId}
                 onChange={(e) => setSelectedLocationId(e.target.value)}
-                className="w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-base font-bold"
+                className="w-full rounded-xl border border-[#E5EAE6] bg-white px-3.5 py-2.5 text-base font-bold text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
               >
                 {locations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
@@ -327,8 +396,9 @@ export default function BulkBrickSheet({
           </div>
 
           <div>
-            <label className="mb-1 block">
-              <BiText k="pather.productItem" layout="inline" />
+            <label className="mb-1.5 flex items-center gap-1.5 text-ink">
+              <Boxes className="h-4 w-4 text-forest" />
+              <BiText k="pather.productItem" layout="inline" hiClassName="text-sm font-bold text-ink" enClassName="text-xs text-muted" />
             </label>
             {items.length === 0 ? (
               <EmptyMasterHint titleKey="pather.noItemsHint" addTo="/pather/masters" />
@@ -336,7 +406,7 @@ export default function BulkBrickSheet({
               <select
                 value={productItemId}
                 onChange={(e) => setProductItemId(e.target.value)}
-                className="w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-base font-bold"
+                className="w-full rounded-xl border border-[#E5EAE6] bg-white px-3.5 py-2.5 text-base font-bold text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
               >
                 {items.map((it) => (
                   <option key={it.id} value={it.id}>
@@ -392,7 +462,13 @@ export default function BulkBrickSheet({
       {visibleWorkers.length === 0 ? (
         <EmptyMasterHint titleKey={keys.noWorkers} addTo="/labour/new" />
       ) : (
-        <div className="space-y-2.5">
+        <div
+          className={
+            twoColumnWorkers
+              ? 'grid grid-cols-1 gap-3 lg:grid-cols-2'
+              : 'space-y-2.5'
+          }
+        >
           {visibleWorkers.map((p) => {
             const qtyStr = quantities[p.id] || '';
             const qtyNum = parseInt(qtyStr || '0', 10) || 0;
@@ -408,30 +484,46 @@ export default function BulkBrickSheet({
             return (
               <div
                 key={p.id}
-                className={`rounded-2xl border-2 bg-white p-3.5 shadow-sm ${
+                className={`rounded-2xl border bg-white p-4 shadow-sm transition-colors ${
                   rowErr
-                    ? 'border-red-600 bg-red-50'
+                    ? 'border-danger bg-red-50'
                     : isActive
-                    ? 'border-green-700'
-                    : 'border-slate-200'
+                    ? 'border-forest ring-2 ring-forest/15'
+                    : 'border-[#E5EAE6]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <span className="block text-lg font-extrabold text-slate-900">{p.name}</span>
-                    {subtext && (
-                      <span className="block text-[13px] font-semibold text-slate-600">{subtext}</span>
-                    )}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
+                      <User className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <span className="block truncate text-base font-extrabold text-ink sm:text-lg">
+                        {p.name}
+                      </span>
+                      {subtext ? (
+                        <span className="block truncate text-xs font-semibold text-muted">
+                          {subtext}
+                        </span>
+                      ) : (
+                        <BiText
+                          k={`labour.types.${p.labourType || labourType}`}
+                          layout="inline"
+                          hiClassName="text-xs font-medium text-muted"
+                          enClassName="text-[11px] text-muted"
+                        />
+                      )}
+                    </div>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => setActiveLabourId(isActive ? null : p.id)}
                     aria-label={p.name}
-                    className={`min-h-[48px] min-w-[120px] rounded-xl border-2 px-4 py-2 text-right text-xl font-black tabular-nums ${
+                    className={`min-h-[48px] min-w-[116px] shrink-0 rounded-xl border px-4 py-2 text-right text-xl font-black tabular-nums transition-colors ${
                       qtyNum > 0
-                        ? 'border-green-700 bg-green-50 text-green-950'
-                        : 'border-slate-300 bg-slate-50 text-slate-500'
+                        ? 'border-forest bg-green-50 text-forest'
+                        : 'border-[#E5EAE6] bg-[#F5F7F5] text-muted hover:border-forest/40'
                     }`}
                   >
                     {qtyNum > 0 ? formatIndianNumber(qtyNum) : '0'}
@@ -471,9 +563,10 @@ export default function BulkBrickSheet({
         type="button"
         disabled={totalBricks <= 0 || !selectedLocationId || !productItemId || submitting}
         onClick={() => setConfirmOpen(true)}
-        className="flex min-h-[54px] w-full items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-white shadow disabled:opacity-50"
+        className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 py-3 text-white shadow-card transition-colors hover:bg-[#104A31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        <BiText k="common.save" layout="inline" hiClassName="text-lg font-extrabold" enClassName="text-xs text-green-100" />
+        <Save className="h-5 w-5 shrink-0" />
+        <BiText k="common.save" layout="inline" hiClassName="text-lg font-extrabold text-white" enClassName="text-xs font-semibold text-green-100" />
       </button>
 
       <ConfirmActionModal

@@ -1,4 +1,5 @@
 import BulkBrickSheet from '../components/BulkBrickSheet';
+import kilnBg from '../assets/kiln-mitti-bg.jpg';
 
 export default function PatherBulkEntryPage() {
   return (
@@ -8,6 +9,11 @@ export default function PatherBulkEntryPage() {
       locationResponseKey="locations"
       locationFieldName="patherLocationId"
       submitEndpoint="/pather-entries/bulk"
+      heroBanner={{
+        titleKey: 'pather.totalBricksHero',
+        image: kilnBg,
+      }}
+      twoColumnWorkers
       keys={{
         locationLabel: 'pather.location',
         noLocations: 'pather.noLocations',

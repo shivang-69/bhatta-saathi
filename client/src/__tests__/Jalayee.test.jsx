@@ -43,6 +43,11 @@ describe('JalayeeEntryPage & JalayeeReportsPage', () => {
 
     await waitFor(() => expect(screen.getByText('कोयला')).toBeInTheDocument());
 
+    const hero = screen.getByTestId('jalayee-hero-banner');
+    expect(hero.style.backgroundImage).toContain('kiln-jalai-bg');
+    expect(hero.parentElement.style.backgroundImage).toBe('');
+    expect(hero.querySelector('button')).toBeNull();
+
     expect(screen.getByPlaceholderText(/ईंधन खर्च/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '2' }));
@@ -107,13 +112,20 @@ describe('JalayeeEntryPage & JalayeeReportsPage', () => {
       return Promise.resolve({});
     });
 
-    render(
+    const { container } = render(
       <MemoryRouter>
         <DisplayModeProvider initialMode="bilingual">
           <JalayeeReportsPage />
         </DisplayModeProvider>
       </MemoryRouter>
     );
+
+    const hero = screen.getByTestId('jalayee-reports-hero-banner');
+    expect(hero).toBeInTheDocument();
+    expect(hero.style.backgroundImage).toContain('kiln-jalai-bg');
+    expect(container.firstChild.style.backgroundImage).toBe('');
+    expect(screen.getByText('जलाई व ईंधन रिपोर्ट')).toBeInTheDocument();
+    expect(screen.getByText('Jalayee & Fuel Reports')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('प्रति 1000 ईंट ईंधन'));
 

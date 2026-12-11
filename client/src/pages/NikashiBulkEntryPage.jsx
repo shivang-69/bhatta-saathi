@@ -1,4 +1,5 @@
 import BulkBrickSheet from '../components/BulkBrickSheet';
+import nikashiBg from '../assets/kiln-nikashi-bg.jpg';
 
 export default function NikashiBulkEntryPage() {
   return (
@@ -12,6 +13,13 @@ export default function NikashiBulkEntryPage() {
       secondaryFieldName="chakkaId"
       secondaryLabel="nikashi.chakka"
       submitEndpoint="/nikashi/bulk"
+      heroBanner={{
+        titleKey: 'nikashi.title',
+        image: nikashiBg,
+        showBackButton: false,
+        testId: 'nikashi-hero-banner',
+      }}
+      twoColumnWorkers
       keys={{
         locationLabel: 'kachi.gher',
         noLocations: 'kachi.noGhers',

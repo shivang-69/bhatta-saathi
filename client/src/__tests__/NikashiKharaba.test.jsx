@@ -33,7 +33,7 @@ describe('NikashiBulkEntryPage & KharabaEntryPage', () => {
       return Promise.resolve({});
     });
 
-    render(
+    const { container } = render(
       <MemoryRouter>
         <DisplayModeProvider initialMode="bilingual">
           <NikashiBulkEntryPage />
@@ -42,6 +42,14 @@ describe('NikashiBulkEntryPage & KharabaEntryPage', () => {
     );
 
     await waitFor(() => expect(screen.getByText('Vijay')).toBeInTheDocument());
+
+    const hero = screen.getByTestId('nikashi-hero-banner');
+    expect(hero).toBeInTheDocument();
+    expect(hero.style.backgroundImage).toContain('kiln-nikashi-bg');
+    expect(hero.querySelector('button')).toBeNull();
+    expect(container.firstChild.style.backgroundImage).toBe('');
+    expect(screen.getByText('निकासी एंट्री')).toBeInTheDocument();
+    expect(screen.getByText('Nikashi Entry')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Vijay' }));
     fireEvent.click(screen.getByRole('button', { name: '8' }));
@@ -63,7 +71,7 @@ describe('NikashiBulkEntryPage & KharabaEntryPage', () => {
       return Promise.resolve({ entry: { id: 'k1' } });
     });
 
-    render(
+    const { container } = render(
       <MemoryRouter>
         <DisplayModeProvider initialMode="bilingual">
           <KharabaEntryPage />
@@ -72,6 +80,14 @@ describe('NikashiBulkEntryPage & KharabaEntryPage', () => {
     );
 
     await waitFor(() => expect(screen.getByText(/अव्वल ईंट/)).toBeInTheDocument());
+
+    const hero = screen.getByTestId('kharaba-hero-banner');
+    expect(hero).toBeInTheDocument();
+    expect(hero.style.backgroundImage).toContain('kiln-kharaba-bg');
+    expect(hero.querySelector('button')).toBeNull();
+    expect(container.firstChild.style.backgroundImage).toBe('');
+    expect(screen.getByText('खराबा (नुकसान) एंट्री')).toBeInTheDocument();
+    expect(screen.getByText('Kharaba (Wastage) Entry')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '2' }));
     fireEvent.click(screen.getByRole('button', { name: '5' }));
