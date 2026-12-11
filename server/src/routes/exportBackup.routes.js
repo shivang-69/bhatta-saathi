@@ -7,6 +7,8 @@ const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
 const { exportRateLimiter } = require('../middleware/rateLimit');
 const { recordAudit } = require('../services/audit.service');
+const { streamKilnBackupZip } = require('../services/backup.service');
+const { AuditLog } = require('../models/AuditLog');
 const { Kiln } = require('../models/Kiln');
 const { Labour } = require('../models/Labour');
 const { Advance } = require('../models/Advance');
@@ -596,6 +598,7 @@ router.get('/backup/summary', requireRole('owner'), async (req, res, next) => {
       parties,
       sales,
       transactions,
+      lastBackupAudit,
     ] = await Promise.all([
       Kiln.findById(kilnId).select('name kilnType location settings createdAt').lean(),
       Labour.countDocuments({ kilnId }),
@@ -609,12 +612,23 @@ router.get('/backup/summary', requireRole('owner'), async (req, res, next) => {
       Party.countDocuments({ kilnId }),
       Sale.countDocuments({ kilnId }),
       Transaction.countDocuments({ kilnId }),
+      AuditLog.findOne({ kilnId, entity: 'Backup', action: 'export' })
+        .sort({ createdAt: -1 })
+        .lean(),
     ]);
+
+    const lastBackupAt = lastBackupAudit ? lastBackupAudit.createdAt : null;
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    const needsBackupReminder =
+      !lastBackupAt || Date.now() - new Date(lastBackupAt).getTime() > sevenDaysMs;
 
     return res.json({
       success: true,
       data: {
         kiln,
+        lastBackupAt,
+        lastBackupConsistency: lastBackupAudit?.meta?.consistency || null,
+        needsBackupReminder,
         counts: {
           labours,
           patherEntries,
@@ -635,98 +649,70 @@ router.get('/backup/summary', requireRole('owner'), async (req, res, next) => {
   }
 });
 
-router.get('/backup/json', requireRole('owner'), async (req, res, next) => {
+const BACKUP_MAX_PER_HOUR = 3;
+
+router.get('/backup/zip', requireRole('owner'), async (req, res, next) => {
+  const kilnId = req.kilnId;
+  const abortController = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      abortController.abort();
+    }
+  });
+
   try {
-    const kilnId = req.kilnId;
-    const [
-      kiln,
-      labours,
-      advances,
-      labourPayments,
-      productItems,
-      patherLocations,
-      patherEntries,
-      ghers,
-      kachiEntries,
-      mittiSources,
-      mittiEntries,
-      fuelTypes,
-      jalayeeEntries,
-      chakkas,
-      nikashiEntries,
-      kharabaEntries,
-      stockMovements,
-      parties,
-      sales,
-      partyPayments,
-      transactions,
-    ] = await Promise.all([
-      Kiln.findById(kilnId).select('name kilnType location settings createdAt').lean(),
-      Labour.find({ kilnId }).lean(),
-      Advance.find({ kilnId }).lean(),
-      LabourPayment.find({ kilnId }).lean(),
-      ProductItem.find({ kilnId }).lean(),
-      PatherLocation.find({ kilnId }).lean(),
-      PatherEntry.find({ kilnId }).lean(),
-      Gher.find({ kilnId }).lean(),
-      KachiBharayeeEntry.find({ kilnId }).lean(),
-      MittiSource.find({ kilnId }).lean(),
-      MittiEntry.find({ kilnId }).lean(),
-      FuelType.find({ kilnId }).lean(),
-      JalayeeEntry.find({ kilnId }).lean(),
-      Chakka.find({ kilnId }).lean(),
-      NikashiEntry.find({ kilnId }).lean(),
-      KharabaEntry.find({ kilnId }).lean(),
-      StockMovement.find({ kilnId }).lean(),
-      Party.find({ kilnId }).lean(),
-      Sale.find({ kilnId }).lean(),
-      PartyPayment.find({ kilnId }).lean(),
-      Transaction.find({ kilnId }).lean(),
-    ]);
-
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      version: 1,
-      kiln,
-      data: {
-        labours,
-        advances,
-        labourPayments,
-        productItems,
-        patherLocations,
-        patherEntries,
-        ghers,
-        kachiEntries,
-        mittiSources,
-        mittiEntries,
-        fuelTypes,
-        jalayeeEntries,
-        chakkas,
-        nikashiEntries,
-        kharabaEntries,
-        stockMovements,
-        parties,
-        sales,
-        partyPayments,
-        transactions,
-      },
-    };
-
-    await recordAudit({
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const recentBackups = await AuditLog.countDocuments({
       kilnId,
-      actorId: req.user._id,
-      action: 'export',
       entity: 'Backup',
-      entityId: kilnId,
-      meta: { version: 1 },
+      action: 'export',
+      createdAt: { $gte: oneHourAgo },
     });
 
+    if (recentBackups >= BACKUP_MAX_PER_HOUR) {
+      return res.status(429).json({
+        success: false,
+        error: {
+          code: 'BACKUP_RATE_LIMIT',
+          message: 'एक घंटे में अधिकतम 3 बैकअप लिए जा सकते हैं / Maximum 3 backups per hour allowed',
+        },
+      });
+    }
+
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     res.set('Cache-Control', 'no-store');
-    res.set('Content-Type', 'application/json; charset=utf-8');
-    res.set('Content-Disposition', `attachment; filename="bhatta-backup-${today}.json"`);
-    return res.send(JSON.stringify(payload, null, 2));
+    res.set('Content-Type', 'application/zip');
+    res.set('Content-Disposition', `attachment; filename="bhatta-backup-${today}.zip"`);
+
+    const manifest = await streamKilnBackupZip({
+      kilnId,
+      outputStream: res,
+      signal: abortController.signal,
+    });
+
+    if (!abortController.signal.aborted) {
+      await recordAudit({
+        kilnId,
+        actorId: req.user._id,
+        action: 'export',
+        entity: 'Backup',
+        entityId: kilnId,
+        meta: {
+          schemaVersion: manifest.schemaVersion,
+          consistency: manifest.consistency,
+          counts: manifest.counts,
+        },
+      });
+    }
+    return undefined;
   } catch (err) {
+    if (abortController.signal.aborted) {
+      return undefined;
+    }
+    if (res.headersSent) {
+      console.error('Backup stream error:', err);
+      return res.destroy(err);
+    }
     return next(err);
   }
 });

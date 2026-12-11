@@ -160,12 +160,26 @@ async function streamCollectionEntry({
       cleanup();
       reject(err);
     };
+    const onAbort = () => {
+      cleanup();
+      reject(new Error('Backup aborted'));
+    };
     const cleanup = () => {
       archive.off('entry', onEntry);
       archive.off('error', onError);
+      if (signal) {
+        signal.removeEventListener('abort', onAbort);
+      }
     };
+    if (signal?.aborted) {
+      reject(new Error('Backup aborted'));
+      return;
+    }
     archive.on('entry', onEntry);
     archive.on('error', onError);
+    if (signal) {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
   });
 
   archive.append(pass, { name: entryName });
@@ -182,7 +196,7 @@ async function streamCollectionEntry({
       hash.update(line);
       count += 1;
       if (!pass.write(line)) {
-        await once(pass, 'drain');
+        await once(pass, 'drain', signal ? { signal } : undefined);
       }
     }
     pass.end();

@@ -77,7 +77,7 @@ describe('Export & Backup API', () => {
     expect(accCsv.text).toContain('Name,Mobile,Village');
 
     const accBackup = await request(app)
-      .get('/api/v1/backup/json')
+      .get('/api/v1/backup/zip')
       .set('Authorization', `Bearer ${accountantToken}`);
     expect(accBackup.status).toBe(403);
   });
