@@ -319,4 +319,31 @@ describe('Auth API', () => {
     const audits = await AuditLog.find({ kilnId, entity: 'User' }).lean();
     expect(JSON.stringify(audits)).not.toContain('7531');
   });
+
+  test('POST /auth/change-pin counts wrong current PIN toward account lockout (429 ACCOUNT_LOCKED)', async () => {
+    const reg = await request(app).post('/api/v1/auth/register').send(baseOwner);
+    const token = reg.body.data.accessToken;
+
+    for (let i = 0; i < 4; i += 1) {
+      const res = await request(app)
+        .post('/api/v1/auth/change-pin')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ currentPin: '0000', newPin: '7531' });
+      expect(res.status).toBe(401);
+    }
+
+    const fifth = await request(app)
+      .post('/api/v1/auth/change-pin')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPin: '0000', newPin: '7531' });
+    expect(fifth.status).toBe(429);
+    expect(fifth.body.error.code).toBe('ACCOUNT_LOCKED');
+
+    const whileLocked = await request(app)
+      .post('/api/v1/auth/change-pin')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPin: baseOwner.pin, newPin: '7531' });
+    expect(whileLocked.status).toBe(429);
+    expect(whileLocked.body.error.code).toBe('ACCOUNT_LOCKED');
+  });
 });
