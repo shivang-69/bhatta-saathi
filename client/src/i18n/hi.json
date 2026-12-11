@@ -538,5 +538,45 @@
     "updateAvailable": "नया अपडेट उपलब्ध है",
     "updateNow": "अपडेट करें",
     "saveFirst": "पहले अपनी चालू एंट्री सेव करें"
+  },
+  "exportPage": {
+    "title": "डेटा एक्सपोर्ट (CSV)",
+    "subtitle": "एक्सेल या हिसाब-किताब के लिए CSV फ़ाइल डाउनलोड करें",
+    "selectDataset": "डेटा चुनें",
+    "dateRange": "तारीख सीमा (वैकल्पिक)",
+    "downloadCsv": "CSV डाउनलोड करें",
+    "downloading": "डाउनलोड हो रहा है...",
+    "downloaded": "CSV फ़ाइल डाउनलोड हो गई",
+    "datasets": {
+      "labour": "मज़दूर व बकाया",
+      "pather": "पाथर एंट्री",
+      "kachi": "कच्ची भराई",
+      "nikashi": "निकासी एंट्री",
+      "kharaba": "खराबा एंट्री",
+      "sales": "बिक्री",
+      "transactions": "खाता लेन-देन"
+    }
+  },
+  "backupPage": {
+    "title": "भट्टा बैकअप (JSON)",
+    "subtitle": "अपने भट्टे का पूरा डेटा सुरक्षित डाउनलोड करें",
+    "summaryTitle": "भट्टे का रिकॉर्ड सारांश",
+    "securityNote": "सुरक्षा के लिए यूज़र PIN, पासवर्ड और टोकन बैकअप में शामिल नहीं होते।",
+    "downloadBackup": "पूरा बैकअप डाउनलोड करें",
+    "downloading": "बैकअप तैयार हो रहा है...",
+    "downloaded": "बैकअप फ़ाइल डाउनलोड हो गई",
+    "counts": {
+      "labours": "मज़दूर",
+      "patherEntries": "पाथर एंट्री",
+      "kachiEntries": "कच्ची भराई",
+      "mittiEntries": "मिट्टी एंट्री",
+      "jalayeeEntries": "जलाई एंट्री",
+      "nikashiEntries": "निकासी एंट्री",
+      "kharabaEntries": "खराबा एंट्री",
+      "stockMovements": "स्टॉक मूवमेंट",
+      "parties": "पार्टी",
+      "sales": "बिक्री",
+      "transactions": "लेन-देन"
+    }
   }
 }

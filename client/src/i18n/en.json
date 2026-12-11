@@ -538,5 +538,45 @@
     "updateAvailable": "New update available",
     "updateNow": "Update",
     "saveFirst": "Save your current entry first"
+  },
+  "exportPage": {
+    "title": "Data Export (CSV)",
+    "subtitle": "Download CSV spreadsheets for Excel or accounting",
+    "selectDataset": "Select Dataset",
+    "dateRange": "Date Range (Optional)",
+    "downloadCsv": "Download CSV",
+    "downloading": "Downloading...",
+    "downloaded": "CSV file downloaded",
+    "datasets": {
+      "labour": "Labour & Balances",
+      "pather": "Pather Entries",
+      "kachi": "Kachi Bharayee",
+      "nikashi": "Nikashi Entries",
+      "kharaba": "Kharaba Entries",
+      "sales": "Sales",
+      "transactions": "Ledger Transactions"
+    }
+  },
+  "backupPage": {
+    "title": "Kiln Backup (JSON)",
+    "subtitle": "Download a complete snapshot of your kiln data",
+    "summaryTitle": "Kiln Record Summary",
+    "securityNote": "For security, user PINs, passwords, and session tokens are excluded from backups.",
+    "downloadBackup": "Download Full Backup",
+    "downloading": "Preparing backup...",
+    "downloaded": "Backup file downloaded",
+    "counts": {
+      "labours": "Labours",
+      "patherEntries": "Pather Entries",
+      "kachiEntries": "Kachi Entries",
+      "mittiEntries": "Mitti Entries",
+      "jalayeeEntries": "Jalayee Entries",
+      "nikashiEntries": "Nikashi Entries",
+      "kharabaEntries": "Kharaba Entries",
+      "stockMovements": "Stock Movements",
+      "parties": "Parties",
+      "sales": "Sales",
+      "transactions": "Transactions"
+    }
   }
 }

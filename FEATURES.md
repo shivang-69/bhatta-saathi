@@ -11,7 +11,7 @@ All UI is bilingual (Hindi main + English sub). Mark [x] when done.
 - [x] Kiln registration, multi-kiln support (one owner, many kilns)
 - [x] Roles: owner / munshi / accountant, mobile + PIN login
 - [x] Settings: kiln type (BTK, zigzag, high draft, vertical shaft, Hoffman, other), advance limit (`advanceLimitPaise`) *(financial year & products deferred)*
-- [x] Audit log, soft delete *(backup/restore, Excel/CSV export deferred)*
+- [x] Audit log, soft delete, CSV export (`owner`/`accountant`), and JSON kiln backup (`owner`-only) *(restore UI deferred)*
 - [x] Display modes: Hindi+English / Hindi / English *(persisted per user; cleared on logout)*
 - [x] Staff PIN reset (owner-only, single-kiln check, one-time display, sets `mustChangePin`) & self-service PIN change (blocks `MUST_CHANGE_PIN` routes until changed, rejects `PIN_SAME_AS_OLD` and trivial `PIN_TOO_WEAK` patterns); PWA update banner with unsaved-form guard
 - [x] Login page redesign (`ui-redesign`): two-panel desktop / stacked mobile layout, self-hosted Noto Sans Devanagari & Inter fonts, `<Logo />` brand mark, Remember-me mobile-only storage, Forgot-PIN help, and bilingual lockout/error mapping

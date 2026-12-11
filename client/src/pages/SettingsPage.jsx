@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Languages, LogOut, UserPlus, KeyRound, X } from 'lucide-react';
+import { Languages, LogOut, UserPlus, KeyRound, X, FileSpreadsheet, Database } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useDisplayMode } from '../context/DisplayModeContext';
 import { apiRequest, getStoredTokens } from '../api/client';
@@ -308,6 +308,35 @@ export default function SettingsPage() {
                 enClassName="text-[13px] font-semibold text-amber-900"
               />
             </div>
+          )}
+        </div>
+      )}
+
+      {(activeRole === 'owner' || activeRole === 'accountant') && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Link
+            to="/exports"
+            className="flex min-h-[56px] items-center gap-3 rounded-md18 border border-line bg-white p-4 shadow-card transition hover:bg-cream/60"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm14 bg-cream text-forest">
+              <FileSpreadsheet className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <BiText k="exportPage.title" hiClassName="text-sm font-bold text-ink" enClassName="text-xs text-muted" />
+            </div>
+          </Link>
+          {activeRole === 'owner' && (
+            <Link
+              to="/backup"
+              className="flex min-h-[56px] items-center gap-3 rounded-md18 border border-line bg-white p-4 shadow-card transition hover:bg-cream/60"
+            >
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm14 bg-cream text-brick">
+                <Database className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <BiText k="backupPage.title" hiClassName="text-sm font-bold text-ink" enClassName="text-xs text-muted" />
+              </div>
+            </Link>
           )}
         </div>
       )}

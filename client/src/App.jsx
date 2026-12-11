@@ -9,6 +9,8 @@ import LoginPage from './pages/LoginPage';
 import RegisterKilnPage from './pages/RegisterKilnPage';
 import ChangePinPage from './pages/ChangePinPage';
 import SettingsPage from './pages/SettingsPage';
+import ExportPage from './pages/ExportPage';
+import BackupPage from './pages/BackupPage';
 import LabourListPage from './pages/LabourListPage';
 import LabourFormPage from './pages/LabourFormPage';
 import LabourDetailPage from './pages/LabourDetailPage';
@@ -245,6 +247,22 @@ export default function App() {
                 }
               />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route
+                path="/exports"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <ExportPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/backup"
+                element={
+                  <ProtectedRoute allowedRoles={['owner']}>
+                    <BackupPage />
+                  </ProtectedRoute>
+                }
+              />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

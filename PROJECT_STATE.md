@@ -26,13 +26,14 @@ Enterprise brick-kiln management SaaS (`भट्ठा साथी` / Bhatta S
   - Fresh DB-backed `mustChangePin` check in `authenticate` middleware blocking all routes (`403 MUST_CHANGE_PIN`) except `change-pin`, `me`, `logout`, and `refresh`, paired with `/change-pin` (`ChangePinPage`) on the client.
   - Shared `isTrivialPin` + `generateSecurePin` enforced on `register`, `POST /users`, and `change-pin` (`PIN_TOO_WEAK`, `PIN_SAME_AS_OLD`), plus failed `change-pin` lockout counting.
   - `bs_display_mode` cleared on logout so new sessions default to `bilingual`.
-- **UI Redesign (`ui-redesign` branch, separate from `master`)**:
-  - Phase 1 (already merged to `master` via PR #1): `LoginPage`, `RegisterKilnPage`, `AppShell`, `HomePage` dashboard.
-  - Phase 2 (on `ui-redesign`): `WorkHubPage`, `MittiEntryPage`, `PatherBulkEntryPage`, `KachiBulkEntryPage`, `JalayeeEntryPage`, `NikashiBulkEntryPage`, `KharabaEntryPage`, `LabourListPage` (+ Give Advance modal), `PatherReportsPage`, `KachiMittiReportsPage`, `NikashiKharabaReportsPage`, `JalayeeReportsPage`, and `StockSummaryPage`.
+- **UI Redesign (`ui-redesign` merged to `master`)**:
+  - `LoginPage`, `RegisterKilnPage`, `AppShell`, `HomePage` dashboard, `WorkHubPage`, `MittiEntryPage`, `PatherBulkEntryPage`, `KachiBulkEntryPage`, `JalayeeEntryPage`, `NikashiBulkEntryPage`, `KharabaEntryPage`, `LabourListPage` (+ Give Advance modal), `PatherReportsPage`, `KachiMittiReportsPage`, `NikashiKharabaReportsPage`, `JalayeeReportsPage`, and `StockSummaryPage`.
+- **Export & Backup (`master`)**:
+  - Backend: `GET /api/v1/exports/csv` (`owner`/`accountant`), `GET /api/v1/backup/summary` & `GET /api/v1/backup/json` (`owner`-only), all behind `authenticate` (`mustChangePin` guard) and `scopeToKiln`, with `AuditLog` (`action: 'export'`) and `Cache-Control: no-store`.
+  - Frontend: `ExportPage` (`/exports`) and `BackupPage` (`/backup`) built with existing Tailwind tokens and `<BiText>`, linked from `SettingsPage`, responsive down to 360px.
 
 ## What Is Next
-- Review and merge `ui-redesign` into `master` (dry-run merge from `master` currently shows 0 conflicts).
-- Continue any remaining secondary UI screens (e.g., Party/Sales pages, Settings, or Master Setup pages) if desired.
+- Continue any remaining secondary UI screens (e.g., Party/Sales pages, Settings, or Master Setup pages) or restore-from-backup workflow if desired.
 
 ## Open Questions
 - When to merge `ui-redesign` into `master` and delete/archive `fix-7a-pin-gaps` if no longer needed.

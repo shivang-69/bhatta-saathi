@@ -86,3 +86,52 @@ export async function apiRequest(path, options = {}) {
 
   return data.data;
 }
+
+export async function apiDownload(path) {
+  const fetchFile = async () => {
+    const { accessToken, kilnId } = getStoredTokens();
+    const headers = {};
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    if (kilnId) headers['X-Kiln-Id'] = kilnId;
+    return fetch(`${API_BASE}${path}`, { headers });
+  };
+
+  let res = await fetchFile();
+  if (res.status === 401) {
+    const { refreshToken, kilnId } = getStoredTokens();
+    if (refreshToken) {
+      const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken, kilnId }),
+      });
+      const refreshData = await refreshRes.json().catch(() => ({}));
+      if (refreshRes.ok && refreshData.data?.accessToken) {
+        setStoredTokens({
+          accessToken: refreshData.data.accessToken,
+          refreshToken: refreshData.data.refreshToken,
+        });
+        res = await fetchFile();
+      } else {
+        clearStoredTokens();
+      }
+    }
+  }
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    if (data?.error?.code === 'MUST_CHANGE_PIN' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('bs:must-change-pin'));
+    }
+    const err = new Error(data?.error?.message || 'Download failed');
+    err.status = res.status;
+    err.code = data?.error?.code;
+    throw err;
+  }
+
+  const blob = await res.blob();
+  const disp = res.headers.get('content-disposition') || '';
+  const match = disp.match(/filename="?([^"]+)"?/i);
+  const filename = match ? match[1] : 'download';
+  return { blob, filename };
+}
