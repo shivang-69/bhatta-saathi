@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Database, Download, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Database, Download, ShieldCheck } from 'lucide-react';
 import { apiRequest, apiDownload } from '../api/client';
 import { formatIndianNumber } from '../utils/money';
 import BiText from '../components/BiText';
@@ -46,9 +46,10 @@ export default function BackupPage() {
     setError('');
     setDone(false);
     try {
-      const { blob, filename } = await apiDownload('/backup/json');
+      const { blob, filename } = await apiDownload('/backup/zip');
       triggerBrowserDownload(blob, filename);
       setDone(true);
+      await loadSummary();
     } catch (err) {
       setError(err?.message || 'Backup download failed');
     } finally {
@@ -97,6 +98,41 @@ export default function BackupPage() {
         <div className="flex items-center gap-2 rounded-sm14 border border-forest bg-cream p-3 text-sm font-bold text-forest">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <BiText k="backupPage.downloaded" layout="inline" />
+        </div>
+      )}
+
+      {!loading && (
+        <div className="flex items-center justify-between gap-3 rounded-sm14 border border-line bg-white px-4 py-3 shadow-card">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Clock className="h-4 w-4 shrink-0 text-forest" />
+            <BiText
+              k="backupPage.lastBackupLabel"
+              layout="inline"
+              hiClassName="text-xs font-bold text-ink"
+              enClassName="text-[11px] font-semibold text-muted"
+            />
+          </div>
+          <div className="text-right text-xs font-bold text-ink">
+            {summary?.lastBackupAt ? (
+              new Intl.DateTimeFormat('en-IN', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }).format(new Date(summary.lastBackupAt))
+            ) : (
+              <BiText k="backupPage.neverBackedUp" layout="inline" className="text-muted" />
+            )}
+          </div>
+        </div>
+      )}
+
+      {!loading && summary?.lastBackupConsistency === 'best-effort' && (
+        <div className="flex items-start gap-2.5 rounded-sm14 border border-amber bg-cream p-3.5">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber" />
+          <BiText
+            k="backupPage.bestEffortNote"
+            hiClassName="text-xs font-semibold text-ink"
+            enClassName="text-[11px] text-muted"
+          />
         </div>
       )}
 

@@ -15,6 +15,7 @@ import {
   MapPin,
   Pencil,
   Clock,
+  Database,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -47,6 +48,7 @@ export default function HomePage() {
   const [pendingMoneyPaise, setPendingMoneyPaise] = useState({ status: 'loading', value: 0 });
   const [weeklyPatherEntries, setWeeklyPatherEntries] = useState([]);
   const [recentActivity, setRecentActivity] = useState([]);
+  const [needsBackupReminder, setNeedsBackupReminder] = useState(false);
 
   const todayStr = useMemo(() => getISTDateString(0), []);
   const weekStartStr = useMemo(() => getISTDateString(-6), []);
@@ -226,10 +228,22 @@ export default function HomePage() {
       setRecentActivity(merged);
     });
 
+    if (activeRole === 'owner') {
+      apiRequest('/backup/summary')
+        .then((d) => {
+          if (!cancelled && d?.needsBackupReminder) {
+            setNeedsBackupReminder(true);
+          }
+        })
+        .catch(() => {
+          // Non-critical reminder; ignore errors
+        });
+    }
+
     return () => {
       cancelled = true;
     };
-  }, [isMunshi, todayStr, weekStartStr]);
+  }, [isMunshi, activeRole, todayStr, weekStartStr]);
 
   const weeklyDays = useMemo(() => {
     const byDate = new Map();
@@ -499,6 +513,39 @@ export default function HomePage() {
           </svg>
         </div>
       </section>
+
+      {activeRole === 'owner' && needsBackupReminder && (
+        <div
+          role="region"
+          aria-label="Backup reminder"
+          className="flex flex-col gap-3 rounded-2xl border border-amber bg-cream px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber/15 text-amber">
+              <Database className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <BiText
+                k="backupPage.reminderTitle"
+                hiClassName="text-sm font-extrabold text-ink"
+                enClassName="text-xs font-semibold text-muted"
+              />
+              <BiText
+                k="backupPage.reminderBody"
+                hiClassName="text-xs text-muted"
+                enClassName="text-[11px] text-placeholder"
+              />
+            </div>
+          </div>
+          <Link
+            to="/settings/backup"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-forest px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95"
+          >
+            <Database className="h-4 w-4" />
+            <BiText k="backupPage.backupNow" layout="inline" />
+          </Link>
+        </div>
+      )}
 
       {/* Main Enterprise Two-Column Grid */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">

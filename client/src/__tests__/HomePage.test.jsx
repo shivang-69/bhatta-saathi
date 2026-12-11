@@ -158,4 +158,29 @@ describe('HomePage role-based layout', () => {
     await waitFor(() => expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0));
     expect(screen.getByText('Stock data unavailable')).toBeInTheDocument();
   });
+
+  it('owner sees 7-day backup reminder card when needsBackupReminder is true', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      activeRole: 'owner',
+      user: { name: 'Bharat Sharma' },
+      activeKiln: { name: 'Bharat Brick Kiln', kilnType: 'BTK', location: 'Greater Noida' },
+    });
+    apiClient.apiRequest.mockImplementation((path) => {
+      if (path === '/backup/summary') return Promise.resolve({ needsBackupReminder: true });
+      if (path.includes('today-summary')) return Promise.resolve({ totalBricks: 0 });
+      return Promise.resolve({});
+    });
+
+    render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <HomePage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Backup reminder' })).toBeInTheDocument());
+    expect(screen.getByText(/No backup in the last 7 days/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Backup Now/i })).toHaveAttribute('href', '/settings/backup');
+  });
 });

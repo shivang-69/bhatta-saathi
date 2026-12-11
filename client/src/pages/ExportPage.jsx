@@ -10,9 +10,18 @@ const DATASETS = [
   'kachi',
   'nikashi',
   'kharaba',
+  'jalayee',
+  'mitti',
   'sales',
+  'sales-register',
   'transactions',
+  'stock-ledger',
+  'stock-summary',
+  'party-ledger',
+  'parties-outstanding',
 ];
+
+const SNAPSHOT_DATASETS = new Set(['labour', 'stock-summary', 'parties-outstanding']);
 
 function triggerBrowserDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -40,7 +49,7 @@ export default function ExportPage() {
     setDone(false);
     try {
       const params = new URLSearchParams({ dataset });
-      if (dataset !== 'labour') {
+      if (!SNAPSHOT_DATASETS.has(dataset)) {
         if (fromDate) params.set('from', fromDate);
         if (toDate) params.set('to', toDate);
       }
@@ -132,7 +141,7 @@ export default function ExportPage() {
         </div>
       </div>
 
-      {dataset !== 'labour' && (
+      {!SNAPSHOT_DATASETS.has(dataset) && (
         <div className="space-y-3 rounded-md18 border border-line bg-white p-4 shadow-card">
           <div className="flex items-center gap-2">
             <CalendarDays className="h-4 w-4 text-forest" />
