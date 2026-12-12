@@ -1,0 +1,128 @@
+import fs from 'fs';
+import path from 'path';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { DisplayModeProvider } from '../context/DisplayModeContext';
+import { AuthProvider, useAuth } from '../context/AuthContext';
+import { apiRequest, setStoredTokens, clearStoredTokens } from '../api/client';
+
+function SessionProbe() {
+  const { user, loading, connectionError } = useAuth();
+  if (loading) return <div>loading</div>;
+  return (
+    <div>
+      <span data-testid="user">{user ? user.name : 'none'}</span>
+      <span data-testid="conn-err">{String(connectionError)}</span>
+    </div>
+  );
+}
+
+describe('AuthSession, in-memory tokens & service worker safety', () => {
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    clearStoredTokens();
+    document.cookie = 'bs_csrf_token=test-csrf-123; path=/';
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it('never stores access or refresh tokens in localStorage or sessionStorage and clears legacy keys', () => {
+    localStorage.setItem('bs_access_token', 'old-access');
+    localStorage.setItem('bs_refresh_token', 'old-refresh');
+    sessionStorage.setItem('bs_access_token', 'old-session-access');
+
+    setStoredTokens({ accessToken: 'mem-access-jwt', kilnId: 'kiln-1' });
+
+    expect(localStorage.getItem('bs_access_token')).toBeNull();
+    expect(localStorage.getItem('bs_refresh_token')).toBeNull();
+    expect(sessionStorage.getItem('bs_access_token')).toBeNull();
+    expect(localStorage.getItem('bs_active_kiln_id')).toBe('kiln-1');
+  });
+
+  it('deduplicates concurrent 401 refreshes into a single /auth/refresh call with credentials and X-CSRF-Token', async () => {
+    setStoredTokens({ accessToken: 'expired-jwt', kilnId: 'kiln-1' });
+    let refreshCalls = 0;
+    let currentJwt = 'expired-jwt';
+
+    global.fetch = vi.fn(async (url, opts = {}) => {
+      if (String(url).endsWith('/auth/refresh')) {
+        refreshCalls += 1;
+        expect(opts.credentials).toBe('include');
+        expect(opts.headers['X-CSRF-Token']).toBe('test-csrf-123');
+        currentJwt = 'fresh-jwt';
+        return new Response(JSON.stringify({ success: true, data: { accessToken: 'fresh-jwt' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (opts.headers?.Authorization === 'Bearer fresh-jwt' && currentJwt === 'fresh-jwt') {
+        return new Response(JSON.stringify({ success: true, data: { ok: true } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ success: false, error: { code: 'UNAUTHORIZED' } }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const [r1, r2] = await Promise.all([apiRequest('/labour'), apiRequest('/stock/summary')]);
+    expect(r1.ok).toBe(true);
+    expect(r2.ok).toBe(true);
+    expect(refreshCalls).toBe(1);
+  });
+
+  it('silent refresh at startup: 401 sends user to unauthenticated state; network error shows bilingual retry banner', async () => {
+    // 1. 401 -> no user, no connection error banner
+    global.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ success: false, error: { code: 'INVALID_REFRESH_TOKEN' } }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+
+    const { unmount } = render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <SessionProbe />
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('none'));
+    expect(screen.getByTestId('conn-err')).toHaveTextContent('false');
+    unmount();
+
+    // 2. Network error -> bilingual connection alert + Retry button
+    global.fetch = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+
+    render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <SessionProbe />
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.getByRole('alert')).toHaveTextContent('No connection, try again');
+    expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
+  });
+
+  it('vite.config.js service worker config never caches /api or /auth routes', () => {
+    const configSrc = fs.readFileSync(path.resolve(__dirname, '../../vite.config.js'), 'utf-8');
+    expect(configSrc).toContain("handler: 'NetworkOnly'");
+    expect(configSrc).toContain("url.pathname.startsWith('/api/')");
+    expect(configSrc).toContain('navigateFallbackDenylist');
+    expect(configSrc).toContain('/^\\/api/');
+  });
+});

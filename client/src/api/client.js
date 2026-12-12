@@ -1,29 +1,123 @@
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
 const STORAGE_KEYS = {
-  ACCESS: 'bs_access_token',
-  REFRESH: 'bs_refresh_token',
+  LEGACY_ACCESS: 'bs_access_token',
+  LEGACY_REFRESH: 'bs_refresh_token',
   KILN_ID: 'bs_active_kiln_id',
 };
 
+let memoryAccessToken = null;
+let inFlightRefresh = null;
+
+function clearLegacyTokenStorage() {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(STORAGE_KEYS.LEGACY_ACCESS);
+    localStorage.removeItem(STORAGE_KEYS.LEGACY_REFRESH);
+    sessionStorage.removeItem(STORAGE_KEYS.LEGACY_ACCESS);
+    sessionStorage.removeItem(STORAGE_KEYS.LEGACY_REFRESH);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function getCsrfToken() {
+  if (typeof document === 'undefined') return null;
+  const cookies = document.cookie ? document.cookie.split(';') : [];
+  for (const part of cookies) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const name = part.slice(0, idx).trim();
+    if (name === 'bs_csrf_token') {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return null;
+}
+
 export function getStoredTokens() {
+  let kilnId = null;
+  if (typeof window !== 'undefined') {
+    try {
+      kilnId = localStorage.getItem(STORAGE_KEYS.KILN_ID);
+    } catch {
+      kilnId = null;
+    }
+  }
   return {
-    accessToken: localStorage.getItem(STORAGE_KEYS.ACCESS),
-    refreshToken: localStorage.getItem(STORAGE_KEYS.REFRESH),
-    kilnId: localStorage.getItem(STORAGE_KEYS.KILN_ID),
+    accessToken: memoryAccessToken,
+    kilnId,
   };
 }
 
-export function setStoredTokens({ accessToken, refreshToken, kilnId }) {
-  if (accessToken) localStorage.setItem(STORAGE_KEYS.ACCESS, accessToken);
-  if (refreshToken) localStorage.setItem(STORAGE_KEYS.REFRESH, refreshToken);
-  if (kilnId) localStorage.setItem(STORAGE_KEYS.KILN_ID, kilnId);
+export function setStoredTokens({ accessToken, kilnId }) {
+  clearLegacyTokenStorage();
+  if (accessToken !== undefined) {
+    memoryAccessToken = accessToken || null;
+  }
+  if (kilnId && typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(STORAGE_KEYS.KILN_ID, kilnId);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
 }
 
 export function clearStoredTokens() {
-  localStorage.removeItem(STORAGE_KEYS.ACCESS);
-  localStorage.removeItem(STORAGE_KEYS.REFRESH);
-  localStorage.removeItem(STORAGE_KEYS.KILN_ID);
+  memoryAccessToken = null;
+  clearLegacyTokenStorage();
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.KILN_ID);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+}
+
+export async function silentRefresh() {
+  clearLegacyTokenStorage();
+  if (inFlightRefresh) {
+    return inFlightRefresh;
+  }
+
+  inFlightRefresh = (async () => {
+    const { kilnId } = getStoredTokens();
+    const csrfToken = getCsrfToken();
+    const headers = { 'Content-Type': 'application/json' };
+    if (csrfToken) {
+      headers['X-CSRF-Token'] = csrfToken;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify(kilnId ? { kilnId } : {}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.data?.accessToken) {
+        setStoredTokens({
+          accessToken: data.data.accessToken,
+          kilnId: data.data.activeKiln?.id,
+        });
+        return { ok: true, data: data.data };
+      }
+      if (res.status === 401 || res.status === 403) {
+        memoryAccessToken = null;
+        return { ok: false, reason: 'unauthorized' };
+      }
+      return { ok: false, reason: 'network' };
+    } catch {
+      return { ok: false, reason: 'network' };
+    } finally {
+      inFlightRefresh = null;
+    }
+  })();
+
+  return inFlightRefresh;
 }
 
 async function rawRequest(path, options = {}) {
@@ -38,9 +132,16 @@ async function rawRequest(path, options = {}) {
   if (kilnId) {
     headers['X-Kiln-Id'] = kilnId;
   }
+  if (path === '/auth/refresh' || path === '/auth/logout') {
+    const csrfToken = getCsrfToken();
+    if (csrfToken) {
+      headers['X-CSRF-Token'] = csrfToken;
+    }
+  }
 
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
+    credentials: 'include',
     headers,
   });
 
@@ -51,24 +152,12 @@ async function rawRequest(path, options = {}) {
 export async function apiRequest(path, options = {}) {
   let { res, data } = await rawRequest(path, options);
 
-  if (res.status === 401 && !options._retried) {
-    const { refreshToken, kilnId } = getStoredTokens();
-    if (refreshToken) {
-      const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken, kilnId }),
-      });
-      const refreshData = await refreshRes.json().catch(() => ({}));
-      if (refreshRes.ok && refreshData.data?.accessToken) {
-        setStoredTokens({
-          accessToken: refreshData.data.accessToken,
-          refreshToken: refreshData.data.refreshToken,
-        });
-        ({ res, data } = await rawRequest(path, { ...options, _retried: true }));
-      } else {
-        clearStoredTokens();
-      }
+  if (res.status === 401 && !options._retried && path !== '/auth/refresh' && path !== '/auth/login') {
+    const refreshed = await silentRefresh();
+    if (refreshed.ok) {
+      ({ res, data } = await rawRequest(path, { ...options, _retried: true }));
+    } else if (refreshed.reason === 'unauthorized') {
+      clearStoredTokens();
     }
   }
 
@@ -93,28 +182,16 @@ export async function apiDownload(path) {
     const headers = {};
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     if (kilnId) headers['X-Kiln-Id'] = kilnId;
-    return fetch(`${API_BASE}${path}`, { headers });
+    return fetch(`${API_BASE}${path}`, { credentials: 'include', headers });
   };
 
   let res = await fetchFile();
   if (res.status === 401) {
-    const { refreshToken, kilnId } = getStoredTokens();
-    if (refreshToken) {
-      const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken, kilnId }),
-      });
-      const refreshData = await refreshRes.json().catch(() => ({}));
-      if (refreshRes.ok && refreshData.data?.accessToken) {
-        setStoredTokens({
-          accessToken: refreshData.data.accessToken,
-          refreshToken: refreshData.data.refreshToken,
-        });
-        res = await fetchFile();
-      } else {
-        clearStoredTokens();
-      }
+    const refreshed = await silentRefresh();
+    if (refreshed.ok) {
+      res = await fetchFile();
+    } else if (refreshed.reason === 'unauthorized') {
+      clearStoredTokens();
     }
   }
 

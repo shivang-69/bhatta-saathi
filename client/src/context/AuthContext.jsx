@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   apiRequest,
-  getStoredTokens,
+  silentRefresh,
   setStoredTokens,
   clearStoredTokens,
 } from '../api/client';
@@ -16,18 +16,19 @@ export function AuthProvider({ children }) {
   const [activeRole, setActiveRole] = useState(null);
   const [memberships, setMemberships] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [connectionError, setConnectionError] = useState(false);
 
   const applySession = useCallback(
     (data) => {
+      setConnectionError(false);
       setUser(data.user);
       setActiveKiln(data.activeKiln);
       setActiveRole(data.activeRole);
       setMemberships(data.memberships || []);
       setMode(data.user?.displayMode || 'bilingual');
-      if (data.accessToken || data.refreshToken || data.activeKiln?.id) {
+      if (data.accessToken || data.activeKiln?.id) {
         setStoredTokens({
           accessToken: data.accessToken,
-          refreshToken: data.refreshToken,
           kilnId: data.activeKiln?.id,
         });
       }
@@ -35,20 +36,24 @@ export function AuthProvider({ children }) {
     [setMode]
   );
 
-  useEffect(() => {
-    const { accessToken } = getStoredTokens();
-    if (!accessToken) {
-      setLoading(false);
-      return;
+  const restoreSession = useCallback(async () => {
+    setLoading(true);
+    setConnectionError(false);
+    const result = await silentRefresh();
+    if (result.ok) {
+      applySession(result.data);
+    } else if (result.reason === 'network') {
+      setConnectionError(true);
+    } else {
+      clearStoredTokens();
+      resetMode();
     }
-    apiRequest('/auth/me')
-      .then(applySession)
-      .catch(() => {
-        clearStoredTokens();
-        resetMode();
-      })
-      .finally(() => setLoading(false));
+    setLoading(false);
   }, [applySession, resetMode]);
+
+  useEffect(() => {
+    restoreSession();
+  }, [restoreSession]);
 
   useEffect(() => {
     const onMustChangePin = () => {
@@ -88,23 +93,22 @@ export function AuthProvider({ children }) {
   };
 
   const changePin = async (currentPin, newPin) => {
-    const { refreshToken } = getStoredTokens();
     const data = await apiRequest('/auth/change-pin', {
       method: 'POST',
-      body: JSON.stringify({ currentPin, newPin, refreshToken: refreshToken || undefined }),
+      body: JSON.stringify({ currentPin, newPin }),
     });
     setUser((prev) => (prev ? { ...prev, mustChangePin: false } : prev));
     return data;
   };
 
   const logout = async () => {
-    const { refreshToken } = getStoredTokens();
     await apiRequest('/auth/logout', {
       method: 'POST',
-      body: JSON.stringify({ refreshToken }),
+      body: JSON.stringify({}),
     }).catch(() => {});
     clearStoredTokens();
     resetMode();
+    setConnectionError(false);
     setUser(null);
     setActiveKiln(null);
     setActiveRole(null);
@@ -119,6 +123,8 @@ export function AuthProvider({ children }) {
         activeRole,
         memberships,
         loading,
+        connectionError,
+        retrySession: restoreSession,
         login,
         registerKiln,
         changePin,
@@ -126,6 +132,21 @@ export function AuthProvider({ children }) {
         updateDisplayMode,
       }}
     >
+      {connectionError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 bg-amber-100 px-4 py-2 text-xs font-bold text-ink border-b border-amber"
+        >
+          <span>कोई इंटरनेट कनेक्शन नहीं, कृपया पुनः प्रयास करें / No connection, try again</span>
+          <button
+            type="button"
+            onClick={restoreSession}
+            className="rounded-lg bg-forest px-3 py-1 text-white hover:opacity-90"
+          >
+            पुनः प्रयास करें / Retry
+          </button>
+        </div>
+      )}
       {children}
     </AuthContext.Provider>
   );
