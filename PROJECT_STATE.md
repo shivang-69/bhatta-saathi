@@ -31,11 +31,11 @@ Enterprise brick-kiln management SaaS (`भट्ठा साथी` / Bhatta S
 - **Step 7B — Hardened Export & Streaming ZIP Backup (`master`)**:
   - Backend Exports: `GET /api/v1/exports/csv` (`owner`/`accountant`, behind `mustChangePin` guard) supporting 14 datasets (`labour`, `pather`, `kachi`, `nikashi`, `kharaba`, `jalayee`, `mitti`, `sales`, `sales-register`, `transactions`, `stock-ledger`, `stock-summary`, `party-ledger`, `parties-outstanding`), `BigInt` paise-to-rupees formatting (`server/src/utils/money.js`), totals rows, 366-day & row-count caps with bilingual errors, cursor streaming with abort cleanup, and `exportRateLimiter`.
   - Backend Backup: `streamKilnBackupZip` (`server/src/services/backup.service.js`) + `GET /api/v1/backup/zip` (`owner`-only, DB-backed 3/hr rate limit via `AuditLog`, `Cache-Control: no-store`, cursor abort handling) producing a single ZIP with `manifest.json` (`schemaVersion`, `appVersion`, `kiln`, `createdAt`, `consistency: 'snapshot' | 'best-effort'`, `counts`, `sha256`) and 24 NDJSON collection files (including soft-deleted rows, stripping all user credentials/lockout/other-kiln data).
-  - CLI: `scripts/backup-cli.mjs` (`--kilnId` required, refuses output inside git repo, restrictive file permissions, prints SHA-256 & counts, never prints DB URI/secrets; `backups/` & `*.zip` ignored in `.gitignore`).
+  - CLI: `scripts/backup-cli.mjs` (`--kilnId` required, refuses output inside git repo, restrictive file permissions, prints SHA-256 & counts, never prints DB URI/secrets; `backups/` & `*.zip` ignored in `.gitignore`), plus offline `node scripts/backup-cli.mjs verify <zip>` (validates `manifest.json`, `schemaVersion`, file presence, SHA-256, line counts, and scans for credential fields without connecting to DB or printing data).
   - Frontend: `ExportPage` (`/exports`) with all 14 datasets & bilingual cap errors, `BackupPage` (`/settings/backup`) with ZIP download, last backup timestamp, and `best-effort` note, plus `HomePage` 7-day backup reminder card for owners.
 
 ## What Is Next
-- Continue any remaining secondary UI screens (e.g., Party/Sales pages, Settings, or Master Setup pages), XLSX export support, or restore-from-backup workflow if desired.
+- Continue any remaining secondary UI screens (e.g., Party/Sales pages, Settings, or Master Setup pages), XLSX export support, or **Step 7D** safe restore-from-backup workflow (see `SPEC.md`).
 
 ## Open Questions
 - Whether to delete/archive merged branches (`ui-redesign`, `fix-7a-pin-gaps`) on local/origin.
