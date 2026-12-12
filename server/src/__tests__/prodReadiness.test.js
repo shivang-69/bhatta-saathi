@@ -306,4 +306,43 @@ describe('Step 7C Production Readiness', () => {
       }
     }
   });
+
+  test('production build assets, self-hosted fonts, and service worker comply with CSP when SERVE_CLIENT=true', async () => {
+    const clientDist = path.resolve(__dirname, '../../../client/dist');
+    if (!fs.existsSync(path.join(clientDist, 'index.html'))) {
+      // Build exists in CI and after client build; skip gracefully only if not built locally
+      return;
+    }
+
+    process.env.SERVE_CLIENT = 'true';
+    const app = createApp();
+
+    const loginRes = await request(app).get('/login');
+    expect(loginRes.status).toBe(200);
+    const csp = loginRes.headers['content-security-policy'];
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("font-src 'self' data:");
+    expect(csp).toContain("worker-src 'self'");
+    expect(csp).toContain("manifest-src 'self'");
+    expect(csp).not.toContain('unsafe-eval');
+
+    // No inline <script> or remote CDN links in built index.html
+    expect(loginRes.text).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+    expect(loginRes.text).not.toMatch(/https?:\/\//i);
+
+    const assets = fs.readdirSync(path.join(clientDist, 'assets'));
+    const jsFile = assets.find((f) => f.startsWith('index-') && f.endsWith('.js'));
+    const cssFile = assets.find((f) => f.startsWith('index-') && f.endsWith('.css'));
+    const fontFile = assets.find((f) => f.endsWith('.woff2'));
+    expect(jsFile).toBeTruthy();
+    expect(cssFile).toBeTruthy();
+    expect(fontFile).toBeTruthy();
+
+    expect((await request(app).get(`/assets/${jsFile}`)).status).toBe(200);
+    expect((await request(app).get(`/assets/${cssFile}`)).status).toBe(200);
+    expect((await request(app).get(`/assets/${fontFile}`)).status).toBe(200);
+    expect((await request(app).get('/sw.js')).status).toBe(200);
+    expect((await request(app).get('/manifest.webmanifest')).status).toBe(200);
+  });
 });
