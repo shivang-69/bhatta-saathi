@@ -7,6 +7,24 @@ const { isTrivialPin, generateSecurePin } = require('../utils/pin');
 
 const app = createApp();
 
+function parseCookies(setCookieHeaders = []) {
+  const map = {};
+  for (const raw of setCookieHeaders) {
+    const [pair] = raw.split(';');
+    const eq = pair.indexOf('=');
+    if (eq > 0) {
+      map[pair.slice(0, eq).trim()] = pair.slice(eq + 1).trim();
+    }
+  }
+  return map;
+}
+
+function cookieHeader(cookies) {
+  return Object.entries(cookies)
+    .map(([k, v]) => `${k}=${v}`)
+    .join('; ');
+}
+
 const baseOwner = {
   kilnName: 'Shree Ram Bhatta',
   kilnType: 'zigzag',
@@ -24,7 +42,10 @@ describe('Auth API', () => {
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
     expect(res.body.data.accessToken).toBeDefined();
-    expect(res.body.data.refreshToken).toBeDefined();
+    expect(res.body.data.refreshToken).toBeUndefined();
+    const cookies = parseCookies(res.headers['set-cookie']);
+    expect(cookies.bs_refresh_token).toBeDefined();
+    expect(cookies.bs_csrf_token).toBeDefined();
     expect(res.body.data.activeRole).toBe('owner');
     expect(res.body.data.activeKiln.name).toBe('Shree Ram Bhatta');
     expect(res.body.data.activeKiln.kilnType).toBe('zigzag');
@@ -58,47 +79,100 @@ describe('Auth API', () => {
     expect(passRes.body.data.accessToken).toBeDefined();
   });
 
-  test('locks account after 5 failed login attempts and blocks subsequent attempts', async () => {
+  test('locks account after 5 failed login attempts and returns anti-enumeration response matching unknown mobile and wrong PIN', async () => {
     await request(app).post('/api/v1/auth/register').send(baseOwner);
 
+    const unknownRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ mobile: '9999999999', pin: '9999' });
+    expect(unknownRes.status).toBe(401);
+
+    let wrongPinRes;
     for (let i = 0; i < 4; i += 1) {
-      const failRes = await request(app)
+      wrongPinRes = await request(app)
         .post('/api/v1/auth/login')
         .send({ mobile: baseOwner.mobile, pin: '9999' });
-      expect(failRes.status).toBe(401);
+      expect(wrongPinRes.status).toBe(401);
     }
 
     const fifthRes = await request(app)
       .post('/api/v1/auth/login')
       .send({ mobile: baseOwner.mobile, pin: '9999' });
-    expect(fifthRes.status).toBe(429);
-    expect(fifthRes.body.error.code).toBe('ACCOUNT_LOCKED');
+    expect(fifthRes.status).toBe(401);
 
-    // Even correct PIN is blocked while locked
+    // Even correct PIN is blocked while locked, with identical response shape and message
     const lockedRes = await request(app)
       .post('/api/v1/auth/login')
       .send({ mobile: baseOwner.mobile, pin: '7913' });
-    expect(lockedRes.status).toBe(429);
-    expect(lockedRes.body.error.code).toBe('ACCOUNT_LOCKED');
+    expect(lockedRes.status).toBe(401);
+    expect(lockedRes.body).toEqual(unknownRes.body);
+    expect(wrongPinRes.body).toEqual(unknownRes.body);
+    expect(fifthRes.body).toEqual(unknownRes.body);
   });
 
-  test('rotates refresh token and revokes entire family on reuse', async () => {
+  test('rotates httpOnly refresh cookie, enforces CSRF, and revokes entire family on reuse', async () => {
     const reg = await request(app).post('/api/v1/auth/register').send(baseOwner);
-    const token1 = reg.body.data.refreshToken;
+    const setCookies1 = reg.headers['set-cookie'];
+    const cookies1 = parseCookies(setCookies1);
 
-    const ref1 = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: token1 });
+    // Verify cookie flags
+    const refreshRaw = setCookies1.find((c) => c.startsWith('bs_refresh_token='));
+    const csrfRaw = setCookies1.find((c) => c.startsWith('bs_csrf_token='));
+    expect(refreshRaw).toContain('HttpOnly');
+    expect(refreshRaw).toContain('Path=/api/v1/auth');
+    expect(refreshRaw).toContain('SameSite=Lax');
+    expect(csrfRaw).not.toContain('HttpOnly');
+    expect(csrfRaw).toContain('Path=/');
+
+    // Missing CSRF header -> 403
+    const noCsrf = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader(cookies1));
+    expect(noCsrf.status).toBe(403);
+    expect(noCsrf.body.error.code).toBe('CSRF_TOKEN_INVALID');
+
+    // Wrong Origin -> 403 (CORS)
+    const badOrigin = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader(cookies1))
+      .set('Origin', 'https://evil.example.com')
+      .set('X-CSRF-Token', cookies1.bs_csrf_token);
+    expect(badOrigin.status).toBe(403);
+    expect(badOrigin.body.error.code).toBe('CORS_FORBIDDEN');
+
+    // Wrong Referer -> 403 (CSRF_ORIGIN_REJECTED)
+    const badReferer = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader(cookies1))
+      .set('Referer', 'https://evil.example.com/phish')
+      .set('X-CSRF-Token', cookies1.bs_csrf_token);
+    expect(badReferer.status).toBe(403);
+    expect(badReferer.body.error.code).toBe('CSRF_ORIGIN_REJECTED');
+
+    // Valid refresh -> 200 and rotates both cookies
+    const ref1 = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader(cookies1))
+      .set('Origin', 'http://localhost:5173')
+      .set('X-CSRF-Token', cookies1.bs_csrf_token);
     expect(ref1.status).toBe(200);
-    const token2 = ref1.body.data.refreshToken;
-    expect(token2).not.toBe(token1);
+    expect(ref1.body.data.accessToken).toBeDefined();
+    expect(ref1.body.data.refreshToken).toBeUndefined();
+    const cookies2 = parseCookies(ref1.headers['set-cookie']);
+    expect(cookies2.bs_refresh_token).not.toBe(cookies1.bs_refresh_token);
 
     // Reuse old token1 -> must detect reuse and revoke entire family (including token2)
-    const reuseRes = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: token1 });
+    const reuseRes = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader(cookies1))
+      .set('X-CSRF-Token', cookies1.bs_csrf_token);
     expect(reuseRes.status).toBe(401);
     expect(reuseRes.body.error.code).toBe('TOKEN_REUSE_DETECTED');
 
     const afterRevoke = await request(app)
       .post('/api/v1/auth/refresh')
-      .send({ refreshToken: token2 });
+      .set('Cookie', cookieHeader(cookies2))
+      .set('X-CSRF-Token', cookies2.bs_csrf_token);
     expect(afterRevoke.status).toBe(401);
   });
 
@@ -115,9 +189,10 @@ describe('Auth API', () => {
     expect(user.refreshTokens.length).toBeLessThanOrEqual(MAX_REFRESH_TOKENS);
   });
 
-  test('logout revokes refresh token and preferences update displayMode', async () => {
+  test('logout enforces CSRF, revokes refresh cookie, and preferences update displayMode', async () => {
     const reg = await request(app).post('/api/v1/auth/register').send(baseOwner);
-    const { accessToken, refreshToken } = reg.body.data;
+    const { accessToken } = reg.body.data;
+    const cookies = parseCookies(reg.headers['set-cookie']);
 
     const prefRes = await request(app)
       .patch('/api/v1/auth/me/preferences')
@@ -126,14 +201,22 @@ describe('Auth API', () => {
     expect(prefRes.status).toBe(200);
     expect(prefRes.body.data.user.displayMode).toBe('hi');
 
+    // Missing CSRF on logout -> 403
+    const noCsrfLogout = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Cookie', cookieHeader(cookies));
+    expect(noCsrfLogout.status).toBe(403);
+
     const logoutRes = await request(app)
       .post('/api/v1/auth/logout')
-      .send({ refreshToken });
+      .set('Cookie', cookieHeader(cookies))
+      .set('X-CSRF-Token', cookies.bs_csrf_token);
     expect(logoutRes.status).toBe(200);
 
     const refreshAfterLogout = await request(app)
       .post('/api/v1/auth/refresh')
-      .send({ refreshToken });
+      .set('Cookie', cookieHeader(cookies))
+      .set('X-CSRF-Token', cookies.bs_csrf_token);
     expect(refreshAfterLogout.status).toBe(401);
   });
 
@@ -167,7 +250,7 @@ describe('Auth API', () => {
       pin: '2468',
     });
     const munshiToken = munshiLogin.body.data.accessToken;
-    const munshiRefresh = munshiLogin.body.data.refreshToken;
+    const munshiCookies = parseCookies(munshiLogin.headers['set-cookie']);
     const accToken = (
       await request(app).post('/api/v1/auth/login').send({ mobile: '9876543212', pin: '3690' })
     ).body.data.accessToken;
@@ -190,7 +273,8 @@ describe('Auth API', () => {
       await request(app).post('/api/v1/auth/login').send({ mobile: '9876543211', pin: '9999' });
     }
     const lockedRes = await request(app).post('/api/v1/auth/login').send({ mobile: '9876543211', pin: '2468' });
-    expect(lockedRes.status).toBe(429);
+    expect(lockedRes.status).toBe(401);
+    expect(lockedRes.body.error.code).toBe('INVALID_CREDENTIALS');
 
     const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -216,7 +300,12 @@ describe('Auth API', () => {
       (await request(app).post('/api/v1/auth/login').send({ mobile: '9876543211', pin: '2468' })).status
     ).toBe(401);
     expect(
-      (await request(app).post('/api/v1/auth/refresh').send({ refreshToken: munshiRefresh })).status
+      (
+        await request(app)
+          .post('/api/v1/auth/refresh')
+          .set('Cookie', cookieHeader(munshiCookies))
+          .set('X-CSRF-Token', munshiCookies.bs_csrf_token)
+      ).status
     ).toBe(401);
     expect(
       (await request(app).post('/api/v1/auth/login').send({ mobile: '9876543211', pin: newPin })).status
@@ -296,22 +385,35 @@ describe('Auth API', () => {
       .send({ currentPin: '0000', newPin: '7531' });
     expect(wrong.status).toBe(401);
 
+    const c1 = parseCookies(l1.headers['set-cookie']);
+    const c2 = parseCookies(l2.headers['set-cookie']);
+
     const ok = await request(app)
       .post('/api/v1/auth/change-pin')
       .set('Authorization', `Bearer ${l1.body.data.accessToken}`)
+      .set('Cookie', cookieHeader(c1))
       .send({
         currentPin: baseOwner.pin,
         newPin: '7531',
-        refreshToken: l1.body.data.refreshToken,
       });
     expect(ok.status).toBe(200);
     expect(ok.headers['cache-control']).toBe('no-store');
 
     expect(
-      (await request(app).post('/api/v1/auth/refresh').send({ refreshToken: l1.body.data.refreshToken })).status
+      (
+        await request(app)
+          .post('/api/v1/auth/refresh')
+          .set('Cookie', cookieHeader(c1))
+          .set('X-CSRF-Token', c1.bs_csrf_token)
+      ).status
     ).toBe(200);
     expect(
-      (await request(app).post('/api/v1/auth/refresh').send({ refreshToken: l2.body.data.refreshToken })).status
+      (
+        await request(app)
+          .post('/api/v1/auth/refresh')
+          .set('Cookie', cookieHeader(c2))
+          .set('X-CSRF-Token', c2.bs_csrf_token)
+      ).status
     ).toBe(401);
     expect(
       (await request(app).post('/api/v1/auth/login').send({ mobile: baseOwner.mobile, pin: '7531' })).status
@@ -368,13 +470,16 @@ describe('Auth API', () => {
     expect(loginRes.status).toBe(200);
     expect(loginRes.body.data.user.mustChangePin).toBe(true);
     const munshiToken = loginRes.body.data.accessToken;
-    const munshiRefresh = loginRes.body.data.refreshToken;
+    const munshiCookies = parseCookies(loginRes.headers['set-cookie']);
 
     const meRes = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${munshiToken}`);
     expect(meRes.status).toBe(200);
     expect(meRes.body.data.user.mustChangePin).toBe(true);
 
-    const refreshRes = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: munshiRefresh });
+    const refreshRes = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader(munshiCookies))
+      .set('X-CSRF-Token', munshiCookies.bs_csrf_token);
     expect(refreshRes.status).toBe(200);
 
     const patherBlocked = await request(app)
@@ -400,7 +505,8 @@ describe('Auth API', () => {
     const changeRes = await request(app)
       .post('/api/v1/auth/change-pin')
       .set('Authorization', `Bearer ${munshiToken}`)
-      .send({ currentPin: tempPin1, newPin: '7531', refreshToken: munshiRefresh });
+      .set('Cookie', cookieHeader(munshiCookies))
+      .send({ currentPin: tempPin1, newPin: '7531' });
     expect(changeRes.status).toBe(200);
 
     const meAfter = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${munshiToken}`);
@@ -427,10 +533,12 @@ describe('Auth API', () => {
     expect(labourBlockedAgain.status).toBe(403);
     expect(labourBlockedAgain.body.error.code).toBe('MUST_CHANGE_PIN');
 
+    const c2 = parseCookies(login2.headers['set-cookie']);
     const logoutAllowed = await request(app)
       .post('/api/v1/auth/logout')
       .set('Authorization', `Bearer ${login2.body.data.accessToken}`)
-      .send({ refreshToken: login2.body.data.refreshToken });
+      .set('Cookie', cookieHeader(c2))
+      .set('X-CSRF-Token', c2.bs_csrf_token);
     expect(logoutAllowed.status).toBe(200);
   });
 
@@ -554,7 +662,8 @@ describe('Auth API', () => {
     const changeRes = await request(app)
       .post('/api/v1/auth/change-pin')
       .set('Authorization', `Bearer ${loginRes.body.data.accessToken}`)
-      .send({ currentPin: '2468', newPin: '8642', refreshToken: loginRes.body.data.refreshToken });
+      .set('Cookie', loginRes.headers['set-cookie'])
+      .send({ currentPin: '2468', newPin: '8642' });
     expect(changeRes.status).toBe(200);
 
     const okRes = await request(app)

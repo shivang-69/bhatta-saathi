@@ -35,7 +35,8 @@ describe('Role-based Access Control', () => {
     await request(app)
       .post('/api/v1/auth/change-pin')
       .set('Authorization', `Bearer ${munshiToken}`)
-      .send({ currentPin: '2468', newPin: '8426', refreshToken: mLogin.body.data.refreshToken });
+      .set('Cookie', mLogin.headers['set-cookie'])
+      .send({ currentPin: '2468', newPin: '8426' });
 
     const aLogin = await request(app)
       .post('/api/v1/auth/login')
@@ -44,7 +45,8 @@ describe('Role-based Access Control', () => {
     await request(app)
       .post('/api/v1/auth/change-pin')
       .set('Authorization', `Bearer ${accountantToken}`)
-      .send({ currentPin: '3691', newPin: '9517', refreshToken: aLogin.body.data.refreshToken });
+      .set('Cookie', aLogin.headers['set-cookie'])
+      .send({ currentPin: '3691', newPin: '9517' });
   });
 
   test('owner can list users, update kiln, and view audit logs', async () => {

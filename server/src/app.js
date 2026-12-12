@@ -40,7 +40,7 @@ const partyPaymentRoutes = require('./routes/partyPayment.routes');
 const saleReportRoutes = require('./routes/saleReport.routes');
 const brand = require('../../shared/brand.json');
 
-function createApp() {
+function createApp({ isDbReady = () => mongoose.connection.readyState === 1 } = {}) {
   const app = express();
   const env = getEnv();
 
@@ -114,7 +114,7 @@ function createApp() {
 
   app.get('/readyz', healthRateLimiter, (req, res) => {
     res.set('Cache-Control', 'no-store');
-    const ready = mongoose.connection.readyState === 1;
+    const ready = isDbReady();
     if (!ready) {
       return res.status(503).json({ status: 'not ok' });
     }

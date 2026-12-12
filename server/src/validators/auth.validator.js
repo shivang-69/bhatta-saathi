@@ -37,13 +37,10 @@ const loginSchema = z
   });
 
 const refreshSchema = z.object({
-  refreshToken: z.string().min(1, 'Refresh token is required'),
   kilnId: z.string().trim().optional(),
 });
 
-const logoutSchema = z.object({
-  refreshToken: z.string().min(1).optional(),
-});
+const logoutSchema = z.object({});
 
 const preferencesSchema = z.object({
   displayMode: z.enum(DISPLAY_MODES),

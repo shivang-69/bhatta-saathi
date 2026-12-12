@@ -11,6 +11,7 @@ const { User, MAX_REFRESH_TOKENS } = require('../models/User');
 const { Membership } = require('../models/Membership');
 const { recordAudit } = require('../services/audit.service');
 const {
+  DUMMY_PIN_HASH,
   hashPin,
   verifyPin,
   hashPassword,
@@ -24,6 +25,12 @@ const {
 const { validate } = require('../middleware/validate');
 const { authRateLimiter, pinRateLimiter } = require('../middleware/rateLimit');
 const { authenticate } = require('../middleware/auth');
+const {
+  REFRESH_COOKIE_NAME,
+  setAuthCookies,
+  clearAuthCookies,
+  requireCsrf,
+} = require('../middleware/csrf');
 const { runAtomic } = require('../services/ledger.service');
 const { isTrivialPin } = require('../utils/pin');
 const {
@@ -251,11 +258,12 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
       kilnId: createdKiln,
     });
 
+    setAuthCookies(res, refreshToken);
+
     return res.status(201).json({
       success: true,
       data: {
         accessToken,
-        refreshToken,
         user: sanitizeUser(createdUser),
         activeKiln: formattedMembership.kiln,
         activeRole: 'owner',
@@ -273,13 +281,13 @@ router.post('/login', authRateLimiter, validate(loginSchema), async (req, res, n
 
     const user = await User.findOne({ mobile }).select('+pinHash +passwordHash +refreshTokens');
     if (!user) {
+      await verifyPin(pin || '0000', DUMMY_PIN_HASH);
       throw new AppError('Invalid mobile number or PIN', 401, 'INVALID_CREDENTIALS');
     }
 
     if (user.lockedUntil && user.lockedUntil > new Date()) {
-      throw new AppError('Account temporarily locked due to too many failed attempts', 429, 'ACCOUNT_LOCKED', {
-        lockedUntil: user.lockedUntil.toISOString(),
-      });
+      await verifyPin(pin || '0000', DUMMY_PIN_HASH);
+      throw new AppError('Invalid mobile number or PIN', 401, 'INVALID_CREDENTIALS');
     }
 
     let isValid = false;
@@ -299,12 +307,7 @@ router.post('/login', authRateLimiter, validate(loginSchema), async (req, res, n
         user.failedLoginAttempts = 0;
         await user.save();
 
-        throw new AppError(
-          'Account locked due to 5 failed login attempts',
-          429,
-          'ACCOUNT_LOCKED',
-          { lockedUntil: user.lockedUntil.toISOString(), lockoutLevel: user.lockoutLevel }
-        );
+        throw new AppError('Invalid mobile number or PIN', 401, 'INVALID_CREDENTIALS');
       }
       await user.save();
       throw new AppError('Invalid mobile number or PIN', 401, 'INVALID_CREDENTIALS');
@@ -341,11 +344,12 @@ router.post('/login', authRateLimiter, validate(loginSchema), async (req, res, n
     const formattedMemberships = activeMemberships.map(formatMembership);
     const activeFormatted = formatMembership(active);
 
+    setAuthCookies(res, refreshToken);
+
     return res.json({
       success: true,
       data: {
         accessToken,
-        refreshToken,
         user: sanitizeUser(user),
         activeKiln: activeFormatted.kiln,
         activeRole: active.role,
@@ -357,9 +361,13 @@ router.post('/login', authRateLimiter, validate(loginSchema), async (req, res, n
   }
 });
 
-router.post('/refresh', authRateLimiter, validate(refreshSchema), async (req, res, next) => {
+router.post('/refresh', authRateLimiter, requireCsrf, validate(refreshSchema), async (req, res, next) => {
   try {
-    const { refreshToken, kilnId } = req.body;
+    const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
+    const { kilnId } = req.body || {};
+    if (!refreshToken) {
+      throw new AppError('Invalid or missing refresh token', 401, 'INVALID_REFRESH_TOKEN');
+    }
 
     let payload;
     try {
@@ -419,11 +427,16 @@ router.post('/refresh', authRateLimiter, validate(refreshSchema), async (req, re
       role: active.role,
     });
 
+    setAuthCookies(res, newRefreshToken);
+
     return res.json({
       success: true,
       data: {
         accessToken,
-        refreshToken: newRefreshToken,
+        user: sanitizeUser(user),
+        activeKiln: formatMembership(active).kiln,
+        activeRole: active.role,
+        memberships: activeMemberships.map(formatMembership),
       },
     });
   } catch (err) {
@@ -431,9 +444,9 @@ router.post('/refresh', authRateLimiter, validate(refreshSchema), async (req, re
   }
 });
 
-router.post('/logout', validate(logoutSchema), async (req, res, next) => {
+router.post('/logout', requireCsrf, validate(logoutSchema), async (req, res, next) => {
   try {
-    const { refreshToken } = req.body;
+    const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
     if (refreshToken) {
       try {
         const payload = verifyRefreshToken(refreshToken);
@@ -448,6 +461,7 @@ router.post('/logout', validate(logoutSchema), async (req, res, next) => {
         // Ignore invalid/expired token on logout
       }
     }
+    clearAuthCookies(res);
     return res.json({ success: true, data: { loggedOut: true } });
   } catch (err) {
     return next(err);
@@ -507,7 +521,8 @@ router.patch('/me/preferences', authenticate, validate(preferencesSchema), async
 
 router.post('/change-pin', authenticate, pinRateLimiter, validate(changePinSchema), async (req, res, next) => {
   try {
-    const { currentPin, newPin, refreshToken } = req.body;
+    const { currentPin, newPin } = req.body;
+    const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body.refreshToken;
     const user = await User.findById(req.user._id).select('+pinHash +refreshTokens');
     if (!user) {
       throw new AppError('User not found', 404, 'NOT_FOUND');

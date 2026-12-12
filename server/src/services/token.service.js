@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const { getEnv } = require('../config/env');
 
 const BCRYPT_ROUNDS = 10;
+const DUMMY_PIN_HASH = bcrypt.hashSync('0000', BCRYPT_ROUNDS);
 
 function hmacPin(pin) {
   const { pinPepper } = getEnv();
@@ -81,6 +82,7 @@ function parseExpiryToDate(expiresInStr) {
 
 module.exports = {
   hmacPin,
+  DUMMY_PIN_HASH,
   hashPin,
   verifyPin,
   hashPassword,
