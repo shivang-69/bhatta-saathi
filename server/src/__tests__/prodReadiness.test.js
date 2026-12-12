@@ -345,4 +345,158 @@ describe('Step 7C Production Readiness', () => {
     expect((await request(app).get('/sw.js')).status).toBe(200);
     expect((await request(app).get('/manifest.webmanifest')).status).toBe(200);
   });
+
+  test('CORS preflight allows credentials, exact origin, required headers, Vary: Origin, exposes Content-Disposition, and blocks unlisted origins', async () => {
+    process.env.CLIENT_ORIGIN = 'https://app.bhattasaathi.in';
+    const app = createApp();
+
+    const preflightOk = await request(app)
+      .options('/api/v1/auth/refresh')
+      .set('Origin', 'https://app.bhattasaathi.in')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'Authorization, Content-Type, X-CSRF-Token');
+
+    expect(preflightOk.status).toBe(204);
+    expect(preflightOk.headers['access-control-allow-origin']).toBe('https://app.bhattasaathi.in');
+    expect(preflightOk.headers['access-control-allow-credentials']).toBe('true');
+    expect(preflightOk.headers.vary).toContain('Origin');
+    const allowedHeaders = preflightOk.headers['access-control-allow-headers'].toLowerCase();
+    expect(allowedHeaders).toContain('authorization');
+    expect(allowedHeaders).toContain('content-type');
+    expect(allowedHeaders).toContain('x-csrf-token');
+
+    const preflightBad = await request(app)
+      .options('/api/v1/auth/refresh')
+      .set('Origin', 'https://evil.example.com')
+      .set('Access-Control-Request-Method', 'POST');
+    expect(preflightBad.status).toBe(403);
+    expect(preflightBad.headers['access-control-allow-origin']).toBeUndefined();
+
+    // Verify Access-Control-Expose-Headers: Content-Disposition on export download
+    const reg = await request(app).post('/api/v1/auth/register').send({
+      kilnName: 'CORS Export Bhatta',
+      kilnType: 'BTK',
+      ownerName: 'Cors Owner',
+      mobile: '9833334444',
+      pin: '7913',
+    });
+    const exportRes = await request(app)
+      .get('/api/v1/exports/csv?dataset=labour')
+      .set('Origin', 'https://app.bhattasaathi.in')
+      .set('Authorization', `Bearer ${reg.body.data.accessToken}`);
+    expect(exportRes.status).toBe(200);
+    expect(exportRes.headers['access-control-expose-headers']).toContain('Content-Disposition');
+  });
+
+  test('serves built client on a separate origin with CSP allowing self and the API origin and completes login, refresh, and logout across origins', async () => {
+    const clientDist = path.resolve(__dirname, '../../../client/dist');
+    if (!fs.existsSync(path.join(clientDist, 'index.html'))) {
+      return;
+    }
+
+    // 1. Start API server on its own ephemeral origin with SERVE_CLIENT=false
+    process.env.SERVE_CLIENT = 'false';
+    const apiApp = createApp();
+    const apiServer = apiApp.listen(0);
+    await new Promise((r) => apiServer.once('listening', r));
+    const apiOrigin = `http://127.0.0.1:${apiServer.address().port}`;
+
+    // 2. Start static client server on a second ephemeral origin with Vercel-equivalent CSP
+    const clientApp = express();
+    clientApp.use((req, res, next) => {
+      res.setHeader(
+        'Content-Security-Policy',
+        `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' ${apiOrigin}; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'`
+      );
+      next();
+    });
+    clientApp.use(express.static(clientDist));
+    clientApp.get('*', (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+    const clientServer = clientApp.listen(0);
+    await new Promise((r) => clientServer.once('listening', r));
+    const clientOrigin = `http://127.0.0.1:${clientServer.address().port}`;
+
+    try {
+      // Re-create API app configured with the clientOrigin
+      process.env.CLIENT_ORIGIN = clientOrigin;
+      const configuredApiApp = createApp();
+      const configuredApiServer = configuredApiApp.listen(0);
+      await new Promise((r) => configuredApiServer.once('listening', r));
+      const targetApiOrigin = `http://127.0.0.1:${configuredApiServer.address().port}`;
+
+      try {
+        // Check client origin headers & CSP
+        const htmlRes = await fetch(`${clientOrigin}/login`);
+        expect(htmlRes.status).toBe(200);
+        expect(htmlRes.headers.get('content-security-policy')).toContain(`connect-src 'self' ${apiOrigin}`);
+
+        // Register + login + refresh + logout across the two origins
+        const regRes = await fetch(`${targetApiOrigin}/api/v1/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: clientOrigin },
+          body: JSON.stringify({
+            kilnName: 'Split Origin Bhatta',
+            kilnType: 'BTK',
+            ownerName: 'Split Owner',
+            mobile: '9844445555',
+            pin: '7913',
+          }),
+        });
+        expect(regRes.status).toBe(201);
+        expect(regRes.headers.get('access-control-allow-origin')).toBe(clientOrigin);
+
+        const loginRes = await fetch(`${targetApiOrigin}/api/v1/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: clientOrigin },
+          body: JSON.stringify({ mobile: '9844445555', pin: '7913' }),
+        });
+        expect(loginRes.status).toBe(200);
+        const loginJson = await loginRes.json();
+        const setCookie = loginRes.headers.getSetCookie ? loginRes.headers.getSetCookie() : [];
+        const cookieStr = setCookie.map((c) => c.split(';')[0]).join('; ');
+        expect(cookieStr).toContain('bs_refresh_token=');
+        expect(cookieStr).toContain('bs_csrf_token=');
+
+        const refreshRes = await fetch(`${targetApiOrigin}/api/v1/auth/refresh`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: clientOrigin,
+            Cookie: cookieStr,
+            'X-CSRF-Token': loginJson.data.csrfToken,
+          },
+          body: JSON.stringify({}),
+        });
+        expect(refreshRes.status).toBe(200);
+        const refreshJson = await refreshRes.json();
+        expect(refreshJson.data.accessToken).toBeDefined();
+        expect(refreshJson.data.csrfToken).not.toBe(loginJson.data.csrfToken);
+
+        const setCookie2 = refreshRes.headers.getSetCookie ? refreshRes.headers.getSetCookie() : [];
+        const cookieStr2 = setCookie2.map((c) => c.split(';')[0]).join('; ');
+
+        const logoutRes = await fetch(`${targetApiOrigin}/api/v1/auth/logout`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: clientOrigin,
+            Cookie: cookieStr2,
+            'X-CSRF-Token': refreshJson.data.csrfToken,
+          },
+          body: JSON.stringify({}),
+        });
+        expect(logoutRes.status).toBe(200);
+      } finally {
+        configuredApiServer.closeAllConnections?.();
+        await new Promise((r) => configuredApiServer.close(r));
+      }
+    } finally {
+      apiServer.closeAllConnections?.();
+      clientServer.closeAllConnections?.();
+      await Promise.all([
+        new Promise((r) => apiServer.close(r)),
+        new Promise((r) => clientServer.close(r)),
+      ]);
+    }
+  });
 });
