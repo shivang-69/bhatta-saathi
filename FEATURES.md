@@ -60,6 +60,6 @@ All UI is bilingual (Hindi main + English sub). Mark [x] when done.
 - [ ] Voice entry (Hindi) with confirm screen, read-aloud button
 - [ ] Alerts: advance limit crossed, low stock, high wastage
 - [x] Data export & kiln backup *(14 CSV datasets with UTF-8 BOM, formula-injection escaping, BigInt paise-to-rupees totals, 366-day/row caps; streaming ZIP backup with manifest.json, SHA-256 checksums, snapshot/best-effort consistency, DB rate limit 3/hr, CLI `scripts/backup-cli.mjs` + offline `verify`, and 7-day owner reminder; XLSX deferred)*
-- [x] Production readiness *(Step 7C: httpOnly refresh cookies + CSRF double-submit & Origin/Referer check, in-memory access tokens, Zod env validation, trust proxy + HTTPS/CSP/HSTS/CORS, `/healthz` & `/readyz`, redacted JSON logging, graceful shutdown, anti-enumeration login, `SERVE_CLIENT=true`, Dockerfile/docker-compose, CI with Gitleaks, `DEPLOY.md`)*
+- [x] Production readiness *(Step 7C + Vercel Split-Subdomain Prep: family-bound in-memory CSRF token + httpOnly refresh/CSRF cookies, CORS Expose-Headers `Content-Disposition`, `client/vercel.template.json` + build-time `generate-vercel-config.mjs` HTTPS guard, Zod env validation, trust proxy + HTTPS/CSP/short-HSTS/CORS, `/healthz` & `/readyz`, redacted JSON logging, graceful shutdown, anti-enumeration login, `SERVE_CLIENT=true`, Dockerfile/docker-compose, CI with Gitleaks, `DEPLOY.md`)*
 - [ ] Preformatted printable documents / PDF reports
 - [ ] Optional data-entry assistance for kilns (later, as a service)

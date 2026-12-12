@@ -1,127 +1,127 @@
 # Bhatta Saathi — Production Deployment Guide (तैनाती मार्गदर्शिका)
 
-This guide is written step by step for deploying **Bhatta Saathi** safely to any standard static + container host (or a single container host serving both API and frontend).
+This guide covers deploying **Bhatta Saathi** with:
+- **Frontend (React PWA)** on **Vercel** at `https://app.<domain>`
+- **Backend API (Node.js)** on a **container host** at `https://api.<domain>`
+
+Both share the same registrable `<domain>`, so cookies remain **same-site** (`SameSite=Lax`).
 
 ---
 
 ## 1. काम जो आपको खुद करने होंगे / Manual Steps You Must Do Yourself
 
-The codebase is deploy-ready, but these account and secret steps can only be done by you:
-1. Create your hosting account(s) (e.g., a container host for the Node.js API, and optionally a static host for `client/dist`).
-2. Buy/configure your domain name and DNS records.
-3. Configure MongoDB Atlas (cluster, database user, IP allowlist, alerts/backups).
-4. Generate and paste the production secrets into your hosting provider's **Environment Variables** dashboard (never commit them to git or share them in chat).
+1. **Buy a domain** (e.g., `bhattasaathi.in`) and manage its DNS records.
+2. **Create your Vercel account** and connect the GitHub repo.
+   - **Important Licensing Note**: **Vercel's Hobby plan is for non-commercial use only.** For commercial SaaS use, you must use a **Vercel Pro plan** (or another commercial static host).
+3. **Create your Container Host account** (e.g., Render, Fly.io, Railway, DigitalOcean App Platform) for the API.
+4. **Configure MongoDB Atlas** (cluster, database user, IP allowlist, backups, alerts).
+5. **Generate and paste production secrets** into your container host's Environment Variables dashboard (never commit them to git or paste them in chat).
 
 ---
 
-## 2. डोमेन और एक-साइट आर्किटेक्चर / Recommended Architecture: ONE Site
+## 2. डोमेन और DNS रिकॉर्ड्स / Domain & DNS Records
 
-**Recommended setup (Use ONE site):**
-Deploy the frontend and API on **one site** so the browser treats the `httpOnly` refresh cookie as **same-site** and `COOKIE_SAMESITE=lax` works reliably on all mobile browsers (including iOS Safari):
+In your DNS provider, create two records for your domain `<domain>`:
 
-- **Option A — Subdomains of the same domain (Static host + Container host)**:
-  - Frontend: `https://app.yourdomain.com` (`VITE_API_URL=https://api.yourdomain.com/api/v1`)
-  - API: `https://api.yourdomain.com`
-  - Server env: `CLIENT_ORIGIN=https://app.yourdomain.com`, `COOKIE_DOMAIN=.yourdomain.com`, `COOKIE_SAMESITE=lax`
-- **Option B — Single origin behind one host/proxy (`SERVE_CLIENT=true`)**:
-  - Frontend + API both on `https://app.yourdomain.com` (`VITE_API_URL=/api/v1`)
-  - Server env: `CLIENT_ORIGIN=https://app.yourdomain.com`, `SERVE_CLIENT=true`, `COOKIE_SAMESITE=lax` (leave `COOKIE_DOMAIN` blank)
+| Host / Name | Type | Target | Purpose |
+|---|---|---|---|
+| `app` (`app.<domain>`) | `CNAME` (or `A` per Vercel) | `cname.vercel-dns.com` | React PWA on Vercel |
+| `api` (`api.<domain>`) | `CNAME` (or `A` per host) | `<your-container-host-domain>` | Node.js API |
 
-> **Avoid two unrelated domains (Cross-Site):**
-> Hosting the frontend on `something.hostA.com` and the API on `something.hostB.com` is **not recommended**. Browsers treat those as cross-site, which requires `COOKIE_SAMESITE=none`, mandatory HTTPS, and is increasingly blocked by Safari ITP and mobile privacy settings.
+> **Why ONE registrable domain (`app.<domain>` + `api.<domain>`)?**
+> Browsers treat `app.<domain>` and `api.<domain>` as **same-site**, so `COOKIE_SAMESITE=lax` works reliably on all mobile browsers (including iOS Safari). Hosting on two unrelated domains (e.g., `*.vercel.app` + `*.onrender.com`) is **not recommended** because it is cross-site and requires `SameSite=None`, which is frequently blocked by third-party cookie restrictions.
 
 ---
 
-## 3. मज़बूत सीक्रेट और एनवायरनमेंट वेरिएबल्स / Secrets & Environment Variables
+## 3. Vercel फ्रंटएंड सेटअप / Vercel Project Setup (`client`)
 
-Generate **three separate** 64-character random secrets (run locally, never commit):
+1. Import the GitHub repository in Vercel and configure:
+   - **Root Directory**: `client`
+   - **Framework Preset**: `Vite`
+   - **Build Command**: `npm run build` *(runs `node scripts/generate-vercel-config.mjs && vite build`, generating `client/vercel.json` with CSP `connect-src 'self' https://api.<domain>` and failing if `VITE_API_URL` is not `https://`)*
+   - **Output Directory**: `dist`
+2. Add Environment Variable in Vercel (Preview & Production):
+   - `VITE_API_URL` = `https://api.<domain>/api/v1`
+3. Attach Custom Domain `app.<domain>` in Vercel -> *Settings -> Domains* and wait for SSL.
+
+---
+
+## 4. API कंटेनर होस्ट सेटअप / Container Host Setup (`server`)
+
+Generate **three separate** 64-character random secrets locally (never commit):
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Run that 3 times to get distinct values for:
-- `JWT_ACCESS_SECRET`
-- `JWT_REFRESH_SECRET`
-- `PIN_PEPPER`
+Configure your container host:
+- **Dockerfile**: Root `Dockerfile` (or `npm --prefix server start` with Node 20)
+- **Health Check Path**: `/healthz`
+- **Custom Domain**: `api.<domain>` with HTTPS enabled
+- **Environment Variables**:
 
-Set these in your container host's Environment Variables panel (see [server/.env.example](./server/.env.example)):
+| Variable | Production Value | Notes |
+|---|---|---|
+| `NODE_ENV` | `production` | Required |
+| `PORT` | `5000` | Or host-assigned port |
+| `MONGODB_URI` | Atlas SRV URI | Never commit |
+| `JWT_ACCESS_SECRET` | 64-char hex | Unique |
+| `JWT_REFRESH_SECRET` | 64-char hex | Unique, distinct from access |
+| `PIN_PEPPER` | 64-char hex | Unique |
+| `SERVE_CLIENT` | `false` | API-only (client is on Vercel) |
+| `CLIENT_ORIGIN` | `https://app.<domain>` | Exact origin, never `*` |
+| `COOKIE_SAMESITE` | `lax` | Same-site across subdomains |
+| `COOKIE_DOMAIN` | *(leave unset/blank)* | **Leave unset** so cookies stay host-only on `api.<domain>` and are not exposed to other subdomains on `<domain>`. |
+| `TRUST_PROXY` | `1` (or host hop count) | Number of reverse-proxy hops in front of Node (e.g., `1` on Render/Railway/Fly; `2` if behind Cloudflare + host LB) so rate limits & HTTPS checks see the real client IP. |
+| `LOG_LEVEL` | `info` | Redacted JSON logs |
 
-| Variable | Production Value |
-|---|---|
-| `NODE_ENV` | `production` |
-| `PORT` | `5000` (or your host's assigned port) |
-| `MONGODB_URI` | Your Atlas SRV connection string |
-| `JWT_ACCESS_SECRET` | Generated 64-char hex (unique) |
-| `JWT_REFRESH_SECRET` | Generated 64-char hex (unique, distinct from access) |
-| `PIN_PEPPER` | Generated 64-char hex (unique) |
-| `CLIENT_ORIGIN` | `https://app.yourdomain.com` (never `*`) |
-| `COOKIE_SAMESITE` | `lax` (recommended same-site) |
-| `COOKIE_DOMAIN` | `.yourdomain.com` (for Option A) or blank (for Option B) |
-| `TRUST_PROXY` | `1` (required behind HTTPS reverse proxy) |
-| `SERVE_CLIENT` | `false` (Option A) or `true` (Option B) |
-| `LOG_LEVEL` | `info` |
+> **HSTS Note**: The server and `vercel.json` start with a short `Strict-Transport-Security: max-age=300` (5 minutes, no `preload`, no `includeSubDomains`). Once you have verified HTTPS works cleanly for both `app.<domain>` and `api.<domain>`, you may raise `maxAge` (e.g. `31536000`). Only enable `includeSubDomains` if **every** subdomain under `<domain>` serves valid HTTPS.
 
 ---
 
-## 4. डेटाबेस सुरक्षा (MongoDB Atlas) / Atlas Hardening
+## 5. डेटाबेस सुरक्षा (MongoDB Atlas) / Atlas Hardening
 
-1. **Minimum-role Database User**:
-   - In Atlas -> *Database Access*, create a dedicated user (e.g., `bhatta_app`) with **Built-in Role: `readWrite` on only your application database** (never `atlasAdmin` or `readWriteAnyDatabase`).
-   - Use a long, unique, randomly generated password.
+1. **Minimum-role DB User**: Create a dedicated user (e.g., `bhatta_app`) with `readWrite` on **only** your application database (never `atlasAdmin`). Use a strong unique password.
 2. **Network Access (IP Allowlist Trade-off)**:
-   - If your container host provides **static outbound/egress IPs**, add only those IPs to Atlas -> *Network Access*.
-   - **Plain trade-off**: Many modern container hosts use **changing (dynamic) egress IPs**. If your host does not offer static egress IPs, you may have to allow `0.0.0.0/0` in Atlas. In that case, your **strong unique database password**, **TLS encryption (enabled by default in Atlas)**, and **minimum-role database user** are your primary protection.
-3. **Backups & Alerts**:
-   - Enable Atlas Continuous/Cloud Backups if on a paid tier. If backups are OFF (e.g., M0 free tier), take regular local ZIP backups via `scripts/backup-cli.mjs`.
-   - Enable Atlas alerts for high connections, disk usage >80%, and replication lag.
+   - If your container host provides static outbound IPs, allowlist only those IPs.
+   - **Plain trade-off**: Many container hosts use **changing (dynamic) egress IPs**, so you may have to allow `0.0.0.0/0` in Atlas. In that case, your **strong unique database password**, **TLS encryption**, and **minimum-role database user** are the protection.
+3. **Backups & Alerts**: Enable Atlas backups (if on a paid tier) and alerts for connections, disk >80%, and lag.
 
 ---
 
-## 5. हर डिप्लॉय से पहले बैकअप और जाँच / Pre-Deploy Backup & Verify
+## 6. हर डिप्लॉय से पहले बैकअप / Pre-Deploy Backup & Verify
 
-Before every production deploy or database change, take a local backup **outside** the git repository and verify it offline:
+Before every production deploy or schema change, take a local backup outside the repo and verify it offline:
 
 ```bash
 node scripts/backup-cli.mjs --kilnId <YOUR_KILN_ID> --out ~/bhatta-backups
 node scripts/backup-cli.mjs verify ~/bhatta-backups/bhatta-saathi-backup-<YOUR_KILN_ID>-<TIMESTAMP>.zip
 ```
 
-Confirm the output says `PASS: Backup ZIP verified.` before deploying.
-
 ---
 
-## 6. डोमेन, HTTPS, कुकी और CORS की जाँच / Verify HTTPS, Cookies & CORS
+## 7. पोस्ट-डिप्लॉय ब्राउज़र चेकलिस्ट / Post-Deploy Verification Checklist
 
-1. **Health & Readiness**:
-   - `curl -i https://api.yourdomain.com/healthz` -> `200 OK` with `{"status":"ok"}`.
-   - `curl -i https://api.yourdomain.com/readyz` -> `200 OK` with `{"status":"ok"}`.
-2. **HTTPS Redirect**:
-   - Visiting `http://api.yourdomain.com/healthz` (or any API path) over plain HTTP should be redirected/blocked by your proxy or `HTTPS_REQUIRED`.
-3. **Cookies & CORS Check**:
-   - Open `https://app.yourdomain.com` in Chrome DevTools -> **Network** -> log in.
-   - Inspect `POST /api/v1/auth/login` response headers:
-     - `Set-Cookie: bs_refresh_token=...; Path=/api/v1/auth; HttpOnly; Secure; SameSite=Lax`
-     - `Set-Cookie: bs_csrf_token=...; Path=/; Secure; SameSite=Lax`
-   - Check DevTools -> **Application** -> **Local Storage** and **Session Storage**: confirm **no** `accessToken` or `refreshToken` is stored there.
-   - Reload the page (`F5`): confirm `POST /api/v1/auth/refresh` succeeds (`200`) and keeps you logged in.
+> **Important**: Real cookie (`Secure`, `SameSite=Lax`), CORS, and CSRF behavior **must be verified on HTTPS with your real `https://app.<domain>` and `https://api.<domain>` domains** in a real browser.
 
----
+Check each item in Chrome DevTools (`https://app.<domain>`):
 
-## 7. पोस्ट-डिप्लॉय स्मोक चेकलिस्ट / Post-Deploy Smoke Checklist
-
-- [ ] `GET /healthz` returns `200 {"status":"ok"}`
-- [ ] `GET /readyz` returns `200 {"status":"ok"}`
-- [ ] Login page loads cleanly with Hindi + English fonts and zero CSP errors in DevTools Console
-- [ ] Owner login sets `httpOnly` `bs_refresh_token` and `bs_csrf_token`, and page reload silently refreshes the session
-- [ ] Create one test Pather or Mitti entry and verify it appears in reports
-- [ ] Owner can download a CSV export (`/exports`) and a full ZIP backup (`/settings/backup`)
-- [ ] Logout clears session cookies and blocks `/auth/refresh` (`401`)
+- [ ] **Health & Readiness**: `GET https://api.<domain>/healthz` -> `200 {"status":"ok"}`; `GET https://api.<domain>/readyz` -> `200 {"status":"ok"}`.
+- [ ] **Zero CSP Console Errors**: Open DevTools -> **Console** on `/login`. Confirm fonts, styles, scripts, and `/sw.js` load with **zero** Content-Security-Policy violations.
+- [ ] **Set-Cookie Flags**: Log in and inspect `POST https://api.<domain>/api/v1/auth/login` -> **Response Headers**:
+  - `bs_refresh_token=...; Path=/api/v1/auth; HttpOnly; Secure; SameSite=Lax`
+  - `bs_csrf_token=...; Path=/api/v1/auth; HttpOnly; Secure; SameSite=Lax`
+- [ ] **No Tokens in Storage**: DevTools -> **Application** -> **Local Storage** and **Session Storage** contain **no** `accessToken`, `refreshToken`, or `csrfToken`.
+- [ ] **CORS Preflight**: Inspect `OPTIONS` preflight in Network tab -> `Access-Control-Allow-Origin: https://app.<domain>`, `Access-Control-Allow-Credentials: true`, `Vary: Origin`.
+- [ ] **CSRF Working After Refresh**: Reload the page (`F5`), confirm `GET /auth/csrf` -> `POST /auth/refresh` succeeds (`200`) with `X-CSRF-Token`, and subsequent API calls work.
+- [ ] **Service Worker Does Not Cache `/api`**: DevTools -> **Application** -> **Cache Storage** -> confirm no `/api/` responses are cached.
+- [ ] **Backup & Export Download Filename**: Download a CSV (`/exports`) and a ZIP backup (`/settings/backup`) from the browser; confirm `Content-Disposition` filename is preserved (`.csv` / `.zip`).
+- [ ] **Logout**: Click Logout -> confirm `POST /auth/logout` clears cookies (`Expires=Thu, 01 Jan 1970`) and reloading keeps you on `/login`.
 
 ---
 
 ## 8. रोलबैक योजना / Rollback Plan
 
-If a deploy causes errors:
-1. **Application Rollback**: In your container/static host dashboard, immediately redeploy/promote the **previous working image or build**.
-2. **Database Safety**: Do **not** restore a backup over a live production database with newer entries. Follow **Step 7D** in `SPEC.md`: verify the backup first (`backup-cli.mjs verify`), and restore only into an empty database or a brand-new kiln.
+1. **Frontend (Vercel)**: In Vercel -> *Deployments*, click **Promote to Production** on the previous working deployment.
+2. **Backend (Container Host)**: Redeploy/roll back to the previous working container image/commit.
+3. **Database**: Never overwrite live production data with an older backup. Follow **Step 7D** in `SPEC.md` (verify first, restore only into an empty DB or a brand-new kiln).
