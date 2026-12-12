@@ -108,4 +108,124 @@ describe('Backup CLI (scripts/backup-cli.mjs)', () => {
       fs.rmSync(outDir, { recursive: true, force: true });
     }
   });
+
+  describe('verify subcommand', () => {
+    async function createSampleBackupZip(outDir) {
+      const reg = await request(app).post('/api/v1/auth/register').send({
+        kilnName: 'Verify Secret Kiln Name',
+        kilnType: 'BTK',
+        ownerName: 'Verify Owner',
+        mobile: '9888888888',
+        pin: '7913',
+      });
+      expect(reg.status).toBe(201);
+      const kilnId = reg.body.data.activeKiln.id;
+      const mongoUri = getTestMongoUri();
+
+      const { stdout } = await runCli(['--kilnId', kilnId, '--out', outDir], {
+        MONGODB_URI: mongoUri,
+      });
+      const match = stdout.match(/Backup created:\s*(.+)/);
+      return match[1].trim();
+    }
+
+    it('passes for a valid ZIP without connecting to the database or printing data', async () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-verify-ok-'));
+      try {
+        const zipPath = await createSampleBackupZip(outDir);
+        const { stdout, stderr } = await runCli(['verify', zipPath], {
+          MONGODB_URI: '',
+        });
+        expect(stderr).toBe('');
+        expect(stdout).toContain('PASS');
+        expect(stdout).toContain('Counts:');
+        expect(stdout).toContain('"kiln":1');
+        expect(stdout).not.toContain('Verify Secret Kiln Name');
+        expect(stdout).not.toContain('Verify Owner');
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    });
+
+    it('fails when one byte in a collection file is modified', async () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-verify-tamper-'));
+      try {
+        const zipPath = await createSampleBackupZip(outDir);
+        const tamperedPath = path.join(outDir, 'tampered.zip');
+        const zip = new AdmZip(zipPath);
+        const kilnsBuf = Buffer.from(zip.readAsText('collections/kilns.ndjson'), 'utf8');
+        // Flip one character inside the kiln name
+        const idx = kilnsBuf.indexOf('Verify Secret Kiln Name');
+        expect(idx).toBeGreaterThan(-1);
+        kilnsBuf[idx] = kilnsBuf[idx] === 86 ? 88 : 86; // 'V' -> 'X'
+        zip.updateFile('collections/kilns.ndjson', kilnsBuf);
+        zip.writeZip(tamperedPath);
+
+        try {
+          await runCli(['verify', tamperedPath], { MONGODB_URI: '' });
+          throw new Error('Expected verify to fail on tampered ZIP');
+        } catch (err) {
+          expect(err.code).toBe(1);
+          expect(err.stderr).toContain('FAIL');
+          expect(err.stderr).toContain('SHA-256 mismatch');
+        }
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    });
+
+    it('fails when a file listed in manifest.json is missing', async () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-verify-missing-'));
+      try {
+        const zipPath = await createSampleBackupZip(outDir);
+        const missingPath = path.join(outDir, 'missing.zip');
+        const zip = new AdmZip(zipPath);
+        zip.deleteFile('collections/users.ndjson');
+        zip.writeZip(missingPath);
+
+        try {
+          await runCli(['verify', missingPath], { MONGODB_URI: '' });
+          throw new Error('Expected verify to fail when a listed file is missing');
+        } catch (err) {
+          expect(err.code).toBe(1);
+          expect(err.stderr).toContain('FAIL');
+          expect(err.stderr).toContain('Missing listed file');
+        }
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    });
+
+    it('fails when a credential field such as pinHash is planted in the ZIP', async () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-verify-cred-'));
+      try {
+        const zipPath = await createSampleBackupZip(outDir);
+        const credPath = path.join(outDir, 'planted-cred.zip');
+        const zip = new AdmZip(zipPath);
+        const usersText = zip.readAsText('collections/users.ndjson');
+        const userObj = JSON.parse(usersText.trim());
+        userObj.pinHash = '$2b$10$plantedfakehashvalue';
+        const newUsersBuf = Buffer.from(`${JSON.stringify(userObj)}\n`, 'utf8');
+        const newHash = crypto.createHash('sha256').update(newUsersBuf).digest('hex');
+
+        // Even if manifest checksum is updated, credential scan must reject it
+        const manifest = JSON.parse(zip.readAsText('manifest.json'));
+        manifest.sha256['collections/users.ndjson'] = newHash;
+        zip.updateFile('collections/users.ndjson', newUsersBuf);
+        zip.updateFile('manifest.json', Buffer.from(JSON.stringify(manifest, null, 2), 'utf8'));
+        zip.writeZip(credPath);
+
+        try {
+          await runCli(['verify', credPath], { MONGODB_URI: '' });
+          throw new Error('Expected verify to fail when pinHash is planted');
+        } catch (err) {
+          expect(err.code).toBe(1);
+          expect(err.stderr).toContain('FAIL');
+          expect(err.stderr).toContain('pinHash');
+        }
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    });
+  });
 });

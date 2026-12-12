@@ -13,8 +13,16 @@ const require = createRequire(path.join(repoRoot, 'server', 'package.json'));
 
 const dotenv = require('dotenv');
 const mongoose = require('mongoose');
+const AdmZip = require('adm-zip');
 const { connectDB } = require('../server/src/db/connect');
-const { streamKilnBackupZip } = require('../server/src/services/backup.service');
+const { streamKilnBackupZip, KILN_COLLECTIONS } = require('../server/src/services/backup.service');
+
+const SUPPORTED_SCHEMA_VERSIONS = new Set([1]);
+const CREDENTIAL_FIELDS = ['pinHash', 'passwordHash', 'refreshTokens', 'mustChangePin'];
+const KEY_TO_ENTRY_NAME = Object.fromEntries([
+  ...KILN_COLLECTIONS.map((c) => [c.key, c.entryName]),
+  ['users', 'collections/users.ndjson'],
+]);
 
 function parseArgs(argv) {
   const args = {};
@@ -56,8 +64,125 @@ async function computeFileSha256(filePath) {
   });
 }
 
+function verifyBackupZip(zipPath) {
+  const failures = [];
+
+  if (!zipPath) {
+    console.error('FAIL: Missing <zip> path.');
+    process.exit(1);
+  }
+  const resolvedZip = path.resolve(zipPath);
+  if (!fs.existsSync(resolvedZip)) {
+    console.error(`FAIL: File not found: ${resolvedZip}`);
+    process.exit(1);
+  }
+
+  let zip;
+  try {
+    zip = new AdmZip(resolvedZip);
+  } catch (err) {
+    console.error(`FAIL: Unable to open ZIP archive (${err?.message || 'invalid zip'})`);
+    process.exit(1);
+  }
+
+  const entries = zip.getEntries();
+  const entryMap = new Map(entries.map((e) => [e.entryName, e]));
+
+  const manifestEntry = entryMap.get('manifest.json');
+  if (!manifestEntry) {
+    console.error('FAIL: manifest.json is missing from archive.');
+    process.exit(1);
+  }
+
+  let manifest;
+  try {
+    manifest = JSON.parse(manifestEntry.getData().toString('utf8'));
+  } catch (err) {
+    console.error(`FAIL: manifest.json is not valid JSON (${err?.message || 'parse error'})`);
+    process.exit(1);
+  }
+
+  if (!SUPPORTED_SCHEMA_VERSIONS.has(manifest?.schemaVersion)) {
+    failures.push(`Unsupported schemaVersion: ${manifest?.schemaVersion}`);
+  }
+
+  const shaMap = manifest?.sha256;
+  const countsMap = manifest?.counts;
+  if (!shaMap || typeof shaMap !== 'object' || Array.isArray(shaMap)) {
+    failures.push('manifest.sha256 is missing or invalid');
+  }
+  if (!countsMap || typeof countsMap !== 'object' || Array.isArray(countsMap)) {
+    failures.push('manifest.counts is missing or invalid');
+  }
+
+  if (shaMap && typeof shaMap === 'object') {
+    for (const [entryName, expectedHash] of Object.entries(shaMap)) {
+      const entry = entryMap.get(entryName);
+      if (!entry) {
+        failures.push(`Missing listed file: ${entryName}`);
+        continue;
+      }
+      const actualHash = crypto.createHash('sha256').update(entry.getData()).digest('hex');
+      if (actualHash !== expectedHash) {
+        failures.push(`SHA-256 mismatch for ${entryName}`);
+      }
+    }
+  }
+
+  if (countsMap && typeof countsMap === 'object') {
+    for (const [key, expectedCount] of Object.entries(countsMap)) {
+      const entryName = KEY_TO_ENTRY_NAME[key];
+      if (!entryName) {
+        failures.push(`Unknown collection key in manifest.counts: ${key}`);
+        continue;
+      }
+      const entry = entryMap.get(entryName);
+      if (!entry) {
+        failures.push(`Missing file for count key ${key}: ${entryName}`);
+        continue;
+      }
+      const text = entry.getData().toString('utf8');
+      const actualCount = text ? text.split('\n').filter((line) => line.length > 0).length : 0;
+      if (actualCount !== expectedCount) {
+        failures.push(`Line count mismatch for ${key}: expected ${expectedCount}, got ${actualCount}`);
+      }
+    }
+  }
+
+  for (const entry of entries) {
+    const content = entry.getData().toString('utf8');
+    for (const field of CREDENTIAL_FIELDS) {
+      if (content.includes(field)) {
+        failures.push(`Forbidden credential field "${field}" found in ${entry.entryName}`);
+      }
+    }
+  }
+
+  if (failures.length > 0) {
+    console.error(`FAIL (${failures.length} error(s)):`);
+    for (const msg of failures) {
+      console.error(`- ${msg}`);
+    }
+    if (countsMap && typeof countsMap === 'object') {
+      console.error(`Counts: ${JSON.stringify(countsMap)}`);
+    }
+    process.exit(1);
+  }
+
+  console.log('PASS: Backup ZIP verified.');
+  console.log(`SchemaVersion: ${manifest.schemaVersion}`);
+  console.log(`Consistency: ${manifest.consistency || 'unknown'}`);
+  console.log(`Counts: ${JSON.stringify(countsMap)}`);
+}
+
 async function main() {
-  const { kilnId, out } = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  if (argv[0] === 'verify') {
+    verifyBackupZip(argv[1]);
+    return;
+  }
+
+  const { kilnId, out } = parseArgs(argv);
 
   if (!kilnId || !mongoose.Types.ObjectId.isValid(kilnId)) {
     console.error('Error: --kilnId is required and must be a valid ObjectId.');
