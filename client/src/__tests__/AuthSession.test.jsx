@@ -2,8 +2,10 @@ import fs from 'fs';
 import path from 'path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { DisplayModeProvider } from '../context/DisplayModeContext';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import ProtectedRoute from '../components/ProtectedRoute';
 import { apiRequest, setStoredTokens, clearStoredTokens } from '../api/client';
 
 function SessionProbe() {
@@ -116,6 +118,67 @@ describe('AuthSession, in-memory tokens & service worker safety', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
     expect(screen.getByRole('alert')).toHaveTextContent('No connection, try again');
     expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
+  });
+
+  it('ProtectedRoute redirects to /login only on 401 and shows network-error state when server is down at app start', async () => {
+    // 1. Server returns 401 -> redirects to /login
+    global.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ success: false, error: { code: 'INVALID_REFRESH_TOKEN' } }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+
+    const { unmount } = render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <Routes>
+              <Route path="/login" element={<div>Login Screen</div>} />
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <div>Protected Home</div>
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('Login Screen')).toBeInTheDocument());
+    unmount();
+
+    // 2. Server down (network error) -> stays off /login and shows bilingual retry state
+    global.fetch = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+
+    render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <Routes>
+              <Route path="/login" element={<div>Login Screen</div>} />
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <div>Protected Home</div>
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+
+    await waitFor(() => expect(screen.getAllByText(/No connection, try again/i).length).toBeGreaterThan(0));
+    expect(screen.queryByText('Login Screen')).not.toBeInTheDocument();
   });
 
   it('vite.config.js service worker config never caches /api or /auth routes', () => {
