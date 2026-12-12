@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const AppError = require('../utils/AppError');
 const { getEnv } = require('../config/env');
-const { parseExpiryToDate } = require('../services/token.service');
+const { parseExpiryToDate, verifyRefreshToken } = require('../services/token.service');
 
 const REFRESH_COOKIE_NAME = 'bs_refresh_token';
 const CSRF_COOKIE_NAME = 'bs_csrf_token';
@@ -19,7 +19,7 @@ function getCookieBaseOptions() {
   return opts;
 }
 
-function setAuthCookies(res, rawRefreshToken) {
+function setAuthCookies(res, rawRefreshToken, familyId) {
   const env = getEnv();
   const base = getCookieBaseOptions();
   const maxAge = Math.max(1000, parseExpiryToDate(env.jwtRefreshExpiresIn).getTime() - Date.now());
@@ -31,11 +31,12 @@ function setAuthCookies(res, rawRefreshToken) {
     maxAge,
   });
 
-  const csrfToken = crypto.randomBytes(24).toString('hex');
+  const nonce = crypto.randomBytes(24).toString('hex');
+  const csrfToken = familyId ? `${familyId}.${nonce}` : nonce;
   res.cookie(CSRF_COOKIE_NAME, csrfToken, {
     ...base,
-    httpOnly: false,
-    path: '/',
+    httpOnly: true,
+    path: '/api/v1/auth',
     maxAge,
   });
 
@@ -49,6 +50,12 @@ function clearAuthCookies(res) {
     httpOnly: true,
     path: '/api/v1/auth',
   });
+  res.clearCookie(CSRF_COOKIE_NAME, {
+    ...base,
+    httpOnly: true,
+    path: '/api/v1/auth',
+  });
+  // Also clear any legacy JS-readable CSRF cookie at path '/' from earlier builds
   res.clearCookie(CSRF_COOKIE_NAME, {
     ...base,
     httpOnly: false,
@@ -98,6 +105,20 @@ function requireCsrf(req, res, next) {
   const b = Buffer.from(headerToken, 'utf8');
   if (!crypto.timingSafeEqual(a, b)) {
     return next(new AppError('Invalid or missing CSRF token', 403, 'CSRF_TOKEN_INVALID'));
+  }
+
+  // Bind CSRF token to the refresh token's familyId if a refresh cookie is present
+  const rawRefresh = req.cookies?.[REFRESH_COOKIE_NAME];
+  if (rawRefresh) {
+    try {
+      const payload = verifyRefreshToken(rawRefresh);
+      const tokenFamily = cookieToken.includes('.') ? cookieToken.split('.')[0] : null;
+      if (!payload?.familyId || tokenFamily !== payload.familyId) {
+        return next(new AppError('CSRF token does not match session', 403, 'CSRF_TOKEN_INVALID'));
+      }
+    } catch {
+      // Let the route handler return 401 for invalid/expired refresh tokens
+    }
   }
 
   return next();

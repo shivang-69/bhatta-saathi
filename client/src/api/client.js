@@ -7,6 +7,7 @@ const STORAGE_KEYS = {
 };
 
 let memoryAccessToken = null;
+let memoryCsrfToken = null;
 let inFlightRefresh = null;
 
 function clearLegacyTokenStorage() {
@@ -22,17 +23,7 @@ function clearLegacyTokenStorage() {
 }
 
 export function getCsrfToken() {
-  if (typeof document === 'undefined') return null;
-  const cookies = document.cookie ? document.cookie.split(';') : [];
-  for (const part of cookies) {
-    const idx = part.indexOf('=');
-    if (idx === -1) continue;
-    const name = part.slice(0, idx).trim();
-    if (name === 'bs_csrf_token') {
-      return decodeURIComponent(part.slice(idx + 1).trim());
-    }
-  }
-  return null;
+  return memoryCsrfToken;
 }
 
 export function getStoredTokens() {
@@ -46,14 +37,18 @@ export function getStoredTokens() {
   }
   return {
     accessToken: memoryAccessToken,
+    csrfToken: memoryCsrfToken,
     kilnId,
   };
 }
 
-export function setStoredTokens({ accessToken, kilnId }) {
+export function setStoredTokens({ accessToken, csrfToken, kilnId }) {
   clearLegacyTokenStorage();
   if (accessToken !== undefined) {
     memoryAccessToken = accessToken || null;
+  }
+  if (csrfToken !== undefined) {
+    memoryCsrfToken = csrfToken || null;
   }
   if (kilnId && typeof window !== 'undefined') {
     try {
@@ -66,6 +61,7 @@ export function setStoredTokens({ accessToken, kilnId }) {
 
 export function clearStoredTokens() {
   memoryAccessToken = null;
+  memoryCsrfToken = null;
   clearLegacyTokenStorage();
   if (typeof window !== 'undefined') {
     try {
@@ -84,13 +80,32 @@ export async function silentRefresh() {
 
   inFlightRefresh = (async () => {
     const { kilnId } = getStoredTokens();
-    const csrfToken = getCsrfToken();
-    const headers = { 'Content-Type': 'application/json' };
-    if (csrfToken) {
-      headers['X-CSRF-Token'] = csrfToken;
-    }
 
     try {
+      if (!memoryCsrfToken) {
+        const csrfRes = await fetch(`${API_BASE}/auth/csrf`, {
+          method: 'GET',
+          credentials: 'include',
+        });
+        if (csrfRes.status === 401 || csrfRes.status === 403) {
+          memoryAccessToken = null;
+          memoryCsrfToken = null;
+          return { ok: false, reason: 'unauthorized' };
+        }
+        if (!csrfRes.ok) {
+          return { ok: false, reason: 'network' };
+        }
+        const csrfData = await csrfRes.json().catch(() => ({}));
+        if (csrfData.data?.csrfToken) {
+          memoryCsrfToken = csrfData.data.csrfToken;
+        }
+      }
+
+      const headers = { 'Content-Type': 'application/json' };
+      if (memoryCsrfToken) {
+        headers['X-CSRF-Token'] = memoryCsrfToken;
+      }
+
       const res = await fetch(`${API_BASE}/auth/refresh`, {
         method: 'POST',
         credentials: 'include',
@@ -101,12 +116,14 @@ export async function silentRefresh() {
       if (res.ok && data.data?.accessToken) {
         setStoredTokens({
           accessToken: data.data.accessToken,
+          csrfToken: data.data.csrfToken,
           kilnId: data.data.activeKiln?.id,
         });
         return { ok: true, data: data.data };
       }
       if (res.status === 401 || res.status === 403) {
         memoryAccessToken = null;
+        memoryCsrfToken = null;
         return { ok: false, reason: 'unauthorized' };
       }
       return { ok: false, reason: 'network' };
@@ -121,7 +138,7 @@ export async function silentRefresh() {
 }
 
 async function rawRequest(path, options = {}) {
-  const { accessToken, kilnId } = getStoredTokens();
+  const { accessToken, csrfToken, kilnId } = getStoredTokens();
   const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {}),
@@ -132,11 +149,8 @@ async function rawRequest(path, options = {}) {
   if (kilnId) {
     headers['X-Kiln-Id'] = kilnId;
   }
-  if (path === '/auth/refresh' || path === '/auth/logout') {
-    const csrfToken = getCsrfToken();
-    if (csrfToken) {
-      headers['X-CSRF-Token'] = csrfToken;
-    }
+  if ((path === '/auth/refresh' || path === '/auth/logout') && csrfToken) {
+    headers['X-CSRF-Token'] = csrfToken;
   }
 
   const res = await fetch(`${API_BASE}${path}`, {

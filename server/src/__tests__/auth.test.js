@@ -115,14 +115,16 @@ describe('Auth API', () => {
     const setCookies1 = reg.headers['set-cookie'];
     const cookies1 = parseCookies(setCookies1);
 
-    // Verify cookie flags
+    // Verify cookie flags & JSON csrfToken
+    expect(reg.body.data.csrfToken).toBeDefined();
     const refreshRaw = setCookies1.find((c) => c.startsWith('bs_refresh_token='));
     const csrfRaw = setCookies1.find((c) => c.startsWith('bs_csrf_token='));
     expect(refreshRaw).toContain('HttpOnly');
     expect(refreshRaw).toContain('Path=/api/v1/auth');
     expect(refreshRaw).toContain('SameSite=Lax');
-    expect(csrfRaw).not.toContain('HttpOnly');
-    expect(csrfRaw).toContain('Path=/');
+    expect(csrfRaw).toContain('HttpOnly');
+    expect(csrfRaw).toContain('Path=/api/v1/auth');
+    expect(csrfRaw).toContain('SameSite=Lax');
 
     // Missing CSRF header -> 403
     const noCsrf = await request(app)
@@ -130,6 +132,14 @@ describe('Auth API', () => {
       .set('Cookie', cookieHeader(cookies1));
     expect(noCsrf.status).toBe(403);
     expect(noCsrf.body.error.code).toBe('CSRF_TOKEN_INVALID');
+
+    // Wrong CSRF header -> 403
+    const wrongCsrf = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader(cookies1))
+      .set('X-CSRF-Token', 'wrong-csrf-token');
+    expect(wrongCsrf.status).toBe(403);
+    expect(wrongCsrf.body.error.code).toBe('CSRF_TOKEN_INVALID');
 
     // Wrong Origin -> 403 (CORS)
     const badOrigin = await request(app)
@@ -149,17 +159,39 @@ describe('Auth API', () => {
     expect(badReferer.status).toBe(403);
     expect(badReferer.body.error.code).toBe('CSRF_ORIGIN_REJECTED');
 
-    // Valid refresh -> 200 and rotates both cookies
+    // Valid refresh -> 200 and rotates both cookies + JSON csrfToken
     const ref1 = await request(app)
       .post('/api/v1/auth/refresh')
       .set('Cookie', cookieHeader(cookies1))
       .set('Origin', 'http://localhost:5173')
-      .set('X-CSRF-Token', cookies1.bs_csrf_token);
+      .set('X-CSRF-Token', reg.body.data.csrfToken);
     expect(ref1.status).toBe(200);
     expect(ref1.body.data.accessToken).toBeDefined();
+    expect(ref1.body.data.csrfToken).toBeDefined();
+    expect(ref1.body.data.csrfToken).not.toBe(reg.body.data.csrfToken);
     expect(ref1.body.data.refreshToken).toBeUndefined();
     const cookies2 = parseCookies(ref1.headers['set-cookie']);
     expect(cookies2.bs_refresh_token).not.toBe(cookies1.bs_refresh_token);
+    expect(cookies2.bs_csrf_token).not.toBe(cookies1.bs_csrf_token);
+
+    // Old CSRF token sent against rotated cookie -> 403
+    const staleCsrf = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader(cookies2))
+      .set('X-CSRF-Token', reg.body.data.csrfToken);
+    expect(staleCsrf.status).toBe(403);
+    expect(staleCsrf.body.error.code).toBe('CSRF_TOKEN_INVALID');
+
+    // CSRF token from another session/family -> 403
+    const loginOther = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ mobile: baseOwner.mobile, pin: baseOwner.pin });
+    const crossSessionCsrf = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader(cookies2))
+      .set('X-CSRF-Token', loginOther.body.data.csrfToken);
+    expect(crossSessionCsrf.status).toBe(403);
+    expect(crossSessionCsrf.body.error.code).toBe('CSRF_TOKEN_INVALID');
 
     // Reuse old token1 -> must detect reuse and revoke entire family (including token2)
     const reuseRes = await request(app)
@@ -210,13 +242,28 @@ describe('Auth API', () => {
     const logoutRes = await request(app)
       .post('/api/v1/auth/logout')
       .set('Cookie', cookieHeader(cookies))
-      .set('X-CSRF-Token', cookies.bs_csrf_token);
+      .set('X-CSRF-Token', reg.body.data.csrfToken);
     expect(logoutRes.status).toBe(200);
+
+    const clearedCookies = logoutRes.headers['set-cookie'] || [];
+    const clearedRefresh = clearedCookies.find((c) => c.startsWith('bs_refresh_token=;'));
+    const clearedCsrf = clearedCookies.find(
+      (c) => c.startsWith('bs_csrf_token=;') && c.includes('Path=/api/v1/auth')
+    );
+    const clearedLegacyCsrf = clearedCookies.find(
+      (c) => c.startsWith('bs_csrf_token=;') && c.includes('Path=/;')
+    );
+    expect(clearedRefresh).toContain('Path=/api/v1/auth');
+    expect(clearedRefresh).toContain('HttpOnly');
+    expect(clearedRefresh).toContain('SameSite=Lax');
+    expect(clearedCsrf).toContain('HttpOnly');
+    expect(clearedCsrf).toContain('SameSite=Lax');
+    expect(clearedLegacyCsrf).toBeDefined();
 
     const refreshAfterLogout = await request(app)
       .post('/api/v1/auth/refresh')
       .set('Cookie', cookieHeader(cookies))
-      .set('X-CSRF-Token', cookies.bs_csrf_token);
+      .set('X-CSRF-Token', reg.body.data.csrfToken);
     expect(refreshAfterLogout.status).toBe(401);
   });
 

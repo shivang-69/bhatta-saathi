@@ -39,16 +39,20 @@ describe('AuthSession, in-memory tokens & service worker safety', () => {
     localStorage.setItem('bs_refresh_token', 'old-refresh');
     sessionStorage.setItem('bs_access_token', 'old-session-access');
 
-    setStoredTokens({ accessToken: 'mem-access-jwt', kilnId: 'kiln-1' });
+    setStoredTokens({ accessToken: 'mem-access-jwt', csrfToken: 'mem-csrf-token', kilnId: 'kiln-1' });
 
     expect(localStorage.getItem('bs_access_token')).toBeNull();
     expect(localStorage.getItem('bs_refresh_token')).toBeNull();
+    expect(localStorage.getItem('bs_csrf_token')).toBeNull();
     expect(sessionStorage.getItem('bs_access_token')).toBeNull();
+    expect(sessionStorage.getItem('bs_csrf_token')).toBeNull();
     expect(localStorage.getItem('bs_active_kiln_id')).toBe('kiln-1');
   });
 
-  it('deduplicates concurrent 401 refreshes into a single /auth/refresh call with credentials and X-CSRF-Token', async () => {
-    setStoredTokens({ accessToken: 'expired-jwt', kilnId: 'kiln-1' });
+  it('deduplicates concurrent 401 refreshes into a single /auth/refresh call with credentials and in-memory X-CSRF-Token (ignoring legacy cookie)', async () => {
+    // Plant a stale legacy JS-readable cookie from an earlier build; client must ignore it
+    document.cookie = 'bs_csrf_token=stale-legacy-cookie; path=/';
+    setStoredTokens({ accessToken: 'expired-jwt', csrfToken: 'in-mem-csrf-123', kilnId: 'kiln-1' });
     let refreshCalls = 0;
     let currentJwt = 'expired-jwt';
 
@@ -56,12 +60,15 @@ describe('AuthSession, in-memory tokens & service worker safety', () => {
       if (String(url).endsWith('/auth/refresh')) {
         refreshCalls += 1;
         expect(opts.credentials).toBe('include');
-        expect(opts.headers['X-CSRF-Token']).toBe('test-csrf-123');
+        expect(opts.headers['X-CSRF-Token']).toBe('in-mem-csrf-123');
         currentJwt = 'fresh-jwt';
-        return new Response(JSON.stringify({ success: true, data: { accessToken: 'fresh-jwt' } }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        return new Response(
+          JSON.stringify({ success: true, data: { accessToken: 'fresh-jwt', csrfToken: 'rotated-csrf-456' } }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
       }
       if (opts.headers?.Authorization === 'Bearer fresh-jwt' && currentJwt === 'fresh-jwt') {
         return new Response(JSON.stringify({ success: true, data: { ok: true } }), {

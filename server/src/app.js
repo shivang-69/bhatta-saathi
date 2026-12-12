@@ -87,7 +87,7 @@ function createApp({ isDbReady = () => mongoose.connection.readyState === 1 } = 
       },
       hsts:
         env.nodeEnv === 'production'
-          ? { maxAge: 31536000, includeSubDomains: true }
+          ? { maxAge: 300, includeSubDomains: false, preload: false }
           : false,
     })
   );
@@ -101,6 +101,8 @@ function createApp({ isDbReady = () => mongoose.connection.readyState === 1 } = 
         return callback(new AppError('Origin not allowed by CORS', 403, 'CORS_FORBIDDEN'));
       },
       credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Kiln-Id', 'X-CSRF-Token'],
+      exposedHeaders: ['Content-Disposition'],
     })
   );
 

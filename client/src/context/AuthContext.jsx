@@ -26,9 +26,10 @@ export function AuthProvider({ children }) {
       setActiveRole(data.activeRole);
       setMemberships(data.memberships || []);
       setMode(data.user?.displayMode || 'bilingual');
-      if (data.accessToken || data.activeKiln?.id) {
+      if (data.accessToken || data.csrfToken || data.activeKiln?.id) {
         setStoredTokens({
           accessToken: data.accessToken,
+          csrfToken: data.csrfToken,
           kilnId: data.activeKiln?.id,
         });
       }

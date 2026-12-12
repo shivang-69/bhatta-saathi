@@ -27,6 +27,7 @@ const { authRateLimiter, pinRateLimiter } = require('../middleware/rateLimit');
 const { authenticate } = require('../middleware/auth');
 const {
   REFRESH_COOKIE_NAME,
+  CSRF_COOKIE_NAME,
   setAuthCookies,
   clearAuthCookies,
   requireCsrf,
@@ -212,6 +213,7 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
         createdUser: user,
         createdMembership: membership,
         refreshToken,
+        familyId,
       };
     };
 
@@ -258,12 +260,13 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
       kilnId: createdKiln,
     });
 
-    setAuthCookies(res, refreshToken);
+    const csrfToken = setAuthCookies(res, refreshToken, result.familyId);
 
     return res.status(201).json({
       success: true,
       data: {
         accessToken,
+        csrfToken,
         user: sanitizeUser(createdUser),
         activeKiln: formattedMembership.kiln,
         activeRole: 'owner',
@@ -344,12 +347,13 @@ router.post('/login', authRateLimiter, validate(loginSchema), async (req, res, n
     const formattedMemberships = activeMemberships.map(formatMembership);
     const activeFormatted = formatMembership(active);
 
-    setAuthCookies(res, refreshToken);
+    const csrfToken = setAuthCookies(res, refreshToken, familyId);
 
     return res.json({
       success: true,
       data: {
         accessToken,
+        csrfToken,
         user: sanitizeUser(user),
         activeKiln: activeFormatted.kiln,
         activeRole: active.role,
@@ -359,6 +363,15 @@ router.post('/login', authRateLimiter, validate(loginSchema), async (req, res, n
   } catch (err) {
     return next(err);
   }
+});
+
+router.get('/csrf', (req, res, next) => {
+  const csrfToken = req.cookies?.[CSRF_COOKIE_NAME];
+  if (!csrfToken) {
+    return next(new AppError('No active session', 401, 'UNAUTHORIZED'));
+  }
+  res.set('Cache-Control', 'no-store');
+  return res.json({ success: true, data: { csrfToken } });
 });
 
 router.post('/refresh', authRateLimiter, requireCsrf, validate(refreshSchema), async (req, res, next) => {
@@ -427,12 +440,13 @@ router.post('/refresh', authRateLimiter, requireCsrf, validate(refreshSchema), a
       role: active.role,
     });
 
-    setAuthCookies(res, newRefreshToken);
+    const csrfToken = setAuthCookies(res, newRefreshToken, payload.familyId);
 
     return res.json({
       success: true,
       data: {
         accessToken,
+        csrfToken,
         user: sanitizeUser(user),
         activeKiln: formatMembership(active).kiln,
         activeRole: active.role,
