@@ -1,8 +1,14 @@
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const cookieParser = require('cookie-parser');
+const mongoose = require('mongoose');
+const AppError = require('./utils/AppError');
 const { getEnv } = require('./config/env');
 const { errorHandler } = require('./middleware/errorHandler');
+const { requestLogger } = require('./middleware/requestLogger');
+const { healthRateLimiter } = require('./middleware/rateLimit');
 const authRoutes = require('./routes/auth.routes');
 const userRoutes = require('./routes/user.routes');
 const kilnRoutes = require('./routes/kiln.routes');
@@ -38,14 +44,82 @@ function createApp() {
   const app = express();
   const env = getEnv();
 
-  app.use(helmet());
+  app.set('trust proxy', env.trustProxy);
+  app.use(requestLogger);
+
+  if (env.nodeEnv === 'production') {
+    app.use((req, res, next) => {
+      if (req.path === '/healthz' || req.path === '/readyz') {
+        return next();
+      }
+      const proto = req.headers['x-forwarded-proto'];
+      if (proto && String(proto).split(',')[0].trim().toLowerCase() !== 'https') {
+        if (req.method === 'GET' || req.method === 'HEAD') {
+          return res.redirect(308, `https://${req.headers.host}${req.originalUrl}`);
+        }
+        return res.status(403).json({
+          success: false,
+          error: {
+            code: 'HTTPS_REQUIRED',
+            message: 'HTTPS is required in production',
+          },
+        });
+      }
+      return next();
+    });
+  }
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          fontSrc: ["'self'", 'data:'],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          connectSrc: ["'self'", ...env.clientOrigins],
+          workerSrc: ["'self'"],
+          manifestSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+        },
+      },
+      hsts:
+        env.nodeEnv === 'production'
+          ? { maxAge: 31536000, includeSubDomains: true }
+          : false,
+    })
+  );
+
   app.use(
     cors({
-      origin: env.clientOrigin,
+      origin: (origin, callback) => {
+        if (!origin || env.clientOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(new AppError('Origin not allowed by CORS', 403, 'CORS_FORBIDDEN'));
+      },
       credentials: true,
     })
   );
-  app.use(express.json({ limit: '1mb' }));
+
+  app.use(cookieParser());
+  app.use(express.json({ limit: env.maxBodySize }));
+
+  app.get('/healthz', healthRateLimiter, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.status(200).json({ status: 'ok' });
+  });
+
+  app.get('/readyz', healthRateLimiter, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const ready = mongoose.connection.readyState === 1;
+    if (!ready) {
+      return res.status(503).json({ status: 'not ok' });
+    }
+    return res.status(200).json({ status: 'ok' });
+  });
 
   app.get('/api/v1/health', (req, res) => {
     res.json({
@@ -86,6 +160,44 @@ function createApp() {
   app.use('/api/v1/party-payments', partyPaymentRoutes);
   app.use('/api/v1/reports', saleReportRoutes);
   app.use('/api/v1', exportBackupRoutes);
+
+  if (env.serveClient) {
+    const clientDistDir = path.resolve(__dirname, '../../client/dist');
+    app.use(
+      '/assets',
+      express.static(path.join(clientDistDir, 'assets'), {
+        maxAge: '1y',
+        immutable: true,
+      })
+    );
+    app.use(
+      express.static(clientDistDir, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          const base = path.basename(filePath);
+          if (
+            base === 'index.html' ||
+            base === 'sw.js' ||
+            base === 'manifest.webmanifest' ||
+            /^workbox-.*\.js$/.test(base)
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
+    app.get('*', (req, res, next) => {
+      if (
+        req.path.startsWith('/api') ||
+        req.path === '/healthz' ||
+        req.path === '/readyz'
+      ) {
+        return next();
+      }
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      return res.sendFile(path.join(clientDistDir, 'index.html'));
+    });
+  }
 
   app.use((req, res) => {
     res.status(404).json({

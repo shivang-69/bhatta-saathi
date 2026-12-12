@@ -1,4 +1,5 @@
 const AppError = require('../utils/AppError');
+const { logJson } = require('./requestLogger');
 
 // eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
@@ -9,6 +10,16 @@ function errorHandler(err, req, res, next) {
         code: err.code,
         message: err.message,
         ...(err.details ? { details: err.details } : {}),
+      },
+    });
+  }
+
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({
+      success: false,
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Request body too large',
       },
     });
   }
@@ -45,6 +56,11 @@ function errorHandler(err, req, res, next) {
   }
 
   const isProd = process.env.NODE_ENV === 'production';
+  logJson('error', {
+    requestId: req?.id,
+    code: err?.code || 'INTERNAL_ERROR',
+    message: err?.message || 'Internal server error',
+  });
   return res.status(500).json({
     success: false,
     error: {

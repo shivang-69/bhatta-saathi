@@ -1,6 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
 const AppError = require('../utils/AppError');
+const { getEnv } = require('../config/env');
 const { paiseToRupeesString } = require('../utils/money');
 const { authenticate } = require('../middleware/auth');
 const { scopeToKiln } = require('../middleware/tenantScope');
@@ -649,10 +650,9 @@ router.get('/backup/summary', requireRole('owner'), async (req, res, next) => {
   }
 });
 
-const BACKUP_MAX_PER_HOUR = 3;
-
 router.get('/backup/zip', requireRole('owner'), async (req, res, next) => {
   const kilnId = req.kilnId;
+  const maxPerHour = getEnv().rateLimits.backupMax;
   const abortController = new AbortController();
   res.on('close', () => {
     if (!res.writableEnded) {
@@ -669,7 +669,7 @@ router.get('/backup/zip', requireRole('owner'), async (req, res, next) => {
       createdAt: { $gte: oneHourAgo },
     });
 
-    if (recentBackups >= BACKUP_MAX_PER_HOUR) {
+    if (recentBackups >= maxPerHour) {
       return res.status(429).json({
         success: false,
         error: {

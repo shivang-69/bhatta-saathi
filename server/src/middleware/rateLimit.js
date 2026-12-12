@@ -1,8 +1,9 @@
 const rateLimit = require('express-rate-limit');
+const { getEnv } = require('../config/env');
 
 const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: () => getEnv().rateLimits.authMax,
   standardHeaders: true,
   legacyHeaders: false,
   skip: () => process.env.NODE_ENV === 'test' && process.env.ENABLE_RATE_LIMIT_TEST !== 'true',
@@ -17,7 +18,7 @@ const authRateLimiter = rateLimit({
 
 const pinRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  max: () => getEnv().rateLimits.pinMax,
   standardHeaders: true,
   legacyHeaders: false,
   skip: () => process.env.NODE_ENV === 'test' && process.env.ENABLE_PIN_RATE_LIMIT_TEST !== 'true',
@@ -32,7 +33,7 @@ const pinRateLimiter = rateLimit({
 
 const exportRateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 30,
+  max: () => getEnv().rateLimits.exportMax,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => String(req.kilnId || req.ip),
@@ -46,4 +47,19 @@ const exportRateLimiter = rateLimit({
   },
 });
 
-module.exports = { authRateLimiter, pinRateLimiter, exportRateLimiter };
+const healthRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: () => getEnv().rateLimits.healthMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test' && process.env.ENABLE_HEALTH_RATE_LIMIT_TEST !== 'true',
+  message: {
+    success: false,
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many health check requests.',
+    },
+  },
+});
+
+module.exports = { authRateLimiter, pinRateLimiter, exportRateLimiter, healthRateLimiter };
