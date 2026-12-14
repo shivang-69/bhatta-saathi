@@ -42,6 +42,16 @@ jobs:
       - name: Install client dependencies
         run: npm --prefix client ci
 
+      - name: Verify committed client/vercel.json matches template (when present)
+        run: |
+          if git ls-files --error-unmatch client/vercel.json >/dev/null 2>&1; then
+            API_ORIGIN=$(node -e "const v=require('./client/vercel.json'); const h=v.headers.find(x=>x.source==='/(.*)').headers.find(x=>x.key==='Content-Security-Policy').value; const m=h.match(/connect-src 'self'(?: (https:\/\/[^\s;]+))?/); console.log(m&&m[1]?m[1]:'');")
+            NODE_ENV=production API_ORIGIN="$API_ORIGIN" node client/scripts/generate-vercel-config.mjs
+            git diff --exit-code client/vercel.json
+          else
+            echo "client/vercel.json not committed yet (real API origin pending)."
+          fi
+
       - name: Build client production bundle
         run: npm --prefix client run build
 

@@ -42,7 +42,12 @@ In your DNS provider, create two records for your domain `<domain>`:
    - **Output Directory**: `dist`
 2. Add Environment Variable in Vercel (Preview & Production):
    - `VITE_API_URL` = `https://api.<domain>/api/v1`
-3. Attach Custom Domain `app.<domain>` in Vercel -> *Settings -> Domains* and wait for SSL.
+3. **Commit `client/vercel.json` once your real `https://api.<domain>` is known** *(Vercel reads `vercel.json` **before** running the build command, so headers/rewrites must be in the committed `client/vercel.json`)*:
+   ```bash
+   API_ORIGIN=https://api.<domain> npm --prefix client run generate:vercel
+   ```
+   Then remove `client/vercel.json` from `.gitignore` and commit `client/vercel.json` (it contains no secrets; CI will verify it stays in sync with `client/vercel.template.json`).
+4. Attach Custom Domain `app.<domain>` in Vercel -> *Settings -> Domains* and wait for SSL.
 
 ---
 
