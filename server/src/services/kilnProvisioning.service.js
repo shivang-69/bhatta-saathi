@@ -97,6 +97,10 @@ async function provisionKilnWithOwner({
     );
     if (!session) fallbackCleanup.membershipId = membership._id;
 
+    await seedDefaultProductItems(kiln._id, session);
+    await seedDefaultFuelTypes(kiln._id, session);
+    await seedDefaultParty(kiln._id, session);
+
     const auditMeta = actorMarker ? { actor: actorMarker } : undefined;
 
     await recordAudit(
@@ -126,10 +130,6 @@ async function provisionKilnWithOwner({
       },
       session
     );
-
-    await seedDefaultProductItems(kiln._id, session);
-    await seedDefaultFuelTypes(kiln._id, session);
-    await seedDefaultParty(kiln._id, session);
 
     return {
       createdKiln: kiln,
