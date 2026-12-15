@@ -201,28 +201,36 @@ describe('AuthSession, in-memory tokens & service worker safety', () => {
   it('generate-vercel-config.mjs fails in production for non-https API URL and writes valid vercel.json for https origin', () => {
     const scriptPath = path.resolve(__dirname, '../../scripts/generate-vercel-config.mjs');
     const outPath = path.resolve(__dirname, '../../vercel.json');
+    const hadOriginal = fs.existsSync(outPath);
+    const originalContent = hadOriginal ? fs.readFileSync(outPath, 'utf-8') : null;
 
-    expect(() =>
+    try {
+      expect(() =>
+        execFileSync(process.execPath, [scriptPath], {
+          env: { ...process.env, NODE_ENV: 'production', VITE_API_URL: 'http://api.example.com/api/v1' },
+          stdio: 'pipe',
+        })
+      ).toThrow();
+
       execFileSync(process.execPath, [scriptPath], {
-        env: { ...process.env, NODE_ENV: 'production', VITE_API_URL: 'http://api.example.com/api/v1' },
+        env: { ...process.env, NODE_ENV: 'production', VITE_API_URL: 'https://api.example.com/api/v1' },
         stdio: 'pipe',
-      })
-    ).toThrow();
+      });
 
-    execFileSync(process.execPath, [scriptPath], {
-      env: { ...process.env, NODE_ENV: 'production', VITE_API_URL: 'https://api.example.com/api/v1' },
-      stdio: 'pipe',
-    });
-
-    const parsed = JSON.parse(fs.readFileSync(outPath, 'utf-8'));
-    const catchAll = parsed.headers.find((h) => h.source === '/(.*)').headers;
-    const csp = catchAll.find((h) => h.key === 'Content-Security-Policy').value;
-    const hsts = catchAll.find((h) => h.key === 'Strict-Transport-Security').value;
-    expect(csp).toContain("connect-src 'self' https://api.example.com");
-    expect(csp).toContain("frame-ancestors 'none'");
-    expect(hsts).toBe('max-age=300');
-    expect(parsed.rewrites[0].source).toContain('assets/');
-    expect(parsed.rewrites[0].source).toContain('sw');
+      const parsed = JSON.parse(fs.readFileSync(outPath, 'utf-8'));
+      const catchAll = parsed.headers.find((h) => h.source === '/(.*)').headers;
+      const csp = catchAll.find((h) => h.key === 'Content-Security-Policy').value;
+      const hsts = catchAll.find((h) => h.key === 'Strict-Transport-Security').value;
+      expect(csp).toContain("connect-src 'self' https://api.example.com");
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(hsts).toBe('max-age=300');
+      expect(parsed.rewrites[0].source).toContain('assets/');
+      expect(parsed.rewrites[0].source).toContain('sw');
+    } finally {
+      if (hadOriginal) {
+        fs.writeFileSync(outPath, originalContent, 'utf-8');
+      }
+    }
   });
 
   it('treats registrationOpen as false before /config/public answers and when /config/public fails (fail-closed)', async () => {
