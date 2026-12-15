@@ -79,6 +79,7 @@ Configure your container host:
 | `COOKIE_DOMAIN` | *(leave unset/blank)* | **Leave unset** so cookies stay host-only on `api.<domain>` and are not exposed to other subdomains on `<domain>`. |
 | `TRUST_PROXY` | `1` (or host hop count) | Number of reverse-proxy hops in front of Node (e.g., `1` on Render/Railway/Fly; `2` if behind Cloudflare + host LB) so rate limits & HTTPS checks see the real client IP. |
 | `LOG_LEVEL` | `info` | Redacted JSON logs |
+| `REGISTRATION_MODE` | `closed` | Keep `closed` for the pilot (default if unset) |
 
 > **HSTS Note**: The server and `vercel.json` start with a short `Strict-Transport-Security: max-age=300` (5 minutes, no `preload`, no `includeSubDomains`). Once you have verified HTTPS works cleanly for both `app.<domain>` and `api.<domain>`, you may raise `maxAge` (e.g. `31536000`). Only enable `includeSubDomains` if **every** subdomain under `<domain>` serves valid HTTPS.
 
@@ -94,7 +95,27 @@ Configure your container host:
 
 ---
 
-## 6. हर डिप्लॉय से पहले बैकअप / Pre-Deploy Backup & Verify
+## 6. पायलट के लिए पहला भट्ठा बनाना / Creating the First Pilot Kiln
+
+Because `REGISTRATION_MODE=closed` disables public sign-up (`POST /auth/register` returns `403 REGISTRATION_CLOSED` and the UI hides the register link), provision the first pilot kiln from the server/container shell or your local machine (pointing `MONGODB_URI` at Atlas) using `scripts/create-kiln.mjs`:
+
+```bash
+NODE_ENV=production node scripts/create-kiln.mjs \
+  --kilnName "Your Bhatta Name" \
+  --kilnType BTK \
+  --location "City" \
+  --ownerName "Owner Name" \
+  --mobile 98XXXXXXXX \
+  --confirm
+```
+
+- In `production`, `--pin` on the command line is **blocked**; enter the temporary 4-digit non-trivial PIN when prompted (masked, never echoed or printed).
+- The script prints only the target **database name** (never the URI), creates the kiln, owner (`mustChangePin: true`), membership, default seeds, and `AuditLog` (`actor: "cli"`).
+- Give the owner their mobile and temporary PIN; on first login, the app forces them to set a new personal PIN.
+
+---
+
+## 7. हर डिप्लॉय से पहले बैकअप / Pre-Deploy Backup & Verify
 
 Before every production deploy or schema change, take a local backup outside the repo and verify it offline:
 
