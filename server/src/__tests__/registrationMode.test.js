@@ -283,6 +283,19 @@ describe('Registration Mode & create-kiln CLI', () => {
       )
     ).rejects.toMatchObject({ code: 1 });
 
+    // Production with placeholder or missing PIN_PEPPER rejected
+    await expect(
+      runCreateKiln(
+        ['--kilnName', 'Prod Bad Pepper', '--ownerName', 'Prod Owner', '--mobile', '9866663334', '--confirm'],
+        {
+          NODE_ENV: 'production',
+          MONGODB_URI: mongoUri,
+          PIN_PEPPER: 'replace-with-strong-pin-pepper',
+        },
+        '7913\n'
+      )
+    ).rejects.toMatchObject({ code: 1 });
+
     // Production with stdin PIN + --confirm succeeds without printing PIN or URI
     const { stdout } = await runCreateKiln(
       ['--kilnName', 'Prod Stdin Bhatta', '--ownerName', 'Prod Owner', '--mobile', '9866664444', '--confirm'],

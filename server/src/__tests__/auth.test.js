@@ -108,6 +108,36 @@ describe('Auth API', () => {
     expect(lockedRes.body).toEqual(unknownRes.body);
     expect(wrongPinRes.body).toEqual(unknownRes.body);
     expect(fifthRes.body).toEqual(unknownRes.body);
+
+    // Once lockedUntil expires, logging in with the correct PIN succeeds and clears lockout
+    await User.updateOne(
+      { mobile: baseOwner.mobile },
+      { $set: { lockedUntil: new Date(Date.now() - 1000) } }
+    );
+    const unlockedRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ mobile: baseOwner.mobile, pin: '7913' });
+    expect(unlockedRes.status).toBe(200);
+    expect(unlockedRes.body.data.accessToken).toBeDefined();
+    const freshUser = await User.findOne({ mobile: baseOwner.mobile }).lean();
+    expect(freshUser.lockoutLevel).toBe(0);
+    expect(freshUser.failedLoginAttempts).toBe(0);
+    expect(freshUser.lockedUntil).toBeNull();
+  });
+
+  test('login fails with 401 INVALID_CREDENTIALS if PIN_PEPPER differs from the pepper used to hash pinHash', async () => {
+    const origPepper = process.env.PIN_PEPPER;
+    try {
+      await request(app).post('/api/v1/auth/register').send(baseOwner);
+      process.env.PIN_PEPPER = 'different-pepper-value-for-regression-test';
+      const mismatchRes = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ mobile: baseOwner.mobile, pin: '7913' });
+      expect(mismatchRes.status).toBe(401);
+      expect(mismatchRes.body.error.code).toBe('INVALID_CREDENTIALS');
+    } finally {
+      process.env.PIN_PEPPER = origPepper;
+    }
   });
 
   test('rotates httpOnly refresh cookie, enforces CSRF, and revokes entire family on reuse', async () => {

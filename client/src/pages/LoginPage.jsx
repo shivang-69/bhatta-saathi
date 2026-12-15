@@ -100,7 +100,7 @@ export default function LoginPage({ brandConfig = brand }) {
         // ignore storage errors
       }
       if (data?.user?.mustChangePin || data?.mustChangePin) {
-        navigate('/settings', { replace: true });
+        navigate('/change-pin', { replace: true });
       } else {
         navigate('/', { replace: true });
       }

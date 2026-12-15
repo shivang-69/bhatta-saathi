@@ -148,6 +148,15 @@ async function main() {
     console.error('Error: MONGODB_URI is not set in environment or server/.env.');
     process.exit(1);
   }
+  const pinPepper = process.env.PIN_PEPPER || '';
+  if (!pinPepper) {
+    console.error('Error: PIN_PEPPER is not set in environment or server/.env.');
+    process.exit(1);
+  }
+  if (isProd && (pinPepper.length < 32 || /(replace-with|changeme|placeholder|example|your-secret|default-secret)/i.test(pinPepper))) {
+    console.error('Error: PIN_PEPPER must be a strong 32+ char production secret matching your API server.');
+    process.exit(1);
+  }
 
   await connectDB(mongoUri);
 
