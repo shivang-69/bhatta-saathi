@@ -120,6 +120,11 @@ describe('Registration Mode & create-kiln CLI', () => {
     expect(regClosed.body.error.code).toBe('REGISTRATION_CLOSED');
     expect(await Kiln.countDocuments({})).toBe(0);
     expect(await User.countDocuments({})).toBe(0);
+    expect(await Membership.countDocuments({})).toBe(0);
+    expect(await ProductItem.collection.countDocuments({})).toBe(0);
+    expect(await FuelType.collection.countDocuments({})).toBe(0);
+    expect(await Party.collection.countDocuments({})).toBe(0);
+    expect(await AuditLog.collection.countDocuments({})).toBe(0);
 
     process.env.REGISTRATION_MODE = 'invite';
     const regInvite = await request(app).post('/api/v1/auth/register').send({
@@ -232,13 +237,20 @@ describe('Registration Mode & create-kiln CLI', () => {
   test('scripts/create-kiln.mjs rejects trivial PIN, refuses production without --confirm or with --pin, and accepts stdin PIN in production', async () => {
     const mongoUri = getTestMongoUri();
 
-    // Trivial PIN rejected
+    // Trivial PIN rejected by create-kiln CLI and leaves zero orphan rows
     await expect(
       runCreateKiln(
         ['--kilnName', 'Weak Bhatta', '--ownerName', 'Weak Owner', '--mobile', '9866662222', '--pin', '1234', '--confirm'],
         { MONGODB_URI: mongoUri }
       )
     ).rejects.toMatchObject({ code: 1 });
+    expect(await Kiln.countDocuments({})).toBe(0);
+    expect(await User.countDocuments({})).toBe(0);
+    expect(await Membership.countDocuments({})).toBe(0);
+    expect(await ProductItem.collection.countDocuments({})).toBe(0);
+    expect(await FuelType.collection.countDocuments({})).toBe(0);
+    expect(await Party.collection.countDocuments({})).toBe(0);
+    expect(await AuditLog.collection.countDocuments({})).toBe(0);
 
     // Production without --confirm rejected
     await expect(
