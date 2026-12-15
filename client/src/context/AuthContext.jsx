@@ -17,6 +17,7 @@ export function AuthProvider({ children }) {
   const [memberships, setMemberships] = useState([]);
   const [loading, setLoading] = useState(true);
   const [connectionError, setConnectionError] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
 
   const applySession = useCallback(
     (data) => {
@@ -55,6 +56,24 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     restoreSession();
   }, [restoreSession]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest('/config/public')
+      .then((d) => {
+        if (!cancelled) {
+          setRegistrationOpen(d?.registrationOpen === true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRegistrationOpen(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const onMustChangePin = () => {
@@ -125,6 +144,7 @@ export function AuthProvider({ children }) {
         memberships,
         loading,
         connectionError,
+        registrationOpen,
         retrySession: restoreSession,
         login,
         registerKiln,

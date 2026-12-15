@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { DisplayModeProvider } from './context/DisplayModeContext';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import AppShell from './components/AppShell';
 import ProtectedRoute from './components/ProtectedRoute';
 import HomePage from './pages/HomePage';
@@ -47,6 +47,14 @@ import SaleReportsPage from './pages/SaleReportsPage';
 
 const FINANCE_ROLES = ['owner', 'accountant'];
 
+function RegisterRoute() {
+  const { registrationOpen } = useAuth() || {};
+  if (!registrationOpen) {
+    return <Navigate to="/login" replace />;
+  }
+  return <RegisterKilnPage />;
+}
+
 export default function App() {
   return (
     <DisplayModeProvider>
@@ -54,7 +62,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterKilnPage />} />
+            <Route path="/register" element={<RegisterRoute />} />
             <Route
               path="/change-pin"
               element={

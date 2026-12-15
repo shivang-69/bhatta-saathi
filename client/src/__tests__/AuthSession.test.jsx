@@ -10,12 +10,13 @@ import ProtectedRoute from '../components/ProtectedRoute';
 import { apiRequest, setStoredTokens, clearStoredTokens } from '../api/client';
 
 function SessionProbe() {
-  const { user, loading, connectionError } = useAuth();
+  const { user, loading, connectionError, registrationOpen } = useAuth();
   if (loading) return <div>loading</div>;
   return (
     <div>
       <span data-testid="user">{user ? user.name : 'none'}</span>
       <span data-testid="conn-err">{String(connectionError)}</span>
+      <span data-testid="reg-open">{String(registrationOpen)}</span>
     </div>
   );
 }
@@ -222,5 +223,65 @@ describe('AuthSession, in-memory tokens & service worker safety', () => {
     expect(hsts).toBe('max-age=300');
     expect(parsed.rewrites[0].source).toContain('assets/');
     expect(parsed.rewrites[0].source).toContain('sw');
+  });
+
+  it('treats registrationOpen as false before /config/public answers and when /config/public fails (fail-closed)', async () => {
+    let resolveConfig;
+    const configPromise = new Promise((r) => {
+      resolveConfig = r;
+    });
+
+    global.fetch = vi.fn((url) => {
+      if (String(url).endsWith('/config/public')) {
+        return configPromise;
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ success: false, error: { code: 'UNAUTHORIZED' } }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+    });
+
+    const { unmount } = render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <SessionProbe />
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+
+    // Before /config/public resolves, registrationOpen is already false (no flicker)
+    await waitFor(() => expect(screen.getByTestId('reg-open')).toHaveTextContent('false'));
+
+    resolveConfig(
+      new Response(JSON.stringify({ success: true, data: { registrationOpen: true } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    await waitFor(() => expect(screen.getByTestId('reg-open')).toHaveTextContent('true'));
+    unmount();
+
+    // When /config/public fails, registrationOpen stays false
+    global.fetch = vi.fn(async (url) => {
+      if (String(url).endsWith('/config/public')) {
+        throw new TypeError('Network error');
+      }
+      return new Response(JSON.stringify({ success: false, error: { code: 'UNAUTHORIZED' } }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <SessionProbe />
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('reg-open')).toHaveTextContent('false'));
   });
 });

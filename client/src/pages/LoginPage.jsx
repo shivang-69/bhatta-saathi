@@ -43,7 +43,7 @@ function mapLoginError(err) {
 
 export default function LoginPage({ brandConfig = brand }) {
   const { t } = useTranslation();
-  const { login } = useAuth();
+  const { login, registrationOpen } = useAuth() || {};
   const { mode, setMode } = useDisplayMode();
   const navigate = useNavigate();
   const submittingRef = useRef(false);
@@ -59,7 +59,7 @@ export default function LoginPage({ brandConfig = brand }) {
 
   const isEnglishOnly = mode === 'en';
   const showTerms = brandConfig.showTerms === true;
-  const allowPublicRegister = brandConfig.allowPublicRegister !== false;
+  const allowPublicRegister = brandConfig.allowPublicRegister !== false && registrationOpen === true;
 
   const handleRememberChange = (checked) => {
     setRememberMe(checked);

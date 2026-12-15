@@ -33,7 +33,7 @@ describe('LoginPage redesign', () => {
     vi.clearAllMocks();
     localStorage.clear();
     loginMock = vi.fn().mockResolvedValue({ user: { id: 'u1' } });
-    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ login: loginMock });
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ login: loginMock, registrationOpen: true });
   });
 
   it('renders Hindi text in bilingual and hi modes, and omits Hindi in en mode', () => {
@@ -163,7 +163,7 @@ describe('LoginPage redesign', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true }));
   });
 
-  it('respects showTerms and allowPublicRegister flags', () => {
+  it('respects showTerms, allowPublicRegister, and server registrationOpen flags', () => {
     const { unmount } = renderLogin('bilingual', {
       ...brand,
       showTerms: false,
@@ -173,6 +173,17 @@ describe('LoginPage redesign', () => {
     expect(screen.queryByText(/Register a new bhatta/)).not.toBeInTheDocument();
     unmount();
 
+    // Even when brandConfig allows it, closed server registrationOpen hides the link
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ login: loginMock, registrationOpen: false });
+    const { unmount: unmountClosed } = renderLogin('bilingual', {
+      ...brand,
+      showTerms: false,
+      allowPublicRegister: true,
+    });
+    expect(screen.queryByText(/Register a new bhatta/)).not.toBeInTheDocument();
+    unmountClosed();
+
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ login: loginMock, registrationOpen: true });
     renderLogin('bilingual', {
       ...brand,
       showTerms: true,
