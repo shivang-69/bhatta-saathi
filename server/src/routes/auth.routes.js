@@ -10,6 +10,7 @@ const { seedDefaultParty } = require('../models/Party');
 const { User, MAX_REFRESH_TOKENS } = require('../models/User');
 const { Membership } = require('../models/Membership');
 const { recordAudit } = require('../services/audit.service');
+const { provisionKilnWithOwner } = require('../services/kilnProvisioning.service');
 const {
   DUMMY_PIN_HASH,
   hashPin,
@@ -101,153 +102,30 @@ function pickActiveMembership(memberships, requestedKilnId) {
   return memberships[0];
 }
 
-function isTransactionUnsupportedError(err) {
-  const msg = String(err && err.message ? err.message : '');
-  return (
-    err?.code === 20 ||
-    err?.codeName === 'IllegalOperation' ||
-    msg.includes('Transaction numbers are only allowed on a replica set')
-  );
-}
-
 router.post('/register', authRateLimiter, validate(registerSchema), async (req, res, next) => {
   try {
+    if (getEnv().registrationMode !== 'open') {
+      throw new AppError('Public registration is closed', 403, 'REGISTRATION_CLOSED');
+    }
+
     const { kilnName, kilnType, location, ownerName, mobile, pin, password, displayMode } = req.body;
 
-    if (isTrivialPin(pin)) {
-      throw new AppError('PIN is too weak; choose a less predictable 4-digit PIN', 400, 'PIN_TOO_WEAK');
-    }
+    const { createdKiln, createdUser, createdMembership } = await provisionKilnWithOwner({
+      kilnName,
+      kilnType,
+      location,
+      ownerName,
+      mobile,
+      pin,
+      password,
+      displayMode,
+      mustChangePin: false,
+    });
 
-    const existingUser = await User.findOne({ mobile });
-    if (existingUser) {
-      throw new AppError('Mobile number is already registered', 409, 'MOBILE_EXISTS');
-    }
-
-    const pinHash = await hashPin(pin);
-    const passwordHash = password ? await hashPassword(password) : null;
     const familyId = crypto.randomUUID();
-
-    let fallbackCleanup = {};
-
-    const performCreation = async (session = null) => {
-      const opts = session ? { session } : {};
-      const createOpts = session ? { session, ordered: true } : {};
-      const [kiln] = await Kiln.create(
-        [
-          {
-            name: kilnName,
-            kilnType,
-            location,
-          },
-        ],
-        createOpts
-      );
-      if (!session) fallbackCleanup.kilnId = kiln._id;
-
-      const [user] = await User.create(
-        [
-          {
-            name: ownerName,
-            mobile,
-            pinHash,
-            passwordHash,
-            displayMode,
-          },
-        ],
-        createOpts
-      );
-      if (!session) fallbackCleanup.userId = user._id;
-
-      kiln.ownerUserId = user._id;
-      await kiln.save(opts);
-
-      const [membership] = await Membership.create(
-        [
-          {
-            userId: user._id,
-            kilnId: kiln._id,
-            role: 'owner',
-            isActive: true,
-          },
-        ],
-        createOpts
-      );
-      if (!session) fallbackCleanup.membershipId = membership._id;
-
-      const refreshToken = signRefreshToken({ userId: user._id, familyId });
-      pushCappedRefreshToken(user, refreshToken, familyId);
-      await user.save(opts);
-
-      await recordAudit(
-        {
-          kilnId: kiln._id,
-          actorId: user._id,
-          action: 'create',
-          entity: 'Kiln',
-          entityId: kiln._id,
-          before: null,
-          after: kiln,
-        },
-        session
-      );
-
-      await recordAudit(
-        {
-          kilnId: kiln._id,
-          actorId: user._id,
-          action: 'create',
-          entity: 'Membership',
-          entityId: membership._id,
-          before: null,
-          after: membership,
-        },
-        session
-      );
-
-      await seedDefaultProductItems(kiln._id, session);
-      await seedDefaultFuelTypes(kiln._id, session);
-      await seedDefaultParty(kiln._id, session);
-
-      return {
-        createdKiln: kiln,
-        createdUser: user,
-        createdMembership: membership,
-        refreshToken,
-        familyId,
-      };
-    };
-
-    let result;
-    const session = await mongoose.startSession();
-    try {
-      await session.withTransaction(async () => {
-        result = await performCreation(session);
-      });
-    } catch (txErr) {
-      if (!isTransactionUnsupportedError(txErr)) {
-        throw txErr;
-      }
-      // Fallback for standalone MongoDB (e.g. local dev / test) with compensating cleanup
-      try {
-        fallbackCleanup = {};
-        result = await performCreation(null);
-      } catch (fallbackErr) {
-        if (fallbackCleanup.membershipId) {
-          await Membership.deleteOne({ _id: fallbackCleanup.membershipId }).catch(() => {});
-        }
-        if (fallbackCleanup.userId) {
-          await User.deleteOne({ _id: fallbackCleanup.userId }).catch(() => {});
-        }
-        if (fallbackCleanup.kilnId) {
-          await Kiln.deleteOne({ _id: fallbackCleanup.kilnId }).catch(() => {});
-        }
-        throw fallbackErr;
-      }
-    } finally {
-      await session.endSession();
-    }
-
-    const { createdKiln, createdUser, createdMembership, refreshToken } = result;
+    const refreshToken = signRefreshToken({ userId: createdUser._id, familyId });
+    pushCappedRefreshToken(createdUser, refreshToken, familyId);
+    await createdUser.save();
 
     const accessToken = signAccessToken({
       userId: createdUser._id,
@@ -260,7 +138,7 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
       kilnId: createdKiln,
     });
 
-    const csrfToken = setAuthCookies(res, refreshToken, result.familyId);
+    const csrfToken = setAuthCookies(res, refreshToken, familyId);
 
     return res.status(201).json({
       success: true,

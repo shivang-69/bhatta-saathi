@@ -123,6 +123,16 @@ function createApp({ isDbReady = () => mongoose.connection.readyState === 1 } = 
     return res.status(200).json({ status: 'ok' });
   });
 
+  app.get('/api/v1/config/public', healthRateLimiter, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+      success: true,
+      data: {
+        registrationOpen: getEnv().registrationMode === 'open',
+      },
+    });
+  });
+
   app.get('/api/v1/health', (req, res) => {
     res.json({
       success: true,

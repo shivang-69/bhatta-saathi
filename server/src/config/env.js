@@ -30,6 +30,7 @@ const envSchema = z.object({
   COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   TRUST_PROXY: z.string().optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'silent']).optional(),
+  REGISTRATION_MODE: z.enum(['open', 'closed', 'invite']).default('closed'),
   SERVE_CLIENT: z.enum(['true', 'false']).optional().default('false'),
   MAX_BODY_SIZE: z.string().min(1).default('1mb'),
   RATE_LIMIT_AUTH_MAX: z.coerce.number().int().min(1).default(30),
@@ -114,6 +115,7 @@ function getEnv(rawEnv = process.env) {
     cookieSameSite: data.COOKIE_SAMESITE,
     trustProxy: parseTrustProxy(data.TRUST_PROXY, nodeEnv),
     logLevel: data.LOG_LEVEL || (nodeEnv === 'test' ? 'silent' : 'info'),
+    registrationMode: data.REGISTRATION_MODE,
     serveClient: data.SERVE_CLIENT === 'true',
     maxBodySize: data.MAX_BODY_SIZE,
     rateLimits: {
