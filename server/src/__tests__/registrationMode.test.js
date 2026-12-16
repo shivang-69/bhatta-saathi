@@ -101,7 +101,7 @@ describe('Registration Mode & create-kiln CLI', () => {
     ).toThrow(/REGISTRATION_MODE/);
   });
 
-  test('closed and invite modes return 403 REGISTRATION_CLOSED and create nothing; open mode works; /config/public reflects mode', async () => {
+  test('closed mode returns 403 REGISTRATION_CLOSED and invite mode without code returns 403 INVALID_INVITE; open mode works; /config/public reflects mode', async () => {
     process.env.REGISTRATION_MODE = 'closed';
     const app = createApp();
 
@@ -135,7 +135,7 @@ describe('Registration Mode & create-kiln CLI', () => {
       pin: '7913',
     });
     expect(regInvite.status).toBe(403);
-    expect(regInvite.body.error.code).toBe('REGISTRATION_CLOSED');
+    expect(regInvite.body.error.code).toBe('INVALID_INVITE');
 
     process.env.REGISTRATION_MODE = 'open';
     const pubOpen = await request(app).get('/api/v1/config/public');

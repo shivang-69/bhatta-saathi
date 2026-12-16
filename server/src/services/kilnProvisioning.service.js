@@ -35,6 +35,8 @@ async function provisionKilnWithOwner({
   displayMode = 'bilingual',
   mustChangePin = false,
   actorMarker = null,
+  onBeforeCommit = null,
+  requireTransaction = false,
 }) {
   if (isTrivialPin(pin)) {
     throw new AppError('PIN is too weak; choose a less predictable 4-digit PIN', 400, 'PIN_TOO_WEAK');
@@ -131,6 +133,10 @@ async function provisionKilnWithOwner({
       session
     );
 
+    if (typeof onBeforeCommit === 'function') {
+      await onBeforeCommit({ kiln, user, membership, session });
+    }
+
     return {
       createdKiln: kiln,
       createdUser: user,
@@ -146,7 +152,10 @@ async function provisionKilnWithOwner({
     });
     return result;
   } catch (txErr) {
-    if (!isTransactionUnsupportedError(txErr)) {
+    if (!isTransactionUnsupportedError(txErr) || requireTransaction || typeof onBeforeCommit === 'function') {
+      if (isTransactionUnsupportedError(txErr) && (requireTransaction || typeof onBeforeCommit === 'function')) {
+        throw new AppError('Database transactions are required for this operation', 503, 'TRANSACTION_REQUIRED');
+      }
       throw txErr;
     }
     try {

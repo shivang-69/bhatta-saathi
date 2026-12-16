@@ -23,6 +23,7 @@ const registerSchema = z.object({
   pin: pinSchema,
   password: passwordSchema.optional(),
   displayMode: z.enum(DISPLAY_MODES).optional().default('bilingual'),
+  inviteCode: z.string().trim().max(64).optional(),
 });
 
 const loginSchema = z

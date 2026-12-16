@@ -16,6 +16,8 @@ const REDACT_KEYS = new Set([
   'set-cookie',
   'authorization',
   'x-csrf-token',
+  'invitecode',
+  'codehash',
   'secret',
   'mongouri',
   'mongodb_uri',

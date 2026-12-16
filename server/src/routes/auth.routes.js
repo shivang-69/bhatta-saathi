@@ -9,6 +9,7 @@ const { seedDefaultFuelTypes } = require('../models/FuelType');
 const { seedDefaultParty } = require('../models/Party');
 const { User, MAX_REFRESH_TOKENS } = require('../models/User');
 const { Membership } = require('../models/Membership');
+const { Invite, hashInviteCode } = require('../models/Invite');
 const { recordAudit } = require('../services/audit.service');
 const { provisionKilnWithOwner } = require('../services/kilnProvisioning.service');
 const {
@@ -24,7 +25,7 @@ const {
   parseExpiryToDate,
 } = require('../services/token.service');
 const { validate } = require('../middleware/validate');
-const { authRateLimiter, pinRateLimiter } = require('../middleware/rateLimit');
+const { authRateLimiter, pinRateLimiter, inviteRateLimiter, inviteGlobalRateLimiter } = require('../middleware/rateLimit');
 const { authenticate } = require('../middleware/auth');
 const {
   REFRESH_COOKIE_NAME,
@@ -102,13 +103,64 @@ function pickActiveMembership(memberships, requestedKilnId) {
   return memberships[0];
 }
 
-router.post('/register', authRateLimiter, validate(registerSchema), async (req, res, next) => {
+router.post('/register', authRateLimiter, inviteRateLimiter, inviteGlobalRateLimiter, validate(registerSchema), async (req, res, next) => {
   try {
-    if (getEnv().registrationMode !== 'open') {
+    const mode = getEnv().registrationMode;
+    if (mode !== 'open' && mode !== 'invite') {
       throw new AppError('Public registration is closed', 403, 'REGISTRATION_CLOSED');
     }
 
-    const { kilnName, kilnType, location, ownerName, mobile, pin, password, displayMode } = req.body;
+    const { kilnName, kilnType, location, ownerName, mobile, pin, password, displayMode, inviteCode } = req.body;
+
+    const invalidInviteErr = () => new AppError('Invalid or expired invite code', 403, 'INVALID_INVITE');
+    let onBeforeCommit = null;
+    let requireTransaction = false;
+
+    if (mode === 'invite') {
+      if (!inviteCode) {
+        throw invalidInviteErr();
+      }
+      const incomingHash = hashInviteCode(inviteCode);
+      const incomingBuf = Buffer.from(incomingHash, 'utf8');
+      requireTransaction = true;
+
+      onBeforeCommit = async ({ kiln, session }) => {
+        const now = new Date();
+        const invite = await Invite.findOne({ codeHash: incomingHash }).session(session);
+        if (!invite || typeof invite.codeHash !== 'string') {
+          throw invalidInviteErr();
+        }
+        const storedBuf = Buffer.from(invite.codeHash, 'utf8');
+        if (storedBuf.length !== incomingBuf.length || !crypto.timingSafeEqual(storedBuf, incomingBuf)) {
+          throw invalidInviteErr();
+        }
+        if (invite.usedAt !== null || invite.maxUses < 1 || invite.expiresAt <= now) {
+          throw invalidInviteErr();
+        }
+        if (invite.lockedMobile && invite.lockedMobile !== mobile) {
+          throw invalidInviteErr();
+        }
+
+        const consumed = await Invite.findOneAndUpdate(
+          {
+            _id: invite._id,
+            usedAt: null,
+            maxUses: { $gte: 1 },
+            expiresAt: { $gt: now },
+          },
+          {
+            $set: {
+              usedAt: now,
+              usedByKilnId: kiln._id,
+            },
+          },
+          { new: true, session }
+        );
+        if (!consumed) {
+          throw invalidInviteErr();
+        }
+      };
+    }
 
     const { createdKiln, createdUser, createdMembership } = await provisionKilnWithOwner({
       kilnName,
@@ -120,6 +172,8 @@ router.post('/register', authRateLimiter, validate(registerSchema), async (req, 
       password,
       displayMode,
       mustChangePin: false,
+      onBeforeCommit,
+      requireTransaction,
     });
 
     const familyId = crypto.randomUUID();

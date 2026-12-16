@@ -38,6 +38,8 @@ const envSchema = z.object({
   RATE_LIMIT_EXPORT_MAX: z.coerce.number().int().min(1).default(30),
   RATE_LIMIT_BACKUP_MAX: z.coerce.number().int().min(1).default(3),
   RATE_LIMIT_HEALTH_MAX: z.coerce.number().int().min(1).default(120),
+  RATE_LIMIT_INVITE_IP_MAX: z.coerce.number().int().min(1).default(5),
+  RATE_LIMIT_INVITE_GLOBAL_MAX: z.coerce.number().int().min(1).default(30),
 });
 
 function getEnv(rawEnv = process.env) {
@@ -124,6 +126,8 @@ function getEnv(rawEnv = process.env) {
       exportMax: data.RATE_LIMIT_EXPORT_MAX,
       backupMax: data.RATE_LIMIT_BACKUP_MAX,
       healthMax: data.RATE_LIMIT_HEALTH_MAX,
+      inviteIpMax: data.RATE_LIMIT_INVITE_IP_MAX,
+      inviteGlobalMax: data.RATE_LIMIT_INVITE_GLOBAL_MAX,
     },
   };
 }
