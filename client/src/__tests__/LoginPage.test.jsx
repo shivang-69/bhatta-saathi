@@ -33,7 +33,7 @@ describe('LoginPage redesign', () => {
     vi.clearAllMocks();
     localStorage.clear();
     loginMock = vi.fn().mockResolvedValue({ user: { id: 'u1' } });
-    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ login: loginMock, registrationOpen: true });
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ login: loginMock, registrationMode: 'open' });
   });
 
   it('renders Hindi text in bilingual and hi modes, and omits Hindi in en mode', () => {
@@ -163,7 +163,7 @@ describe('LoginPage redesign', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true }));
   });
 
-  it('respects showTerms, allowPublicRegister, and server registrationOpen flags', () => {
+  it('respects showTerms, allowPublicRegister, and server registrationMode (open, invite, closed)', () => {
     const { unmount } = renderLogin('bilingual', {
       ...brand,
       showTerms: false,
@@ -173,8 +173,8 @@ describe('LoginPage redesign', () => {
     expect(screen.queryByText(/Register a new bhatta/)).not.toBeInTheDocument();
     unmount();
 
-    // Even when brandConfig allows it, closed server registrationOpen hides the link
-    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ login: loginMock, registrationOpen: false });
+    // Even when brandConfig allows it, closed registrationMode hides the link
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ login: loginMock, registrationMode: 'closed' });
     const { unmount: unmountClosed } = renderLogin('bilingual', {
       ...brand,
       showTerms: false,
@@ -183,7 +183,18 @@ describe('LoginPage redesign', () => {
     expect(screen.queryByText(/Register a new bhatta/)).not.toBeInTheDocument();
     unmountClosed();
 
-    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ login: loginMock, registrationOpen: true });
+    // Invite mode shows the register link
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ login: loginMock, registrationMode: 'invite' });
+    const { unmount: unmountInvite } = renderLogin('bilingual', {
+      ...brand,
+      showTerms: false,
+      allowPublicRegister: true,
+    });
+    expect(screen.getByText(/Register a new bhatta/)).toBeInTheDocument();
+    unmountInvite();
+
+    // Open mode shows the register link
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ login: loginMock, registrationMode: 'open' });
     renderLogin('bilingual', {
       ...brand,
       showTerms: true,

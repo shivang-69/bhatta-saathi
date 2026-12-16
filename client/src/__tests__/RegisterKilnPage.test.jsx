@@ -31,7 +31,10 @@ describe('RegisterKilnPage redesign', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     registerKilnMock = vi.fn().mockResolvedValue({ user: { id: 'u1' } });
-    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ registerKiln: registerKilnMock });
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      registerKiln: registerKilnMock,
+      registrationMode: 'open',
+    });
   });
 
   it('renders Hindi text in bilingual and hi modes, and omits Hindi in en mode', () => {
@@ -161,5 +164,66 @@ describe('RegisterKilnPage redesign', () => {
       expect(alert).toHaveTextContent(/यह PIN बहुत आसान है/);
       expect(alert).toHaveTextContent(/PIN is too weak/);
     });
+  });
+
+  it('hides invite-code field in open mode and excludes inviteCode from payload', async () => {
+    renderRegister('bilingual');
+    expect(screen.queryByLabelText(/Invite Code|आमंत्रण कोड/)).not.toBeInTheDocument();
+  });
+
+  it('shows invite-code field in invite mode, validates it, and submits inviteCode in payload', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      registerKiln: registerKilnMock,
+      registrationMode: 'invite',
+    });
+
+    renderRegister('bilingual');
+    const inviteInput = screen.getByLabelText(/Invite Code|आमंत्रण कोड/);
+    expect(inviteInput).toBeInTheDocument();
+
+    const form = screen.getByLabelText(/भट्टे का नाम/).closest('form');
+    fireEvent.change(screen.getByLabelText(/भट्टे का नाम/), { target: { value: 'Invite Kiln' } });
+    fireEvent.change(screen.getByLabelText(/मालिक का नाम/), { target: { value: 'Shivang' } });
+    fireEvent.change(screen.getByLabelText(/मोबाइल नंबर/), { target: { value: '9876543210' } });
+    fireEvent.change(screen.getByLabelText(/4 अंकों का पिन/), { target: { value: '4567' } });
+
+    // Missing invite code triggers validation
+    fireEvent.submit(form);
+    expect(registerKilnMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Invite code is required/);
+
+    // Filling invite code submits it in payload
+    fireEvent.change(inviteInput, { target: { value: '  ABCD2345EFGH6789  ' } });
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(registerKilnMock).toHaveBeenCalledWith({
+        kilnName: 'Invite Kiln',
+        kilnType: 'BTK',
+        location: '',
+        ownerName: 'Shivang',
+        mobile: '9876543210',
+        pin: '4567',
+        inviteCode: 'ABCD2345EFGH6789',
+      });
+    });
+  });
+
+  it('blocks submission in closed mode', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      registerKiln: registerKilnMock,
+      registrationMode: 'closed',
+    });
+
+    renderRegister('bilingual');
+    const form = screen.getByLabelText(/भट्टे का नाम/).closest('form');
+    fireEvent.change(screen.getByLabelText(/भट्टे का नाम/), { target: { value: 'Closed Kiln' } });
+    fireEvent.change(screen.getByLabelText(/मालिक का नाम/), { target: { value: 'Shivang' } });
+    fireEvent.change(screen.getByLabelText(/मोबाइल नंबर/), { target: { value: '9876543210' } });
+    fireEvent.change(screen.getByLabelText(/4 अंकों का पिन/), { target: { value: '4567' } });
+    fireEvent.submit(form);
+
+    expect(registerKilnMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Registration is currently closed/);
   });
 });

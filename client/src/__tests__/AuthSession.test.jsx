@@ -10,13 +10,13 @@ import ProtectedRoute from '../components/ProtectedRoute';
 import { apiRequest, setStoredTokens, clearStoredTokens } from '../api/client';
 
 function SessionProbe() {
-  const { user, loading, connectionError, registrationOpen } = useAuth();
+  const { user, loading, connectionError, registrationMode } = useAuth();
   if (loading) return <div>loading</div>;
   return (
     <div>
       <span data-testid="user">{user ? user.name : 'none'}</span>
       <span data-testid="conn-err">{String(connectionError)}</span>
-      <span data-testid="reg-open">{String(registrationOpen)}</span>
+      <span data-testid="reg-mode">{String(registrationMode)}</span>
     </div>
   );
 }
@@ -233,7 +233,7 @@ describe('AuthSession, in-memory tokens & service worker safety', () => {
     }
   });
 
-  it('treats registrationOpen as false before /config/public answers and when /config/public fails (fail-closed)', async () => {
+  it('treats registrationMode as closed before /config/public answers, updates on open/invite, and stays closed on failure or malformed response', async () => {
     let resolveConfig;
     const configPromise = new Promise((r) => {
       resolveConfig = r;
@@ -259,19 +259,67 @@ describe('AuthSession, in-memory tokens & service worker safety', () => {
       </DisplayModeProvider>
     );
 
-    // Before /config/public resolves, registrationOpen is already false (no flicker)
-    await waitFor(() => expect(screen.getByTestId('reg-open')).toHaveTextContent('false'));
+    // Before /config/public resolves, registrationMode is already closed (no flicker)
+    await waitFor(() => expect(screen.getByTestId('reg-mode')).toHaveTextContent('closed'));
 
     resolveConfig(
-      new Response(JSON.stringify({ success: true, data: { registrationOpen: true } }), {
+      new Response(JSON.stringify({ success: true, data: { registrationMode: 'invite' } }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       })
     );
-    await waitFor(() => expect(screen.getByTestId('reg-open')).toHaveTextContent('true'));
+    await waitFor(() => expect(screen.getByTestId('reg-mode')).toHaveTextContent('invite'));
     unmount();
 
-    // When /config/public fails, registrationOpen stays false
+    // When /config/public returns 'open', registrationMode updates to 'open'
+    global.fetch = vi.fn(async (url) => {
+      if (String(url).endsWith('/config/public')) {
+        return new Response(JSON.stringify({ success: true, data: { registrationMode: 'open' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ success: false, error: { code: 'UNAUTHORIZED' } }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const openView = render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <SessionProbe />
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+    await waitFor(() => expect(screen.getByTestId('reg-mode')).toHaveTextContent('open'));
+    openView.unmount();
+
+    // When /config/public returns an unknown/malformed mode, registrationMode stays closed
+    global.fetch = vi.fn(async (url) => {
+      if (String(url).endsWith('/config/public')) {
+        return new Response(JSON.stringify({ success: true, data: { registrationMode: 'unexpected' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ success: false, error: { code: 'UNAUTHORIZED' } }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const malformedView = render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <SessionProbe />
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+    await waitFor(() => expect(screen.getByTestId('reg-mode')).toHaveTextContent('closed'));
+    malformedView.unmount();
+
+    // When /config/public fails, registrationMode stays closed
     global.fetch = vi.fn(async (url) => {
       if (String(url).endsWith('/config/public')) {
         throw new TypeError('Network error');
@@ -290,6 +338,6 @@ describe('AuthSession, in-memory tokens & service worker safety', () => {
       </DisplayModeProvider>
     );
 
-    await waitFor(() => expect(screen.getByTestId('reg-open')).toHaveTextContent('false'));
+    await waitFor(() => expect(screen.getByTestId('reg-mode')).toHaveTextContent('closed'));
   });
 });

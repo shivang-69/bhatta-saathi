@@ -7,6 +7,8 @@ import {
 } from '../api/client';
 import { useDisplayMode } from './DisplayModeContext';
 
+const VALID_REGISTRATION_MODES = new Set(['open', 'invite', 'closed']);
+
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -17,7 +19,8 @@ export function AuthProvider({ children }) {
   const [memberships, setMemberships] = useState([]);
   const [loading, setLoading] = useState(true);
   const [connectionError, setConnectionError] = useState(false);
-  const [registrationOpen, setRegistrationOpen] = useState(false);
+  const [registrationMode, setRegistrationMode] = useState('closed');
+  const [configLoading, setConfigLoading] = useState(true);
 
   const applySession = useCallback(
     (data) => {
@@ -62,12 +65,20 @@ export function AuthProvider({ children }) {
     apiRequest('/config/public')
       .then((d) => {
         if (!cancelled) {
-          setRegistrationOpen(d?.registrationOpen === true);
+          const modeValue = d?.registrationMode;
+          setRegistrationMode(
+            VALID_REGISTRATION_MODES.has(modeValue) ? modeValue : 'closed'
+          );
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setRegistrationOpen(false);
+          setRegistrationMode('closed');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setConfigLoading(false);
         }
       });
     return () => {
@@ -144,7 +155,8 @@ export function AuthProvider({ children }) {
         memberships,
         loading,
         connectionError,
-        registrationOpen,
+        registrationMode,
+        configLoading,
         retrySession: restoreSession,
         login,
         registerKiln,

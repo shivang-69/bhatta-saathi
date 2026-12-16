@@ -107,7 +107,8 @@ describe('Registration Mode & create-kiln CLI', () => {
 
     const pubClosed = await request(app).get('/api/v1/config/public');
     expect(pubClosed.status).toBe(200);
-    expect(pubClosed.body.data).toEqual({ registrationOpen: false });
+    expect(pubClosed.body.data).toEqual({ registrationMode: 'closed' });
+    expect(Object.keys(pubClosed.body.data)).toEqual(['registrationMode']);
 
     const regClosed = await request(app).post('/api/v1/auth/register').send({
       kilnName: 'Blocked Bhatta',
@@ -127,6 +128,11 @@ describe('Registration Mode & create-kiln CLI', () => {
     expect(await AuditLog.collection.countDocuments({})).toBe(0);
 
     process.env.REGISTRATION_MODE = 'invite';
+    const pubInvite = await request(app).get('/api/v1/config/public');
+    expect(pubInvite.status).toBe(200);
+    expect(pubInvite.body.data).toEqual({ registrationMode: 'invite' });
+    expect(Object.keys(pubInvite.body.data)).toEqual(['registrationMode']);
+
     const regInvite = await request(app).post('/api/v1/auth/register').send({
       kilnName: 'Invite Bhatta',
       kilnType: 'BTK',
@@ -140,7 +146,8 @@ describe('Registration Mode & create-kiln CLI', () => {
     process.env.REGISTRATION_MODE = 'open';
     const pubOpen = await request(app).get('/api/v1/config/public');
     expect(pubOpen.status).toBe(200);
-    expect(pubOpen.body.data).toEqual({ registrationOpen: true });
+    expect(pubOpen.body.data).toEqual({ registrationMode: 'open' });
+    expect(Object.keys(pubOpen.body.data)).toEqual(['registrationMode']);
 
     const regOpen = await request(app).post('/api/v1/auth/register').send({
       kilnName: 'Open Bhatta',

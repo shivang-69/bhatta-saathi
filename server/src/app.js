@@ -128,7 +128,7 @@ function createApp({ isDbReady = () => mongoose.connection.readyState === 1 } = 
     return res.json({
       success: true,
       data: {
-        registrationOpen: getEnv().registrationMode === 'open',
+        registrationMode: getEnv().registrationMode,
       },
     });
   });

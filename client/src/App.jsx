@@ -48,8 +48,11 @@ import SaleReportsPage from './pages/SaleReportsPage';
 const FINANCE_ROLES = ['owner', 'accountant'];
 
 function RegisterRoute() {
-  const { registrationOpen } = useAuth() || {};
-  if (!registrationOpen) {
+  const { registrationMode, configLoading } = useAuth() || {};
+  if (configLoading) {
+    return null;
+  }
+  if (registrationMode !== 'open' && registrationMode !== 'invite') {
     return <Navigate to="/login" replace />;
   }
   return <RegisterKilnPage />;

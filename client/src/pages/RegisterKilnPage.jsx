@@ -17,7 +17,9 @@ const BENEFIT_POINTS = [
 
 export default function RegisterKilnPage() {
   const { t } = useTranslation();
-  const { registerKiln } = useAuth();
+  const { registerKiln, registrationMode } = useAuth() || {};
+  const isInviteMode = registrationMode === 'invite';
+  const isClosedMode = registrationMode === 'closed';
   const { mode, setMode } = useDisplayMode();
   const navigate = useNavigate();
   const submittingRef = useRef(false);
@@ -30,6 +32,7 @@ export default function RegisterKilnPage() {
     mobile: '',
     pin: '',
     password: '',
+    inviteCode: '',
   });
   const [showPin, setShowPin] = useState(false);
   const [errorState, setErrorState] = useState(null);
@@ -39,6 +42,12 @@ export default function RegisterKilnPage() {
   const isEnglishOnly = mode === 'en';
 
   const validateForm = () => {
+    if (isClosedMode) {
+      return { key: 'auth.errorRegistrationClosed' };
+    }
+    if (isInviteMode && !form.inviteCode.trim()) {
+      return { key: 'auth.errorInviteCodeRequired' };
+    }
     if (form.kilnName.trim().length < 2) {
       return { key: 'auth.errorKilnNameRequired' };
     }
@@ -69,20 +78,27 @@ export default function RegisterKilnPage() {
     setSubmitting(true);
     try {
       const payload = {
-        ...form,
         kilnName: form.kilnName.trim(),
+        kilnType: form.kilnType,
         location: form.location.trim(),
         ownerName: form.ownerName.trim(),
         mobile: form.mobile.trim(),
         pin: form.pin.trim(),
       };
-      if (!payload.password) delete payload.password;
+      if (form.password) payload.password = form.password;
+      if (isInviteMode) {
+        payload.inviteCode = form.inviteCode.trim();
+      }
       await registerKiln(payload);
       setSuccess(true);
       navigate('/', { replace: true });
     } catch (err) {
       if (err?.code === 'PIN_TOO_WEAK') {
         setErrorState({ key: 'auth.errorPinTooWeak' });
+      } else if (err?.code === 'INVALID_INVITE') {
+        setErrorState({ key: 'auth.errorInvalidInvite' });
+      } else if (err?.code === 'REGISTRATION_CLOSED') {
+        setErrorState({ key: 'auth.errorRegistrationClosed' });
       } else {
         setErrorState({ message: err.message || t('common.errorGeneric') });
       }
@@ -437,6 +453,31 @@ export default function RegisterKilnPage() {
                     </button>
                   </div>
                 </div>
+
+                {isInviteMode && (
+                  <div>
+                    <label htmlFor="reg-invite-code" className="mb-1.5 flex items-baseline gap-1 text-ink">
+                      <BiText
+                        k="auth.inviteCode"
+                        layout="inline"
+                        hiClassName="font-devanagari text-sm font-bold text-ink"
+                        enClassName="text-xs font-medium text-muted"
+                      />
+                      <span className="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id="reg-invite-code"
+                      name="inviteCode"
+                      type="text"
+                      autoComplete="off"
+                      required
+                      value={form.inviteCode}
+                      onChange={(e) => setForm({ ...form, inviteCode: e.target.value })}
+                      placeholder={t('auth.inviteCodePlaceholder')}
+                      className="w-full rounded-sm14 border border-line bg-white px-3.5 py-2.5 text-base font-medium uppercase tracking-wider text-ink placeholder:normal-case placeholder:tracking-normal placeholder:text-placeholder focus:border-brick focus:outline-none focus:ring-2 focus:ring-brick/20 disabled:bg-cream/50"
+                    />
+                  </div>
+                )}
               </fieldset>
 
               <button
