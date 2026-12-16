@@ -11,6 +11,8 @@ const SENSITIVE_KEYS = new Set([
   'token',
   'refreshToken',
   'accessToken',
+  'inviteCode',
+  'codeHash',
 ]);
 
 function toPlainObject(value) {
@@ -45,12 +47,13 @@ function redactSensitive(input) {
 }
 
 async function recordAudit(
-  { kilnId, actorId, action, entity, entityId = null, before = null, after = null, meta = null },
+  { kilnId = null, actorId = null, actorLabel = null, action, entity, entityId = null, before = null, after = null, meta = null },
   session = null
 ) {
   const payload = {
     kilnId,
     actorId,
+    actorLabel,
     action,
     entity,
     entityId,

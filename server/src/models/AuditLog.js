@@ -12,19 +12,35 @@ const AUDIT_ACTIONS = [
   'export',
 ];
 
+function isCliInviteEntry(doc) {
+  return doc.entity === 'Invite' && doc.actorLabel === 'cli';
+}
+
 const auditLogSchema = new mongoose.Schema(
   {
     kilnId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Kiln',
-      required: true,
+      default: null,
+      required: function () {
+        return !isCliInviteEntry(this);
+      },
       index: true,
       immutable: true,
     },
     actorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      default: null,
+      required: function () {
+        return !isCliInviteEntry(this);
+      },
+      immutable: true,
+    },
+    actorLabel: {
+      type: String,
+      enum: ['cli', null],
+      default: null,
       immutable: true,
     },
     action: {
