@@ -79,7 +79,9 @@ Configure your container host:
 | `COOKIE_DOMAIN` | *(leave unset/blank)* | **Leave unset** so cookies stay host-only on `api.<domain>` and are not exposed to other subdomains on `<domain>`. |
 | `TRUST_PROXY` | `1` (or host hop count) | Number of reverse-proxy hops in front of Node (e.g., `1` on Render/Railway/Fly; `2` if behind Cloudflare + host LB) so rate limits & HTTPS checks see the real client IP. |
 | `LOG_LEVEL` | `info` | Redacted JSON logs |
-| `REGISTRATION_MODE` | `closed` | Keep `closed` for the pilot (default if unset) |
+| `REGISTRATION_MODE` | `closed` | `closed`, `invite`, or `open` (default `closed` if unset) |
+| `RATE_LIMIT_INVITE_IP_MAX` | `5` *(optional)* | Max `invite` registration attempts per IP per 15 min |
+| `RATE_LIMIT_INVITE_GLOBAL_MAX` | `30` *(optional)* | Max `invite` registration attempts globally per 15 min (DB-backed) |
 
 > **HSTS Note**: The server and `vercel.json` start with a short `Strict-Transport-Security: max-age=300` (5 minutes, no `preload`, no `includeSubDomains`). Once you have verified HTTPS works cleanly for both `app.<domain>` and `api.<domain>`, you may raise `maxAge` (e.g. `31536000`). Only enable `includeSubDomains` if **every** subdomain under `<domain>` serves valid HTTPS.
 
@@ -95,9 +97,19 @@ Configure your container host:
 
 ---
 
-## 6. पायलट के लिए पहला भट्ठा बनाना / Creating the First Pilot Kiln
+## 6. पायलट पंजीकरण मोड और आमंत्रण / Registration Modes, Pilot Kilns & Invite Onboarding
 
-Because `REGISTRATION_MODE=closed` disables public sign-up (`POST /auth/register` returns `403 REGISTRATION_CLOSED` and the UI hides the register link), provision the first pilot kiln from the server/container shell or your local machine (pointing `MONGODB_URI` at Atlas) using `scripts/create-kiln.mjs`:
+The backend supports three `REGISTRATION_MODE` values (validated at startup):
+
+- **`closed`** *(default)*: Public registration is disabled. `POST /api/v1/auth/register` returns `403 REGISTRATION_CLOSED`, and the UI hides the register link and blocks `/register`.
+- **`open`**: Anyone can self-register at `/register` and choose their own non-trivial 4-digit PIN (`mustChangePin: false`).
+- **`invite`**: Self-registration at `/register` requires a valid, unused invite code. The owner chooses their own non-trivial 4-digit PIN (`mustChangePin: false`), and the invite is consumed atomically inside the same transaction as kiln creation.
+
+**Switching modes**: Set `REGISTRATION_MODE` (`closed`, `invite`, or `open`) in your backend container host's Environment Variables and restart/redeploy the backend. After onboarding pilot kilns, switch `REGISTRATION_MODE` back to `closed` and redeploy.
+
+### Option A: Provision directly via `scripts/create-kiln.mjs` (`closed` mode)
+
+Because `REGISTRATION_MODE=closed` disables public sign-up, provision a pilot kiln from the server/container shell or your local machine (with `MONGODB_URI` pointing at Atlas) using `scripts/create-kiln.mjs`:
 
 ```bash
 NODE_ENV=production node scripts/create-kiln.mjs \
@@ -110,8 +122,30 @@ NODE_ENV=production node scripts/create-kiln.mjs \
 ```
 
 - In `production`, `--pin` on the command line is **blocked**; enter the temporary 4-digit non-trivial PIN when prompted (masked, never echoed or printed).
-- The script prints only the target **database name** (never the URI), creates the kiln, owner (`mustChangePin: true`), membership, default seeds, and `AuditLog` (`actor: "cli"`).
+- The script prints only the target **database name** (never the URI), creates the kiln, owner (`mustChangePin: true`), membership, default seeds, and `AuditLog` (`actorLabel: "cli"`).
 - Give the owner their mobile and temporary PIN; on first login, the app forces them to set a new personal PIN.
+
+### Option B: Onboard via Invite Code (`REGISTRATION_MODE=invite`)
+
+When `REGISTRATION_MODE=invite` is active on the backend, generate a single-use 16-character invite code using `scripts/create-invite.mjs` (requires `MONGODB_URI` in the environment or `server/.env`):
+
+```bash
+NODE_ENV=production node scripts/create-invite.mjs \
+  --mobile 98XXXXXXXX \
+  --days 7 \
+  --note "Pilot kiln - City" \
+  --confirm
+```
+
+- **Flags**:
+  - `--confirm`: **Required** when `NODE_ENV=production`.
+  - `--mobile <10-digit>` *(optional)*: Locks the invite to one Indian mobile number (`[6-9]\d{9}`). Registration fails with `403 INVALID_INVITE` if a different mobile is used.
+  - `--days <1-365>` *(optional, default `7`)*: Expiry duration in days.
+  - `--note <text>` *(optional, max 200 chars)*: Operator note stored on the invite record.
+- **Operational handling**:
+  - The CLI prints the target **database name** (never the URI or secrets) and prints the plain invite code **once**; the database stores only its SHA-256 `codeHash` and an `AuditLog` entry without the code or hash.
+  - Copy the invite code immediately when displayed and share it securely with the intended bhatta owner (e.g., encrypted/direct message).
+  - Each invite is **single-use** (`maxUses: 1`). Once consumed or expired, any further attempt returns a generic `403 INVALID_INVITE`.
 
 ---
 

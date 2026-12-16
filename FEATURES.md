@@ -8,7 +8,7 @@
 All UI is bilingual (Hindi main + English sub). Mark [x] when done.
 
 ## Phase 1 — Foundation
-- [x] Kiln registration, multi-kiln support (one owner, many kilns); pilot `REGISTRATION_MODE=closed|open|invite` (defaults to `closed`), `/config/public`, and `scripts/create-kiln.mjs` CLI with `mustChangePin: true`
+- [x] Kiln registration, multi-kiln support (one owner, many kilns); pilot `REGISTRATION_MODE=closed|open|invite` (defaults to `closed`), `/api/v1/config/public` (`{ registrationMode }`), `scripts/create-kiln.mjs` CLI (`mustChangePin: true`), and invite-based registration (`scripts/create-invite.mjs` single-use 16-char codes stored as SHA-256 `codeHash`, optional mobile lock, expiry, atomic consumption in provisioning transaction, per-IP + DB-backed global rate limits, generic `403 INVALID_INVITE` response, and owner-selected PIN with `mustChangePin: false`)
 - [x] Roles: owner / munshi / accountant, mobile + PIN login
 - [x] Settings: kiln type (BTK, zigzag, high draft, vertical shaft, Hoffman, other), advance limit (`advanceLimitPaise`) *(financial year & products deferred)*
 - [x] Audit log, soft delete, CSV export (`owner`/`accountant`), and JSON kiln backup (`owner`-only) *(restore UI deferred)*
