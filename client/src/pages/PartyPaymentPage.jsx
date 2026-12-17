@@ -23,7 +23,12 @@ export default function PartyPaymentPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const [type, setType] = useState(searchParams.get('type') === 'refund' ? 'refund' : 'receipt');
+  const requestedType = searchParams.get('type');
+  const initialType = ['receipt', 'refund', 'supplier_payment', 'supplier_refund'].includes(requestedType)
+    ? requestedType
+    : 'receipt';
+  const purchaseId = searchParams.get('purchaseId') || null;
+  const [type, setType] = useState(initialType);
   const [party, setParty] = useState(null);
   const [amountRupees, setAmountRupees] = useState('');
   const [mode, setMode] = useState('cash');
@@ -59,6 +64,7 @@ export default function PartyPaymentPage() {
         type,
         amountPaise,
         mode,
+        ...(purchaseId ? { purchaseId } : {}),
         note: note.trim(),
       };
       const sig = JSON.stringify(payload);

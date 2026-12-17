@@ -10,6 +10,7 @@ export default function PartyDetailPage() {
   const { id } = useParams();
   const { t } = useTranslation();
   const [data, setData] = useState(null);
+  const [ledgerRole, setLedgerRole] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -17,28 +18,46 @@ export default function PartyDetailPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await apiRequest(`/parties/${id}/ledger`);
+      const qs = ledgerRole ? `?ledgerRole=${ledgerRole}` : '';
+      const res = await apiRequest(`/parties/${id}/ledger${qs}`);
       setData(res);
     } catch (err) {
       setError(err.message || t('common.errorGeneric'));
     } finally {
       setLoading(false);
     }
-  }, [id, t]);
+  }, [id, ledgerRole, t]);
 
   useEffect(() => {
     loadLedger();
   }, [loadLedger]);
 
   const party = data?.party;
-  const bal = party?.balancePaise || 0;
-  const balTone =
-    bal > 0
+  const activeRoleLane = data?.ledgerRole || (party?.partyType === 'supplier' ? 'supplier' : 'customer');
+  const isSupplierLane = activeRoleLane === 'supplier';
+  const bal = isSupplierLane ? (party?.supplierBalancePaise || 0) : (party?.balancePaise || 0);
+  const balTone = isSupplierLane
+    ? bal < 0
+      ? 'border-red-300 bg-red-50 text-red-800'
+      : bal > 0
+        ? 'border-green-700 bg-green-50 text-green-900'
+        : 'border-slate-300 bg-white text-slate-800'
+    : bal > 0
       ? 'border-red-300 bg-red-50 text-red-800'
       : bal < 0
         ? 'border-green-700 bg-green-50 text-green-900'
         : 'border-slate-300 bg-white text-slate-800';
-  const balLabelKey = bal > 0 ? 'parties.due' : bal < 0 ? 'parties.advance' : 'parties.settled';
+  const balLabelKey = isSupplierLane
+    ? bal < 0
+      ? 'supplierAccounting.supplierPayable'
+      : bal > 0
+        ? 'supplierAccounting.supplierAdvance'
+        : 'parties.settled'
+    : bal > 0
+      ? 'parties.due'
+      : bal < 0
+        ? 'parties.advance'
+        : 'parties.settled';
 
   return (
     <section className="space-y-4">
@@ -67,26 +86,75 @@ export default function PartyDetailPage() {
         </div>
       ) : party ? (
         <>
+          {party.partyType === 'both' && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setLedgerRole('customer')}
+                className={`min-h-[48px] rounded-xl border px-3 text-sm font-bold ${
+                  !isSupplierLane ? 'border-green-800 bg-green-800 text-white' : 'border-slate-300 bg-white text-slate-800'
+                }`}
+              >
+                <BiText k="supplierAccounting.customerLane" layout="inline" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setLedgerRole('supplier')}
+                className={`min-h-[48px] rounded-xl border px-3 text-sm font-bold ${
+                  isSupplierLane ? 'border-green-800 bg-green-800 text-white' : 'border-slate-300 bg-white text-slate-800'
+                }`}
+              >
+                <BiText k="supplierAccounting.supplierLane" layout="inline" />
+              </button>
+            </div>
+          )}
+
           <div className={`rounded-2xl border-2 p-4 shadow-sm ${balTone}`}>
             <BiText k={balLabelKey} hiClassName="text-base font-bold" enClassName="text-[13px] font-semibold" />
             <p className="mt-1 text-3xl font-black tabular-nums">{formatRupees(Math.abs(bal))}</p>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            <Link
-              to={`/sales/new?partyId=${party.id}`}
-              className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl bg-green-800 px-2 py-2 text-white shadow"
-            >
-              <ShoppingCart className="h-4 w-4" />
-              <BiText k="sales.title" layout="inline" hiClassName="text-sm font-bold" enClassName="text-[12px] text-green-100" />
-            </Link>
-            <Link
-              to={`/parties/${party.id}/payment?type=receipt`}
-              className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-green-800 bg-green-50 px-2 py-2 text-green-950"
-            >
-              <ArrowDownLeft className="h-4 w-4" />
-              <BiText k="parties.receiveMoney" layout="inline" hiClassName="text-sm font-bold" enClassName="text-[12px]" />
-            </Link>
+            {isSupplierLane ? (
+              <>
+                <Link
+                  to={`/purchases/new?supplierId=${party.id}`}
+                  className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl bg-green-800 px-2 py-2 text-white shadow"
+                >
+                  <ShoppingCart className="h-4 w-4" />
+                  <BiText k="purchases.newPurchase" layout="inline" hiClassName="text-sm font-bold" enClassName="text-[12px] text-green-100" />
+                </Link>
+                <Link
+                  to={`/parties/${party.id}/payment?type=supplier_payment`}
+                  className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-green-800 bg-green-50 px-2 py-2 text-green-950"
+                >
+                  <ArrowUpRight className="h-4 w-4" />
+                  <BiText k="supplierAccounting.supplierPayment" layout="inline" hiClassName="text-sm font-bold" enClassName="text-[12px]" />
+                </Link>
+                <Link
+                  to={`/parties/${party.id}/payment?type=supplier_refund`}
+                  className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-slate-300 bg-white px-2 py-2 text-slate-900"
+                >
+                  <ArrowDownLeft className="h-4 w-4" />
+                  <BiText k="supplierAccounting.supplierRefund" layout="inline" hiClassName="text-sm font-bold" enClassName="text-[12px]" />
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  to={`/sales/new?partyId=${party.id}`}
+                  className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl bg-green-800 px-2 py-2 text-white shadow"
+                >
+                  <ShoppingCart className="h-4 w-4" />
+                  <BiText k="sales.title" layout="inline" hiClassName="text-sm font-bold" enClassName="text-[12px] text-green-100" />
+                </Link>
+                <Link
+                  to={`/parties/${party.id}/payment?type=receipt`}
+                  className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-green-800 bg-green-50 px-2 py-2 text-green-950"
+                >
+                  <ArrowDownLeft className="h-4 w-4" />
+                  <BiText k="parties.receiveMoney" layout="inline" hiClassName="text-sm font-bold" enClassName="text-[12px]" />
+                </Link>
             <Link
               to={`/parties/${party.id}/payment?type=refund`}
               className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-amber-700 bg-amber-50 px-2 py-2 text-amber-950"
@@ -94,6 +162,8 @@ export default function PartyDetailPage() {
               <ArrowUpRight className="h-4 w-4" />
               <BiText k="parties.refundMoney" layout="inline" hiClassName="text-sm font-bold" enClassName="text-[12px]" />
             </Link>
+              </>
+            )}
           </div>
 
           <div className="space-y-2.5 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">

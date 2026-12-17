@@ -19,9 +19,12 @@ const DATASETS = [
   'stock-summary',
   'party-ledger',
   'parties-outstanding',
+  'raw-materials',
+  'raw-stock-ledger',
+  'purchases',
 ];
 
-const SNAPSHOT_DATASETS = new Set(['labour', 'stock-summary', 'parties-outstanding']);
+const SNAPSHOT_DATASETS = new Set(['labour', 'stock-summary', 'parties-outstanding', 'raw-materials']);
 
 function triggerBrowserDownload(blob, filename) {
   const url = URL.createObjectURL(blob);

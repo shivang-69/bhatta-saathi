@@ -18,6 +18,7 @@ export default function PartyListPage() {
   const [partyType, setPartyType] = useState('customer');
   const [mobile, setMobile] = useState('');
   const [openingRupees, setOpeningRupees] = useState('');
+  const [supplierOpeningRupees, setSupplierOpeningRupees] = useState('');
   const [creditLimitRupees, setCreditLimitRupees] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -52,6 +53,10 @@ export default function PartyListPage() {
           partyType,
           mobile: mobile.trim(),
           openingBalancePaise: openingRupees ? rupeesToPaise(openingRupees) : 0,
+          supplierOpeningBalancePaise:
+            (partyType === 'supplier' || partyType === 'both') && supplierOpeningRupees
+              ? -Math.abs(rupeesToPaise(supplierOpeningRupees))
+              : 0,
           creditLimitPaise: creditLimitRupees ? rupeesToPaise(creditLimitRupees) : null,
         }),
       });
@@ -59,6 +64,7 @@ export default function PartyListPage() {
       setName('');
       setMobile('');
       setOpeningRupees('');
+      setSupplierOpeningRupees('');
       setCreditLimitRupees('');
       await loadParties();
     } catch (err) {
@@ -146,6 +152,16 @@ export default function PartyListPage() {
               className="min-h-[48px] w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-base"
             />
           </div>
+          {(partyType === 'supplier' || partyType === 'both') && (
+            <input
+              type="text"
+              inputMode="decimal"
+              value={supplierOpeningRupees}
+              onChange={(e) => setSupplierOpeningRupees(e.target.value)}
+              placeholder={t('supplierAccounting.supplierOpeningPayable')}
+              className="min-h-[48px] w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-base"
+            />
+          )}
           <button
             type="submit"
             disabled={saving || !name.trim()}
@@ -195,15 +211,36 @@ export default function PartyListPage() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className={`text-lg font-black tabular-nums ${balClass}`}>
-                    {formatRupees(Math.abs(bal))}
-                  </p>
-                  <BiText
-                    k={badgeKey}
-                    layout="inline"
-                    hiClassName={`text-xs font-bold ${balClass}`}
-                    enClassName="text-[11px] font-semibold text-slate-600"
-                  />
+                  {p.partyType === 'supplier' ? (
+                    <>
+                      <p className={`text-lg font-black tabular-nums ${(p.supplierBalancePaise || 0) < 0 ? 'text-red-700' : (p.supplierBalancePaise || 0) > 0 ? 'text-green-800' : 'text-slate-700'}`}>
+                        {formatRupees(Math.abs(p.supplierBalancePaise || 0))}
+                      </p>
+                      <BiText
+                        k={(p.supplierBalancePaise || 0) < 0 ? 'supplierAccounting.supplierPayable' : (p.supplierBalancePaise || 0) > 0 ? 'supplierAccounting.supplierAdvance' : 'parties.settled'}
+                        layout="inline"
+                        hiClassName={`text-xs font-bold ${(p.supplierBalancePaise || 0) < 0 ? 'text-red-700' : (p.supplierBalancePaise || 0) > 0 ? 'text-green-800' : 'text-slate-700'}`}
+                        enClassName="text-[11px] font-semibold text-slate-600"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <p className={`text-lg font-black tabular-nums ${balClass}`}>
+                        {formatRupees(Math.abs(bal))}
+                      </p>
+                      <BiText
+                        k={badgeKey}
+                        layout="inline"
+                        hiClassName={`text-xs font-bold ${balClass}`}
+                        enClassName="text-[11px] font-semibold text-slate-600"
+                      />
+                      {p.partyType === 'both' && (p.supplierBalancePaise || 0) !== 0 && (
+                        <p className="text-xs font-bold text-slate-600">
+                          {t('supplierAccounting.supplierLane')}: {formatRupees(Math.abs(p.supplierBalancePaise))}
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
               </Link>
             );

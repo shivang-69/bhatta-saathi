@@ -44,6 +44,15 @@ import PartyPaymentPage from './pages/PartyPaymentPage';
 import SaleListPage from './pages/SaleListPage';
 import SaleEntryPage from './pages/SaleEntryPage';
 import SaleReportsPage from './pages/SaleReportsPage';
+import RawMaterialMastersPage from './pages/RawMaterialMastersPage';
+import RawStockSummaryPage from './pages/RawStockSummaryPage';
+import RawStockLedgerPage from './pages/RawStockLedgerPage';
+import RawStockAdjustPage from './pages/RawStockAdjustPage';
+import RawStockConsumePage from './pages/RawStockConsumePage';
+import PurchaseListPage from './pages/PurchaseListPage';
+import PurchaseEntryPage from './pages/PurchaseEntryPage';
+import PurchaseDetailPage from './pages/PurchaseDetailPage';
+import PurchaseReportsPage from './pages/PurchaseReportsPage';
 
 const FINANCE_ROLES = ['owner', 'accountant'];
 
@@ -254,6 +263,64 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={FINANCE_ROLES}>
                     <SaleReportsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/raw-materials/masters"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <RawMaterialMastersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/raw-stock" element={<RawStockSummaryPage />} />
+              <Route path="/raw-stock/consume" element={<RawStockConsumePage />} />
+              <Route
+                path="/raw-stock/ledger"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <RawStockLedgerPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/raw-stock/adjust"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <RawStockAdjustPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/purchases"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <PurchaseListPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/purchases/new"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <PurchaseEntryPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/purchases/reports"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <PurchaseReportsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/purchases/:id"
+                element={
+                  <ProtectedRoute allowedRoles={FINANCE_ROLES}>
+                    <PurchaseDetailPage />
                   </ProtectedRoute>
                 }
               />

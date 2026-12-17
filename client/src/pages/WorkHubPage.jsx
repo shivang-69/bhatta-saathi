@@ -94,6 +94,14 @@ export default function WorkHubPage() {
       iconBg: 'bg-amber-100 text-amber-800',
       borderHover: 'hover:border-amber-400',
     },
+    {
+      to: '/raw-stock/consume',
+      key: 'rawStock.consumeTitle',
+      descKey: 'workHubExtra.rawConsumeDesc',
+      icon: Flame,
+      iconBg: 'bg-forest/10 text-forest',
+      borderHover: 'hover:border-forest/40',
+    },
   ];
 
   const reportLinks = useMemo(
@@ -103,6 +111,9 @@ export default function WorkHubPage() {
       { to: '/nikashi/reports', key: 'nikashi.reportsTitle', descKey: 'workHub.repNikashiDesc', category: 'production' },
       { to: '/jalayee/reports', key: 'jalayee.reportsTitle', descKey: 'workHub.repJalayeeDesc', category: 'production' },
       { to: '/stock', key: 'stock.title', descKey: 'workHub.repStockDesc', category: 'stock' },
+      { to: '/raw-stock', key: 'rawStock.summaryTitle', descKey: 'workHubExtra.repRawStockDesc', category: 'stock' },
+      { to: '/purchases', key: 'purchases.listTitle', descKey: 'workHubExtra.repPurchasesDesc', category: 'stock' },
+      { to: '/purchases/reports', key: 'purchases.reportsTitle', descKey: 'workHubExtra.repPurchaseReportsDesc', category: 'stock' },
       { to: '/sales', key: 'sales.title', descKey: 'workHub.repSalesDesc', category: 'sales' },
       { to: '/parties', key: 'parties.title', descKey: 'workHub.repPartiesDesc', category: 'sales' },
       { to: '/sales/reports', key: 'sales.reportsTitle', descKey: 'workHub.repSalesDuesDesc', category: 'sales' },
@@ -155,6 +166,14 @@ export default function WorkHubPage() {
       actionKey: 'workHub.configure',
       icon: Flame,
       iconBg: 'bg-forest/10 text-forest',
+    },
+    {
+      to: '/raw-materials/masters',
+      key: 'rawMaterials.mastersTitle',
+      descKey: 'workHubExtra.masRawMaterialDesc',
+      actionKey: 'workHub.configure',
+      icon: Boxes,
+      iconBg: 'bg-brick/10 text-brick',
     },
   ];
 
