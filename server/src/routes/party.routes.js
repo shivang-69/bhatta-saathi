@@ -4,6 +4,7 @@ const AppError = require('../utils/AppError');
 const { Kiln } = require('../models/Kiln');
 const { Party, seedDefaultParty } = require('../models/Party');
 const { Sale } = require('../models/Sale');
+const { Purchase } = require('../models/Purchase');
 const { PartyPayment } = require('../models/PartyPayment');
 const { Transaction } = require('../models/Transaction');
 const { authenticate } = require('../middleware/auth');
@@ -14,7 +15,7 @@ const { createWithAudit, updateWithAudit, softDeleteWithAudit } = require('../se
 const { runAtomic } = require('../services/ledger.service');
 const {
   computePartyBalance,
-  computePartyBalanceMap,
+  computePartyRoleBalancesMap,
   getPartyLedger,
 } = require('../services/partyLedger.service');
 const { createPartySchema, updatePartySchema } = require('../validators/partySales.validator');
@@ -29,12 +30,14 @@ function diffDaysInclusive(from, to) {
   return Math.round((b - a) / 86400000) + 1;
 }
 
-function formatParty(partyDoc, balancePaise = 0) {
+function formatParty(partyDoc, customerBalancePaise = 0, supplierBalancePaise = 0) {
   const obj = typeof partyDoc.toObject === 'function' ? partyDoc.toObject() : { ...partyDoc };
   return {
     ...obj,
     id: String(obj._id),
-    balancePaise,
+    balancePaise: customerBalancePaise,
+    customerBalancePaise,
+    supplierBalancePaise,
   };
 }
 
@@ -56,18 +59,34 @@ router.post('/seed-default', requireRole('owner'), async (req, res, next) => {
 router.get('/summary', async (req, res, next) => {
   try {
     const parties = await Party.find({ kilnId: req.kilnId }).lean();
-    const balanceMap = await computePartyBalanceMap(req.kilnId, parties);
+    const balanceMap = await computePartyRoleBalancesMap(req.kilnId, parties);
     let totalReceivablePaise = 0;
     let totalAdvanceHeldPaise = 0;
     let partiesWithDuesCount = 0;
+    let totalSupplierPayablePaise = 0;
+    let totalSupplierAdvancePaise = 0;
+    let suppliersWithPayableCount = 0;
 
     for (const p of parties) {
-      const bal = balanceMap.get(String(p._id)) || 0;
-      if (bal > 0) {
-        totalReceivablePaise += bal;
-        partiesWithDuesCount += 1;
-      } else if (bal < 0) {
-        totalAdvanceHeldPaise += Math.abs(bal);
+      const { customerBalancePaise, supplierBalancePaise } = balanceMap.get(String(p._id)) || {
+        customerBalancePaise: 0,
+        supplierBalancePaise: 0,
+      };
+      if (p.partyType === 'customer' || p.partyType === 'both') {
+        if (customerBalancePaise > 0) {
+          totalReceivablePaise += customerBalancePaise;
+          partiesWithDuesCount += 1;
+        } else if (customerBalancePaise < 0) {
+          totalAdvanceHeldPaise += Math.abs(customerBalancePaise);
+        }
+      }
+      if (p.partyType === 'supplier' || p.partyType === 'both') {
+        if (supplierBalancePaise < 0) {
+          totalSupplierPayablePaise += Math.abs(supplierBalancePaise);
+          suppliersWithPayableCount += 1;
+        } else if (supplierBalancePaise > 0) {
+          totalSupplierAdvancePaise += supplierBalancePaise;
+        }
       }
     }
 
@@ -77,6 +96,9 @@ router.get('/summary', async (req, res, next) => {
         totalReceivablePaise,
         totalAdvanceHeldPaise,
         partiesWithDuesCount,
+        totalSupplierPayablePaise,
+        totalSupplierAdvancePaise,
+        suppliersWithPayableCount,
         totalParties: parties.length,
       },
     });
@@ -97,12 +119,18 @@ router.get('/', async (req, res, next) => {
     }
 
     const parties = await Party.find(filter).sort({ isCashCustomer: -1, name: 1 }).lean();
-    const balanceMap = await computePartyBalanceMap(req.kilnId, parties);
+    const balanceMap = await computePartyRoleBalancesMap(req.kilnId, parties);
 
     return res.json({
       success: true,
       data: {
-        parties: parties.map((p) => formatParty(p, balanceMap.get(String(p._id)) || 0)),
+        parties: parties.map((p) => {
+          const b = balanceMap.get(String(p._id)) || {
+            customerBalancePaise: 0,
+            supplierBalancePaise: 0,
+          };
+          return formatParty(p, b.customerBalancePaise, b.supplierBalancePaise);
+        }),
       },
     });
   } catch (err) {
@@ -122,7 +150,13 @@ router.post('/', validate(createPartySchema), async (req, res, next) => {
     );
     return res.status(201).json({
       success: true,
-      data: { party: formatParty(party, party.openingBalancePaise || 0) },
+      data: {
+        party: formatParty(
+          party,
+          party.openingBalancePaise || 0,
+          party.supplierOpeningBalancePaise || 0
+        ),
+      },
     });
   } catch (err) {
     return next(err);
@@ -136,8 +170,14 @@ router.get('/:id', async (req, res, next) => {
     }
     const party = await Party.findOne({ _id: req.params.id, kilnId: req.kilnId });
     if (!party) throw new AppError('Party not found', 404, 'NOT_FOUND');
-    const balancePaise = await computePartyBalance(req.kilnId, party);
-    return res.json({ success: true, data: { party: formatParty(party, balancePaise) } });
+    const [customerBalancePaise, supplierBalancePaise] = await Promise.all([
+      computePartyBalance(req.kilnId, party, null, 'customer'),
+      computePartyBalance(req.kilnId, party, null, 'supplier'),
+    ]);
+    return res.json({
+      success: true,
+      data: { party: formatParty(party, customerBalancePaise, supplierBalancePaise) },
+    });
   } catch (err) {
     return next(err);
   }
@@ -158,8 +198,14 @@ router.patch('/:id', validate(updatePartySchema), async (req, res, next) => {
       )
     );
     if (!updated) throw new AppError('Party not found', 404, 'NOT_FOUND');
-    const balancePaise = await computePartyBalance(req.kilnId, updated);
-    return res.json({ success: true, data: { party: formatParty(updated, balancePaise) } });
+    const [customerBalancePaise, supplierBalancePaise] = await Promise.all([
+      computePartyBalance(req.kilnId, updated, null, 'customer'),
+      computePartyBalance(req.kilnId, updated, null, 'supplier'),
+    ]);
+    return res.json({
+      success: true,
+      data: { party: formatParty(updated, customerBalancePaise, supplierBalancePaise) },
+    });
   } catch (err) {
     return next(err);
   }
@@ -173,12 +219,13 @@ router.delete('/:id', async (req, res, next) => {
     const existing = await Party.findOne({ _id: req.params.id, kilnId: req.kilnId });
     if (!existing) throw new AppError('Party not found', 404, 'NOT_FOUND');
 
-    const [hasTx, hasSale, hasPay] = await Promise.all([
+    const [hasTx, hasSale, hasPurchase, hasPay] = await Promise.all([
       Transaction.exists({ kilnId: req.kilnId, accountType: 'party', accountId: existing._id }),
       Sale.exists({ kilnId: req.kilnId, partyId: existing._id }),
+      Purchase.exists({ kilnId: req.kilnId, supplierId: existing._id }),
       PartyPayment.exists({ kilnId: req.kilnId, partyId: existing._id }),
     ]);
-    if (hasTx || hasSale || hasPay) {
+    if (hasTx || hasSale || hasPurchase || hasPay) {
       throw new AppError(
         'Cannot delete party with existing transactions; deactivate instead',
         409,
@@ -208,7 +255,13 @@ router.get('/:id/ledger', async (req, res, next) => {
     const party = await Party.findOne({ _id: req.params.id, kilnId: req.kilnId });
     if (!party) throw new AppError('Party not found', 404, 'NOT_FOUND');
 
-    const { from, to, page, limit } = req.query;
+    const { from, to, page, limit, ledgerRole: requestedRole } = req.query;
+    const ledgerRole =
+      requestedRole === 'supplier' || requestedRole === 'customer'
+        ? requestedRole
+        : party.partyType === 'supplier'
+          ? 'supplier'
+          : 'customer';
     if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
       throw new AppError('Invalid from date', 400, 'INVALID_DATE');
     }
@@ -233,11 +286,21 @@ router.get('/:id/ledger', async (req, res, next) => {
       to,
       page,
       limit,
+      ledgerRole,
     });
+    const [customerBalancePaise, supplierBalancePaise] = await Promise.all([
+      ledgerRole === 'customer'
+        ? ledger.closingBalancePaise
+        : computePartyBalance(req.kilnId, party, null, 'customer'),
+      ledgerRole === 'supplier'
+        ? ledger.closingBalancePaise
+        : computePartyBalance(req.kilnId, party, null, 'supplier'),
+    ]);
     return res.json({
       success: true,
       data: {
-        party: formatParty(party, ledger.closingBalancePaise),
+        party: formatParty(party, customerBalancePaise, supplierBalancePaise),
+        ledgerRole,
         ...ledger,
       },
     });

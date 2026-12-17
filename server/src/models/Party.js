@@ -38,6 +38,14 @@ const partySchema = new mongoose.Schema(
         message: 'openingBalancePaise must be an integer',
       },
     },
+    supplierOpeningBalancePaise: {
+      type: Number,
+      default: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: 'supplierOpeningBalancePaise must be an integer',
+      },
+    },
     creditLimitPaise: {
       type: Number,
       default: null,

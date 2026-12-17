@@ -11,6 +11,7 @@ const createPartySchema = z
     village: z.string().trim().max(120).optional().default(''),
     partyType: z.enum(PARTY_TYPES).optional().default('customer'),
     openingBalancePaise: z.number().int().optional().default(0),
+    supplierOpeningBalancePaise: z.number().int().optional().default(0),
     creditLimitPaise: z.number().int().min(0).nullable().optional().default(null),
     note: z.string().trim().max(300).optional().default(''),
   })
@@ -23,6 +24,7 @@ const updatePartySchema = z
     village: z.string().trim().max(120).optional(),
     partyType: z.enum(PARTY_TYPES).optional(),
     openingBalancePaise: z.number().int().optional(),
+    supplierOpeningBalancePaise: z.number().int().optional(),
     creditLimitPaise: z.number().int().min(0).nullable().optional(),
     isActive: z.boolean().optional(),
     note: z.string().trim().max(300).optional(),
@@ -70,6 +72,7 @@ const createPartyPaymentSchema = z
     type: z.enum(PARTY_PAYMENT_TYPES),
     amountPaise: z.number().int().min(1, 'amountPaise must be positive'),
     mode: z.enum(PAYMENT_MODES).optional().default('cash'),
+    purchaseId: z.string().min(1).nullable().optional(),
     note: z.string().trim().max(300).optional().default(''),
     clientRequestId: z.string().trim().min(1).max(120).optional(),
   })

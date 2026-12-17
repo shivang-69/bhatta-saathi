@@ -9,13 +9,26 @@ const { recordAudit } = require('./audit.service');
 const { runAtomic } = require('./ledger.service');
 const { buildStockWarning } = require('./stock.service');
 
-async function computePartyBalance(kilnId, party, session = null) {
+function roleMatchFilter(ledgerRole = 'customer') {
+  return ledgerRole === 'supplier'
+    ? { ledgerRole: 'supplier' }
+    : { ledgerRole: { $in: ['customer', null] } };
+}
+
+function getOpeningBalanceForRole(party, ledgerRole = 'customer') {
+  return ledgerRole === 'supplier'
+    ? party.supplierOpeningBalancePaise || 0
+    : party.openingBalancePaise || 0;
+}
+
+async function computePartyBalance(kilnId, party, session = null, ledgerRole = 'customer') {
   const agg = Transaction.aggregate([
     {
       $match: {
         kilnId: new mongoose.Types.ObjectId(kilnId),
         accountType: 'party',
         accountId: new mongoose.Types.ObjectId(party._id),
+        ...roleMatchFilter(ledgerRole),
       },
     },
     {
@@ -29,15 +42,16 @@ async function computePartyBalance(kilnId, party, session = null) {
   if (session) agg.session(session);
   const rows = await agg;
   const { totalDebit = 0, totalCredit = 0 } = rows[0] || {};
-  return (party.openingBalancePaise || 0) + totalDebit - totalCredit;
+  return getOpeningBalanceForRole(party, ledgerRole) + totalDebit - totalCredit;
 }
 
-async function computePartyBalanceMap(kilnId, parties, asOf = null) {
+async function computePartyBalanceMap(kilnId, parties, asOf = null, ledgerRole = 'customer') {
   if (!parties.length) return new Map();
   const match = {
     kilnId: new mongoose.Types.ObjectId(kilnId),
     accountType: 'party',
     accountId: { $in: parties.map((p) => new mongoose.Types.ObjectId(p._id)) },
+    ...roleMatchFilter(ledgerRole),
   };
   if (asOf) {
     match.entryDate = { $lte: asOf };
@@ -60,13 +74,57 @@ async function computePartyBalanceMap(kilnId, parties, asOf = null) {
     const agg = txMap.get(String(p._id));
     const debit = agg?.totalDebit || 0;
     const credit = agg?.totalCredit || 0;
-    result.set(String(p._id), (p.openingBalancePaise || 0) + debit - credit);
+    result.set(String(p._id), getOpeningBalanceForRole(p, ledgerRole) + debit - credit);
   }
   return result;
 }
 
-async function getPartyLedger({ kilnId, party, from, to, page = 1, limit = 50 }) {
-  let startingBalancePaise = party.openingBalancePaise || 0;
+async function computePartyRoleBalancesMap(kilnId, parties, asOf = null) {
+  if (!parties.length) return new Map();
+  const match = {
+    kilnId: new mongoose.Types.ObjectId(kilnId),
+    accountType: 'party',
+    accountId: { $in: parties.map((p) => new mongoose.Types.ObjectId(p._id)) },
+  };
+  if (asOf) {
+    match.entryDate = { $lte: asOf };
+  }
+
+  const rows = await Transaction.aggregate([
+    { $match: match },
+    {
+      $group: {
+        _id: {
+          accountId: '$accountId',
+          role: { $cond: [{ $eq: ['$ledgerRole', 'supplier'] }, 'supplier', 'customer'] },
+        },
+        totalDebit: { $sum: '$debitPaise' },
+        totalCredit: { $sum: '$creditPaise' },
+      },
+    },
+  ]);
+
+  const txMap = new Map();
+  for (const r of rows) {
+    txMap.set(`${String(r._id.accountId)}:${r._id.role}`, r);
+  }
+
+  const result = new Map();
+  for (const p of parties) {
+    const cust = txMap.get(`${String(p._id)}:customer`);
+    const sup = txMap.get(`${String(p._id)}:supplier`);
+    result.set(String(p._id), {
+      customerBalancePaise:
+        (p.openingBalancePaise || 0) + (cust?.totalDebit || 0) - (cust?.totalCredit || 0),
+      supplierBalancePaise:
+        (p.supplierOpeningBalancePaise || 0) + (sup?.totalDebit || 0) - (sup?.totalCredit || 0),
+    });
+  }
+  return result;
+}
+
+async function getPartyLedger({ kilnId, party, from, to, page = 1, limit = 50, ledgerRole = 'customer' }) {
+  let startingBalancePaise = getOpeningBalanceForRole(party, ledgerRole);
   if (from) {
     const preRows = await Transaction.aggregate([
       {
@@ -74,6 +132,7 @@ async function getPartyLedger({ kilnId, party, from, to, page = 1, limit = 50 })
           kilnId: new mongoose.Types.ObjectId(kilnId),
           accountType: 'party',
           accountId: new mongoose.Types.ObjectId(party._id),
+          ...roleMatchFilter(ledgerRole),
           entryDate: { $lt: from },
         },
       },
@@ -95,6 +154,7 @@ async function getPartyLedger({ kilnId, party, from, to, page = 1, limit = 50 })
     kilnId,
     accountType: 'party',
     accountId: party._id,
+    ...roleMatchFilter(ledgerRole),
   };
   if (from || to) {
     filter.entryDate = {};
@@ -282,6 +342,7 @@ async function postSaleAtomic({
             kilnId,
             entryDate,
             accountType: 'party',
+            ledgerRole: 'customer',
             accountId: party._id,
             debitPaise: totalPaise,
             creditPaise: 0,
@@ -321,6 +382,7 @@ async function postSaleAtomic({
             kilnId,
             entryDate,
             accountType: 'party',
+            ledgerRole: 'customer',
             accountId: party._id,
             debitPaise: 0,
             creditPaise: receivedNowPaise,
@@ -428,6 +490,7 @@ async function updateSaleAtomic({
             kilnId,
             entryDate,
             accountType: 'party',
+            ledgerRole: 'customer',
             accountId: party._id,
             debitPaise: totalPaise,
             creditPaise: 0,
@@ -467,6 +530,7 @@ async function updateSaleAtomic({
             kilnId,
             entryDate,
             accountType: 'party',
+            ledgerRole: 'customer',
             accountId: party._id,
             debitPaise: 0,
             creditPaise: receivedNowPaise,
@@ -564,6 +628,14 @@ async function deleteSaleAtomic({ kilnId, actorId, saleId }) {
   });
 }
 
+function ledgerRoleForPaymentType(type) {
+  return type === 'supplier_payment' || type === 'supplier_refund' ? 'supplier' : 'customer';
+}
+
+function isDebitPaymentType(type) {
+  return type === 'refund' || type === 'supplier_payment';
+}
+
 async function postPartyPaymentAtomic({
   kilnId,
   actorId,
@@ -572,10 +644,14 @@ async function postPartyPaymentAtomic({
   type,
   amountPaise,
   mode,
+  purchaseId = null,
   note,
   clientRequestId,
   requestHash,
 }) {
+  const ledgerRole = ledgerRoleForPaymentType(type);
+  const isDebit = isDebitPaymentType(type);
+
   return runAtomic(async (session) => {
     const createOpts = session ? { session, ordered: true } : {};
     const [payment] = await PartyPayment.create(
@@ -585,9 +661,11 @@ async function postPartyPaymentAtomic({
           entryDate,
           partyId: party._id,
           type,
+          ledgerRole,
           amountPaise,
           mode,
           saleId: null,
+          purchaseId: purchaseId || null,
           note,
           clientRequestId,
           clientRequestHash: requestHash,
@@ -603,9 +681,10 @@ async function postPartyPaymentAtomic({
           kilnId,
           entryDate,
           accountType: 'party',
+          ledgerRole,
           accountId: party._id,
-          debitPaise: type === 'refund' ? amountPaise : 0,
-          creditPaise: type === 'receipt' ? amountPaise : 0,
+          debitPaise: isDebit ? amountPaise : 0,
+          creditPaise: !isDebit ? amountPaise : 0,
           refType: 'party_payment',
           refId: payment._id,
           narration: note || `${type} (${mode})`,
@@ -615,7 +694,7 @@ async function postPartyPaymentAtomic({
       createOpts
     );
 
-    const balancePaise = await computePartyBalance(kilnId, party, session);
+    const balancePaise = await computePartyBalance(kilnId, party, session, ledgerRole);
 
     await recordAudit(
       {
@@ -657,7 +736,16 @@ async function updatePartyPaymentAtomic({
         'LINKED_TO_SALE'
       );
     }
+    if (doc.purchaseId) {
+      throw new AppError(
+        'Payment linked to a purchase cannot be edited directly',
+        400,
+        'LINKED_TO_PURCHASE'
+      );
+    }
 
+    const ledgerRole = ledgerRoleForPaymentType(type);
+    const isDebit = isDebitPaymentType(type);
     const before = doc.toObject({ depopulate: true });
     await Transaction.updateMany(
       { kilnId, refType: 'party_payment', refId: doc._id },
@@ -668,6 +756,7 @@ async function updatePartyPaymentAtomic({
     doc.entryDate = entryDate;
     doc.partyId = party._id;
     doc.type = type;
+    doc.ledgerRole = ledgerRole;
     doc.amountPaise = amountPaise;
     doc.mode = mode;
     doc.note = note;
@@ -679,9 +768,10 @@ async function updatePartyPaymentAtomic({
           kilnId,
           entryDate,
           accountType: 'party',
+          ledgerRole,
           accountId: party._id,
-          debitPaise: type === 'refund' ? amountPaise : 0,
-          creditPaise: type === 'receipt' ? amountPaise : 0,
+          debitPaise: isDebit ? amountPaise : 0,
+          creditPaise: !isDebit ? amountPaise : 0,
           refType: 'party_payment',
           refId: doc._id,
           narration: note || `${type} (${mode})`,
@@ -691,7 +781,7 @@ async function updatePartyPaymentAtomic({
       createOpts
     );
 
-    const balancePaise = await computePartyBalance(kilnId, party, session);
+    const balancePaise = await computePartyBalance(kilnId, party, session, ledgerRole);
 
     await recordAudit(
       {
@@ -720,6 +810,13 @@ async function deletePartyPaymentAtomic({ kilnId, actorId, paymentId }) {
         'Payment linked to a sale can only be deleted via the sale',
         400,
         'LINKED_TO_SALE'
+      );
+    }
+    if (doc.purchaseId) {
+      throw new AppError(
+        'Payment linked to a purchase cannot be deleted directly',
+        400,
+        'LINKED_TO_PURCHASE'
       );
     }
 
@@ -754,6 +851,7 @@ async function deletePartyPaymentAtomic({ kilnId, actorId, paymentId }) {
 module.exports = {
   computePartyBalance,
   computePartyBalanceMap,
+  computePartyRoleBalancesMap,
   getPartyLedger,
   postSaleAtomic,
   updateSaleAtomic,

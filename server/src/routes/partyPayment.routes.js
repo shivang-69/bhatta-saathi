@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const AppError = require('../utils/AppError');
 const { Party } = require('../models/Party');
+const { Purchase } = require('../models/Purchase');
 const { PartyPayment } = require('../models/PartyPayment');
 const { authenticate } = require('../middleware/auth');
 const { scopeToKiln } = require('../middleware/tenantScope');
@@ -30,7 +31,15 @@ function formatPayment(doc) {
 
 router.post('/', validate(createPartyPaymentSchema), async (req, res, next) => {
   try {
-    const { partyId, type, amountPaise, mode = 'cash', note = '', clientRequestId } = req.body;
+    const {
+      partyId,
+      type,
+      amountPaise,
+      mode = 'cash',
+      purchaseId = null,
+      note = '',
+      clientRequestId,
+    } = req.body;
     const entryDate = req.body.entryDate || getTodayIST();
     if (entryDate > getTodayIST()) {
       throw new AppError('Future entryDate is not allowed', 400, 'FUTURE_DATE_NOT_ALLOWED');
@@ -39,6 +48,9 @@ router.post('/', validate(createPartyPaymentSchema), async (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(partyId)) {
       throw new AppError('Invalid partyId', 400, 'INVALID_ID');
     }
+    if (purchaseId && !mongoose.Types.ObjectId.isValid(purchaseId)) {
+      throw new AppError('Invalid purchaseId', 400, 'INVALID_ID');
+    }
 
     const hashInput = {
       entryDate,
@@ -46,6 +58,7 @@ router.post('/', validate(createPartyPaymentSchema), async (req, res, next) => {
       type,
       amountPaise,
       mode,
+      purchaseId: purchaseId ? String(purchaseId) : null,
       note,
     };
     const requestHash = clientRequestId ? hashRequestPayload(hashInput) : undefined;
@@ -70,6 +83,25 @@ router.post('/', validate(createPartyPaymentSchema), async (req, res, next) => {
     const party = await Party.findOne({ _id: partyId, kilnId: req.kilnId, isActive: true });
     if (!party) throw new AppError('Active party not found', 400, 'INVALID_PARTY');
 
+    const isSupplierPayment = type === 'supplier_payment' || type === 'supplier_refund';
+    if (isSupplierPayment && party.partyType !== 'supplier' && party.partyType !== 'both') {
+      throw new AppError('Supplier payment requires a supplier party', 400, 'INVALID_SUPPLIER');
+    }
+    if (!isSupplierPayment && purchaseId) {
+      throw new AppError('purchaseId is only allowed for supplier payments', 400, 'INVALID_PURCHASE');
+    }
+    if (purchaseId) {
+      const purchase = await Purchase.findOne({
+        _id: purchaseId,
+        kilnId: req.kilnId,
+        supplierId: party._id,
+        status: 'posted',
+      });
+      if (!purchase) {
+        throw new AppError('Posted purchase for this supplier not found', 400, 'INVALID_PURCHASE');
+      }
+    }
+
     const { payment, balancePaise } = await postPartyPaymentAtomic({
       kilnId: req.kilnId,
       actorId: req.user._id,
@@ -78,6 +110,7 @@ router.post('/', validate(createPartyPaymentSchema), async (req, res, next) => {
       type,
       amountPaise,
       mode,
+      purchaseId,
       note,
       clientRequestId,
       requestHash,

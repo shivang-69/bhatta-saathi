@@ -40,6 +40,7 @@ const partyPaymentRoutes = require('./routes/partyPayment.routes');
 const saleReportRoutes = require('./routes/saleReport.routes');
 const rawMaterialRoutes = require('./routes/rawMaterial.routes');
 const rawStockRoutes = require('./routes/rawStock.routes');
+const purchaseRoutes = require('./routes/purchase.routes');
 const brand = require('../../shared/brand.json');
 
 function createApp({ isDbReady = () => mongoose.connection.readyState === 1 } = {}) {
@@ -175,6 +176,7 @@ function createApp({ isDbReady = () => mongoose.connection.readyState === 1 } = 
   app.use('/api/v1/reports', saleReportRoutes);
   app.use('/api/v1/raw-materials', rawMaterialRoutes);
   app.use('/api/v1/raw-stock', rawStockRoutes);
+  app.use('/api/v1/purchases', purchaseRoutes);
   app.use('/api/v1', exportBackupRoutes);
 
   if (env.serveClient) {

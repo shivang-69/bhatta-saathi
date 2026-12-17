@@ -3,6 +3,7 @@ const softDeletePlugin = require('../db/softDeletePlugin');
 const { tenantPlugin } = require('../db/tenantPlugin');
 
 const ACCOUNT_TYPES = ['labour', 'party'];
+const LEDGER_ROLES = ['customer', 'supplier'];
 const REF_TYPES = [
   'advance',
   'wage_payment',
@@ -13,6 +14,8 @@ const REF_TYPES = [
   'nikashi_entry',
   'sale',
   'party_payment',
+  'purchase',
+  'purchase_reversal',
 ];
 
 const transactionSchema = new mongoose.Schema(
@@ -26,6 +29,11 @@ const transactionSchema = new mongoose.Schema(
       type: String,
       enum: ACCOUNT_TYPES,
       required: true,
+    },
+    ledgerRole: {
+      type: String,
+      enum: [...LEDGER_ROLES, null],
+      default: null,
     },
     accountId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -78,9 +86,9 @@ const transactionSchema = new mongoose.Schema(
 transactionSchema.plugin(softDeletePlugin);
 transactionSchema.plugin(tenantPlugin);
 
-transactionSchema.index({ kilnId: 1, accountType: 1, accountId: 1, entryDate: 1, createdAt: 1, _id: 1 });
+transactionSchema.index({ kilnId: 1, accountType: 1, accountId: 1, ledgerRole: 1, entryDate: 1, createdAt: 1, _id: 1 });
 transactionSchema.index({ kilnId: 1, refType: 1, refId: 1 });
 
 const Transaction = mongoose.model('Transaction', transactionSchema);
 
-module.exports = { Transaction, ACCOUNT_TYPES, REF_TYPES };
+module.exports = { Transaction, ACCOUNT_TYPES, LEDGER_ROLES, REF_TYPES };
