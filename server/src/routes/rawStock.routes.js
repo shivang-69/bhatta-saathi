@@ -321,9 +321,13 @@ router.post('/consume', validate(consumeRawStockSchema), async (req, res, next) 
 router.post('/reconcile', requireRole('owner', 'accountant'), validate(reconcileRawStockSchema), async (req, res, next) => {
   try {
     const { rawMaterialId, actualQuantity, reason, clientRequestId } = req.body;
-    const entryDate = req.body.entryDate || getTodayIST();
-    if (entryDate > getTodayIST()) {
+    const today = getTodayIST();
+    const entryDate = req.body.entryDate || today;
+    if (entryDate > today) {
       throw new AppError('Future entryDate is not allowed', 400, 'FUTURE_DATE_NOT_ALLOWED');
+    }
+    if (entryDate < today) {
+      throw new AppError('Reconciliation entryDate must be today', 400, 'RECONCILIATION_MUST_BE_TODAY');
     }
 
     const material = await resolveActiveMaterial(req.kilnId, rawMaterialId);

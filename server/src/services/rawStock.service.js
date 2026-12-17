@@ -110,7 +110,6 @@ async function getRawStockLedger({
 
   const filter = { kilnId };
   if (rawMaterialId) filter.rawMaterialId = rawMaterialId;
-  if (movementType) filter.movementType = movementType;
   if (from || to) {
     filter.entryDate = {};
     if (from) filter.entryDate.$gte = from;
@@ -133,15 +132,20 @@ async function getRawStockLedger({
     };
   });
 
-  const total = withBalance.length;
+  const closingBalanceMilli = rawMaterialId ? running : null;
+  const displayed = movementType
+    ? withBalance.filter((mv) => mv.movementType === movementType)
+    : withBalance;
+
+  const total = displayed.length;
   const pageNum = Math.max(1, Number(page) || 1);
   const limitNum = Math.min(200, Math.max(1, Number(limit) || 50));
   const start = (pageNum - 1) * limitNum;
 
   return {
     startingBalanceMilli: rawMaterialId ? startingBalanceMilli : null,
-    closingBalanceMilli: rawMaterialId ? running : null,
-    movements: withBalance.slice(start, start + limitNum),
+    closingBalanceMilli,
+    movements: displayed.slice(start, start + limitNum),
     pagination: {
       page: pageNum,
       limit: limitNum,

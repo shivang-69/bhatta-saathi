@@ -3,10 +3,17 @@ const { createApp } = require('../app');
 const { AuditLog } = require('../models/AuditLog');
 const { RawMaterial } = require('../models/RawMaterial');
 const { RawMaterialMovement } = require('../models/RawMaterialMovement');
+const { getTodayIST } = require('../services/ledger.service');
 const {
   convertQuantityMilliToBase,
   parseDecimalToMilli,
 } = require('../utils/unitConversion');
+
+function shiftDateIST(baseDateStr, deltaDays) {
+  const d = new Date(`${baseDateStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
 
 const app = createApp();
 
@@ -335,5 +342,113 @@ describe('Milestone A: RawMaterial Master, Unit Conversion & Raw Stock Ledger', 
     ).toBe(403);
 
     expect(await RawMaterial.countDocuments({ kilnId: ownerA.kilnId })).toBe(1);
+  });
+
+  it('computes accurate starting, running, and closing balances even when movementType filter is applied', async () => {
+    const { token } = await registerOwner('9811001106', 'Ledger Kiln');
+    const today = getTodayIST();
+    const dMinus3 = shiftDateIST(today, -3);
+    const dMinus2 = shiftDateIST(today, -2);
+    const dMinus1 = shiftDateIST(today, -1);
+
+    const matRes = await request(app)
+      .post('/api/v1/raw-materials')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nameHi: 'कोयला', nameEn: 'Coal', category: 'coal', baseUnit: 'kg' });
+    const matId = matRes.body.data.material.id;
+
+    // d-3: opening +1000 kg (1,000,000)
+    await request(app)
+      .post('/api/v1/raw-stock/opening')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: matId, entryDate: dMinus3, quantity: 1000, reason: 'Opening' });
+
+    // d-2: fuel_consumption -200 kg => balance 800 kg (800,000)
+    await request(app)
+      .post('/api/v1/raw-stock/consume')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        rawMaterialId: matId,
+        entryDate: dMinus2,
+        quantity: 200,
+        movementType: 'fuel_consumption',
+        reason: 'Day 1 burn',
+      });
+
+    // d-1: adjustment +50 kg => balance 850 kg (850,000)
+    await request(app)
+      .post('/api/v1/raw-stock/adjustments')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: matId, entryDate: dMinus1, quantity: 50, reason: 'Found extra bag' });
+
+    // today: fuel_consumption -150 kg => balance 700 kg (700,000)
+    await request(app)
+      .post('/api/v1/raw-stock/consume')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        rawMaterialId: matId,
+        entryDate: today,
+        quantity: 150,
+        movementType: 'fuel_consumption',
+        reason: 'Today burn',
+      });
+
+    // Query from d-2 to today, filtered to fuel_consumption only
+    const ledgerRes = await request(app)
+      .get(`/api/v1/raw-stock/ledger?rawMaterialId=${matId}&from=${dMinus2}&to=${today}&movementType=fuel_consumption`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(ledgerRes.status).toBe(200);
+    // Starting balance before d-2 includes d-3 opening (+1000 kg)
+    expect(ledgerRes.body.data.startingBalanceMilli).toBe(1000000);
+    // Closing balance through today includes the d-1 adjustment (+50 kg) as well as both consumptions
+    expect(ledgerRes.body.data.closingBalanceMilli).toBe(700000);
+    // Displayed rows are only the 2 fuel_consumption rows, each with true running balance
+    expect(ledgerRes.body.data.movements).toHaveLength(2);
+    expect(ledgerRes.body.data.movements[0].runningBalanceMilli).toBe(800000);
+    expect(ledgerRes.body.data.movements[1].runningBalanceMilli).toBe(700000);
+    expect(ledgerRes.body.data.pagination.total).toBe(2);
+  });
+
+  it('requires reconciliation entryDate to equal today IST and rejects past or future dates', async () => {
+    const { token } = await registerOwner('9811001107', 'Reconcile Date Kiln');
+    const today = getTodayIST();
+    const yesterday = shiftDateIST(today, -1);
+    const tomorrow = shiftDateIST(today, 1);
+
+    const matRes = await request(app)
+      .post('/api/v1/raw-materials')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nameHi: 'लकड़ी', nameEn: 'Wood', category: 'wood', baseUnit: 'kg' });
+    const matId = matRes.body.data.material.id;
+
+    await request(app)
+      .post('/api/v1/raw-stock/opening')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: matId, entryDate: yesterday, quantity: 500, reason: 'Opening' });
+
+    // Past date rejected
+    const pastRes = await request(app)
+      .post('/api/v1/raw-stock/reconcile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: matId, entryDate: yesterday, actualQuantity: 450, reason: 'Backdated' });
+    expect(pastRes.status).toBe(400);
+    expect(pastRes.body.error.code).toBe('RECONCILIATION_MUST_BE_TODAY');
+
+    // Future date rejected
+    const futureRes = await request(app)
+      .post('/api/v1/raw-stock/reconcile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: matId, entryDate: tomorrow, actualQuantity: 450, reason: 'Future' });
+    expect(futureRes.status).toBe(400);
+    expect(futureRes.body.error.code).toBe('FUTURE_DATE_NOT_ALLOWED');
+
+    // Today's date succeeds
+    const todayRes = await request(app)
+      .post('/api/v1/raw-stock/reconcile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: matId, entryDate: today, actualQuantity: 450, reason: 'Today physical count' });
+    expect(todayRes.status).toBe(200);
+    expect(todayRes.body.data.varianceMilli).toBe(-50000);
   });
 });
