@@ -10,6 +10,7 @@ const { RawMaterial } = require('../models/RawMaterial');
 const { RawMaterialMovement } = require('../models/RawMaterialMovement');
 const { AuditLog } = require('../models/AuditLog');
 const { getTodayIST } = require('../services/ledger.service');
+const { acquireMaterialStockGuards } = require('../services/rawStock.service');
 const { postPurchaseAtomic } = require('../services/purchase.service');
 
 function shiftDateIST(baseDateStr, deltaDays) {
@@ -551,17 +552,104 @@ describe('Milestone B: Purchase Management & Supplier Accounting', () => {
         .get('/api/v1/raw-stock/summary')
         .set('Authorization', `Bearer ${token}`)
     ).body.data.items.find((i) => i.rawMaterialId === coalId).balanceMilli;
-    // Either reversal won first (then consume took it to -200kg) or consume won first and reversal got 409/WriteConflict.
-    // Crucially, if reversal succeeded, stockRevision was incremented; if consume succeeded first, reversal MUST fail with 409.
-    if (raceReverse.status === 200 && raceConsume.status === 201) {
-      // Reversal ran first (600 - 600 = 0), then consume ran (-200kg)
-      expect(finalCoal).toBe(-200000);
+
+    // Never negative: exactly one of the two conflicting mutations can succeed
+    expect(finalCoal).toBeGreaterThanOrEqual(0);
+    if (raceConsume.status === 201) {
+      expect(raceReverse.status).not.toBe(200);
+      expect(finalCoal).toBe(400000);
     } else {
-      expect([409, 500]).toContain(raceReverse.status);
+      expect(raceReverse.status).toBe(200);
+      expect(raceConsume.status).not.toBe(201);
+      expect(finalCoal).toBe(0);
     }
 
     const coalDoc = await RawMaterial.findOne({ _id: coalId, kilnId }).lean();
     expect(coalDoc.stockRevision).toBeGreaterThanOrEqual(3);
+  });
+
+  it('prevents negative stock on consumption, negative adjustments, and fails closed without a transaction session', async () => {
+    const { token, kilnId } = await registerOwner('9822001110', 'No Negative Stock Kiln');
+
+    const supRes = await request(app)
+      .post('/api/v1/parties')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Sup Neg', partyType: 'supplier' });
+    const supplierId = supRes.body.data.party.id;
+
+    const coalRes = await request(app)
+      .post('/api/v1/raw-materials')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nameHi: 'कोयला', nameEn: 'Coal', category: 'coal', baseUnit: 'kg' });
+    const coalId = coalRes.body.data.material.id;
+
+    // Fail-closed guard without transaction session
+    await expect(acquireMaterialStockGuards(kilnId, [coalId], null)).rejects.toMatchObject({
+      statusCode: 503,
+      code: 'STOCK_MUTATION_REQUIRES_TRANSACTION',
+    });
+
+    // Purchase 100 kg Coal
+    const pRes = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        supplierId,
+        lines: [{ rawMaterialId: coalId, quantity: 100, ratePerUnitPaise: 1000 }],
+      });
+    expect(pRes.status).toBe(201);
+    const purchaseId = pRes.body.data.purchase.id;
+
+    // Direct negative adjustment exceeding 100 kg -> 409 INSUFFICIENT_RAW_STOCK
+    const negAdj = await request(app)
+      .post('/api/v1/raw-stock/adjustments')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: coalId, quantity: -120, reason: 'Excessive write-off' });
+    expect(negAdj.status).toBe(409);
+    expect(negAdj.body.error.code).toBe('INSUFFICIENT_RAW_STOCK');
+
+    // Order A: Consumption (40 kg) succeeds -> Reversal (100 kg) fails with PURCHASE_REVERSAL_STOCK_CONFLICT
+    const consOk = await request(app)
+      .post('/api/v1/raw-stock/consume')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: coalId, quantity: 40, reason: 'Burn 40kg' });
+    expect(consOk.status).toBe(201);
+    expect(consOk.body.data.balanceMilli).toBe(60000);
+
+    const revBlocked = await request(app)
+      .post(`/api/v1/purchases/${purchaseId}/reverse`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ reason: 'Reverse after consume' });
+    expect(revBlocked.status).toBe(409);
+    expect(revBlocked.body.error.code).toBe('PURCHASE_REVERSAL_STOCK_CONFLICT');
+
+    // Order B: New purchase 50 kg (balance 110 kg), reverse it (balance 60 kg), then consume 70 kg -> INSUFFICIENT_RAW_STOCK
+    const p2Res = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        supplierId,
+        lines: [{ rawMaterialId: coalId, quantity: 50, ratePerUnitPaise: 1000 }],
+      });
+    expect(p2Res.status).toBe(201);
+    const rev2Ok = await request(app)
+      .post(`/api/v1/purchases/${p2Res.body.data.purchase.id}/reverse`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ reason: 'Reverse p2 first' });
+    expect(rev2Ok.status).toBe(200);
+
+    const consBlocked = await request(app)
+      .post('/api/v1/raw-stock/consume')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: coalId, quantity: 70, reason: 'Exceeds 60kg remaining' });
+    expect(consBlocked.status).toBe(409);
+    expect(consBlocked.body.error.code).toBe('INSUFFICIENT_RAW_STOCK');
+
+    // Final stock is 60 kg (60000 milli-kg), never negative
+    const sumRes = await request(app)
+      .get('/api/v1/raw-stock/summary')
+      .set('Authorization', `Bearer ${token}`);
+    expect(sumRes.body.data.items[0].balanceMilli).toBe(60000);
   });
 
   it('records purchase reversal on today IST date and preserves historical as-of balances', async () => {

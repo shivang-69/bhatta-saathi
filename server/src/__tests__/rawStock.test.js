@@ -251,6 +251,12 @@ describe('Milestone A: RawMaterial Master, Unit Conversion & Raw Stock Ledger', 
       });
     const matAId = matA.body.data.material.id;
 
+    // Seed opening stock so munshi consumption has sufficient balance
+    await request(app)
+      .post('/api/v1/raw-stock/opening')
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({ rawMaterialId: matAId, quantity: 5, reason: 'Opening yard sand' });
+
     // Cross-kiln access rejected
     const crossOpen = await request(app)
       .post('/api/v1/raw-stock/opening')

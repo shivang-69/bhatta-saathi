@@ -1,17 +1,24 @@
 const mongoose = require('mongoose');
+const AppError = require('../utils/AppError');
 const { RawMaterial } = require('../models/RawMaterial');
 const { RawMaterialMovement } = require('../models/RawMaterialMovement');
 const { runAtomic } = require('./ledger.service');
 const { recordAudit } = require('./audit.service');
 
 async function acquireMaterialStockGuards(kilnId, rawMaterialIds, session = null) {
+  if (!session) {
+    throw new AppError(
+      'Raw stock mutation requires an active database transaction',
+      503,
+      'STOCK_MUTATION_REQUIRES_TRANSACTION'
+    );
+  }
   const uniqueSorted = [...new Set(rawMaterialIds.map((id) => String(id)))].sort();
-  const opts = session ? { session } : {};
   for (const id of uniqueSorted) {
     await RawMaterial.updateOne(
       { _id: id, kilnId },
       { $inc: { stockRevision: 1 } },
-      opts
+      { session }
     );
   }
 }
@@ -185,6 +192,21 @@ async function recordRawMovementAtomic({
 }) {
   return runAtomic(async (session) => {
     await acquireMaterialStockGuards(kilnId, [rawMaterialId], session);
+
+    if (quantityMilli < 0) {
+      const availableBalance = await computeRawMaterialBalance(
+        { kilnId, rawMaterialId },
+        session
+      );
+      if (availableBalance + quantityMilli < 0) {
+        throw new AppError(
+          'Insufficient raw material stock for this operation',
+          409,
+          'INSUFFICIENT_RAW_STOCK'
+        );
+      }
+    }
+
     const createOpts = session ? { session, ordered: true } : {};
     const [movement] = await RawMaterialMovement.create(
       [
