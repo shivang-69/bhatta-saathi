@@ -6,12 +6,16 @@ import { apiRequest } from '../api/client';
 import { formatRupees } from '../utils/money';
 import BiText from '../components/BiText';
 
+const PAGE_SIZE = 50;
+
 export default function PurchaseListPage() {
   const { t } = useTranslation();
   const [purchases, setPurchases] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [supplierId, setSupplierId] = useState('');
   const [status, setStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -33,14 +37,17 @@ export default function PurchaseListPage() {
       const params = new URLSearchParams();
       if (supplierId) params.set('supplierId', supplierId);
       if (status) params.set('status', status);
+      params.set('page', String(page));
+      params.set('limit', String(PAGE_SIZE));
       const data = await apiRequest(`/purchases?${params.toString()}`);
       setPurchases(data.purchases || []);
+      setPagination(data.pagination || { page, totalPages: 1, total: (data.purchases || []).length });
     } catch (err) {
       setError(err.message || t('common.errorGeneric'));
     } finally {
       setLoading(false);
     }
-  }, [supplierId, status, t]);
+  }, [supplierId, status, page, t]);
 
   useEffect(() => {
     loadPurchases();
@@ -84,7 +91,10 @@ export default function PurchaseListPage() {
       <div className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-2">
         <select
           value={supplierId}
-          onChange={(e) => setSupplierId(e.target.value)}
+          onChange={(e) => {
+            setSupplierId(e.target.value);
+            setPage(1);
+          }}
           className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
         >
           <option value="">{t('purchases.selectSupplier')}</option>
@@ -94,7 +104,10 @@ export default function PurchaseListPage() {
         </select>
         <select
           value={status}
-          onChange={(e) => setStatus(e.target.value)}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
           className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
         >
           <option value="">All</option>
@@ -143,14 +156,41 @@ export default function PurchaseListPage() {
                 <p className="text-lg font-black tabular-nums text-slate-900">
                   {formatRupees(p.totalPaise)}
                 </p>
-                {p.paidNowPaise < p.totalPaise && p.status === 'posted' && (
+                {p.status === 'posted' && typeof p.outstandingPaise === 'number' && p.outstandingPaise > 0 && (
                   <p className="text-xs font-bold text-red-700">
-                    {t('purchases.outstanding')}: {formatRupees(p.totalPaise - p.paidNowPaise)}
+                    {t('purchases.outstanding')}: {formatRupees(p.outstandingPaise)}
                   </p>
                 )}
               </div>
             </Link>
           ))}
+        </div>
+      )}
+
+      {!loading && pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 disabled:opacity-40"
+          >
+            {t('common.previous')}
+          </button>
+          <span className="text-sm font-bold text-slate-700">
+            {t('common.pageOf', {
+              page: pagination.page || page,
+              totalPages: pagination.totalPages,
+            })}
+          </span>
+          <button
+            type="button"
+            disabled={page >= pagination.totalPages}
+            onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 disabled:opacity-40"
+          >
+            {t('common.next')}
+          </button>
         </div>
       )}
     </section>

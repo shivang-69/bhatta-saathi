@@ -15,6 +15,8 @@ function formatMilli(milli) {
   return `${neg ? '-' : ''}${whole}.${String(frac).padStart(3, '0').replace(/0+$/, '')}`;
 }
 
+const PAGE_SIZE = 50;
+
 export default function RawStockLedgerPage() {
   const { t } = useTranslation();
   const [materials, setMaterials] = useState([]);
@@ -22,6 +24,7 @@ export default function RawStockLedgerPage() {
   const [movementType, setMovementType] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [page, setPage] = useState(1);
   const [ledger, setLedger] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -41,6 +44,8 @@ export default function RawStockLedgerPage() {
       if (movementType) params.set('movementType', movementType);
       if (from) params.set('from', from);
       if (to) params.set('to', to);
+      params.set('page', String(page));
+      params.set('limit', String(PAGE_SIZE));
       const data = await apiRequest(`/raw-stock/ledger?${params.toString()}`);
       setLedger(data);
     } catch (err) {
@@ -48,7 +53,7 @@ export default function RawStockLedgerPage() {
     } finally {
       setLoading(false);
     }
-  }, [rawMaterialId, movementType, from, to, t]);
+  }, [rawMaterialId, movementType, from, to, page, t]);
 
   useEffect(() => {
     loadLedger();
@@ -73,7 +78,10 @@ export default function RawStockLedgerPage() {
       <div className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-4">
         <select
           value={rawMaterialId}
-          onChange={(e) => setRawMaterialId(e.target.value)}
+          onChange={(e) => {
+            setRawMaterialId(e.target.value);
+            setPage(1);
+          }}
           className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
         >
           <option value="">{t('rawMaterials.title')}</option>
@@ -83,7 +91,10 @@ export default function RawStockLedgerPage() {
         </select>
         <select
           value={movementType}
-          onChange={(e) => setMovementType(e.target.value)}
+          onChange={(e) => {
+            setMovementType(e.target.value);
+            setPage(1);
+          }}
           className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
         >
           <option value="">{t('rawStock.movementType')}</option>
@@ -94,13 +105,19 @@ export default function RawStockLedgerPage() {
         <input
           type="date"
           value={from}
-          onChange={(e) => setFrom(e.target.value)}
+          onChange={(e) => {
+            setFrom(e.target.value);
+            setPage(1);
+          }}
           className="min-h-[48px] rounded-xl border border-slate-300 px-3 text-sm"
         />
         <input
           type="date"
           value={to}
-          onChange={(e) => setTo(e.target.value)}
+          onChange={(e) => {
+            setTo(e.target.value);
+            setPage(1);
+          }}
           className="min-h-[48px] rounded-xl border border-slate-300 px-3 text-sm"
         />
       </div>
@@ -158,6 +175,33 @@ export default function RawStockLedgerPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {!loading && ledger?.pagination && ledger.pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 disabled:opacity-40"
+          >
+            {t('common.previous')}
+          </button>
+          <span className="text-sm font-bold text-slate-700">
+            {t('common.pageOf', {
+              page: ledger.pagination.page || page,
+              totalPages: ledger.pagination.totalPages,
+            })}
+          </span>
+          <button
+            type="button"
+            disabled={page >= ledger.pagination.totalPages}
+            onClick={() => setPage((p) => Math.min(ledger.pagination.totalPages, p + 1))}
+            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 disabled:opacity-40"
+          >
+            {t('common.next')}
+          </button>
         </div>
       )}
     </section>

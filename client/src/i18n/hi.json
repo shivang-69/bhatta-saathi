@@ -219,6 +219,8 @@
     "confirmSave": "पक्का करें और सेव करें",
     "clear": "साफ़ करें",
     "next": "आगे बढ़ें",
+    "previous": "पिछला",
+    "pageOf": "पृष्ठ {{page}} / {{totalPages}}",
     "back": "पीछे",
     "save": "सेव करें",
     "all": "सभी",

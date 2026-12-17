@@ -24,10 +24,20 @@ export default function PartyPaymentPage() {
   const navigate = useNavigate();
 
   const requestedType = searchParams.get('type');
-  const initialType = ['receipt', 'refund', 'supplier_payment', 'supplier_refund'].includes(requestedType)
-    ? requestedType
-    : 'receipt';
   const purchaseId = searchParams.get('purchaseId') || null;
+  const isSupplierRequested =
+    Boolean(purchaseId) ||
+    requestedType === 'supplier_payment' ||
+    requestedType === 'supplier_refund';
+
+  const initialType = isSupplierRequested
+    ? requestedType === 'supplier_refund'
+      ? 'supplier_refund'
+      : 'supplier_payment'
+    : requestedType === 'refund'
+      ? 'refund'
+      : 'receipt';
+
   const [type, setType] = useState(initialType);
   const [party, setParty] = useState(null);
   const [amountRupees, setAmountRupees] = useState('');
@@ -43,9 +53,41 @@ export default function PartyPaymentPage() {
 
   useEffect(() => {
     apiRequest(`/parties/${id}`)
-      .then((d) => setParty(d.party))
+      .then((d) => {
+        const loadedParty = d.party;
+        setParty(loadedParty);
+        if (!purchaseId && loadedParty?.partyType === 'supplier') {
+          setType((prev) =>
+            prev === 'supplier_payment' || prev === 'supplier_refund' ? prev : 'supplier_payment'
+          );
+        } else if (!purchaseId && loadedParty?.partyType === 'customer') {
+          setType((prev) => (prev === 'receipt' || prev === 'refund' ? prev : 'receipt'));
+        }
+      })
       .catch(() => {});
-  }, [id]);
+  }, [id, purchaseId]);
+
+  const isSupplierMode =
+    Boolean(purchaseId) ||
+    party?.partyType === 'supplier' ||
+    (party?.partyType !== 'customer' && isSupplierRequested);
+
+  const paymentOptions = isSupplierMode
+    ? [
+        { value: 'supplier_payment', key: 'supplierAccounting.supplierPayment' },
+        { value: 'supplier_refund', key: 'supplierAccounting.supplierRefund' },
+      ]
+    : [
+        { value: 'receipt', key: 'parties.receiveMoney' },
+        { value: 'refund', key: 'parties.refundMoney' },
+      ];
+
+  const handleSelectType = (nextType) => {
+    if (purchaseId && nextType !== 'supplier_payment' && nextType !== 'supplier_refund') {
+      return;
+    }
+    setType(nextType);
+  };
 
   let amountPaise = 0;
   try {
@@ -55,6 +97,11 @@ export default function PartyPaymentPage() {
   }
 
   const handleConfirm = async () => {
+    if (purchaseId && type !== 'supplier_payment' && type !== 'supplier_refund') {
+      setError(t('common.errorGeneric'));
+      setConfirmOpen(false);
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
@@ -96,9 +143,17 @@ export default function PartyPaymentPage() {
     );
   }
 
-  const titleKey = type === 'refund' ? 'parties.refundMoney' : 'parties.receiveMoney';
-  const summaryHi = `${party?.name || ''} · ${formatRupees(amountPaise)} (${mode})`;
-  const summaryEn = `${party?.name || ''} · ${formatRupees(amountPaise)} (${mode})`;
+  const TITLE_KEYS = {
+    receipt: 'parties.receiveMoney',
+    refund: 'parties.refundMoney',
+    supplier_payment: 'supplierAccounting.supplierPayment',
+    supplier_refund: 'supplierAccounting.supplierRefund',
+  };
+  const titleKey = TITLE_KEYS[type] || 'parties.receiveMoney';
+  const typeLabelHi = t(titleKey, { lng: 'hi' });
+  const typeLabelEn = t(titleKey, { lng: 'en' });
+  const summaryHi = `${typeLabelHi} · ${party?.name || ''} · ${formatRupees(amountPaise)} (${mode})`;
+  const summaryEn = `${typeLabelEn} · ${party?.name || ''} · ${formatRupees(amountPaise)} (${mode})`;
 
   return (
     <section className="space-y-4">
@@ -121,20 +176,20 @@ export default function PartyPaymentPage() {
 
       <div className="space-y-3 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
         <div className="grid grid-cols-2 gap-2">
-          {['receipt', 'refund'].map((pt) => (
+          {paymentOptions.map(({ value, key }) => (
             <button
-              key={pt}
+              key={value}
               type="button"
-              onClick={() => setType(pt)}
+              onClick={() => handleSelectType(value)}
               className={`min-h-[48px] rounded-xl border-2 px-2 py-2 ${
-                type === pt ? 'border-green-800 bg-green-800 text-white' : 'border-slate-300 text-slate-900'
+                type === value ? 'border-green-800 bg-green-800 text-white' : 'border-slate-300 text-slate-900'
               }`}
             >
               <BiText
-                k={pt === 'receipt' ? 'parties.receiveMoney' : 'parties.refundMoney'}
+                k={key}
                 layout="inline"
                 hiClassName="text-base font-bold"
-                enClassName={`text-[13px] ${type === pt ? 'text-green-100' : 'text-slate-600'}`}
+                enClassName={`text-[13px] ${type === value ? 'text-green-100' : 'text-slate-600'}`}
               />
             </button>
           ))}

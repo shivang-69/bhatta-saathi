@@ -789,4 +789,127 @@ describe('Milestone B: Purchase Management & Supplier Accounting', () => {
     expect(linkedPatch.status).toBe(400);
     expect(linkedPatch.body.error.code).toBe('LINKED_TO_PURCHASE');
   });
+
+  it('computes purchase-level outstandingPaise from non-deleted linked supplier payments and refunds with tenant isolation', async () => {
+    const ownerA = await registerOwner('9822001121', 'Outstanding Kiln A');
+    const ownerB = await registerOwner('9822001122', 'Outstanding Kiln B');
+
+    const supARes = await request(app)
+      .post('/api/v1/parties')
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({ name: 'Sup A', partyType: 'supplier' });
+    const supAId = supARes.body.data.party.id;
+
+    const coalARes = await request(app)
+      .post('/api/v1/raw-materials')
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({ nameHi: 'कोयला', nameEn: 'Coal', category: 'coal', baseUnit: 'kg' });
+    const coalAId = coalARes.body.data.material.id;
+
+    // 1. Purchase with paidNowPaise = 20000 out of totalPaise = 100000, no subsequent payment
+    const p1Res = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({
+        supplierId: supAId,
+        lines: [{ rawMaterialId: coalAId, quantity: 100, ratePerUnitPaise: 1000 }],
+        paidNowPaise: 20000,
+      });
+    expect(p1Res.status).toBe(201);
+    const p1Id = p1Res.body.data.purchase.id;
+
+    let listRes = await request(app)
+      .get('/api/v1/purchases')
+      .set('Authorization', `Bearer ${ownerA.token}`);
+    expect(listRes.status).toBe(200);
+    let p1 = listRes.body.data.purchases.find((p) => p.id === p1Id);
+    // paidNow must NOT be double-counted: 100000 - 20000 = 80000
+    expect(p1.linkedNetPaidPaise).toBe(20000);
+    expect(p1.outstandingPaise).toBe(80000);
+
+    // 2. Additional linked supplier payment (+30000) -> netPaid 50000, outstanding 50000
+    const pay2Res = await request(app)
+      .post('/api/v1/party-payments')
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({
+        partyId: supAId,
+        type: 'supplier_payment',
+        amountPaise: 30000,
+        mode: 'upi',
+        purchaseId: p1Id,
+      });
+    expect(pay2Res.status).toBe(201);
+
+    // 3. Multiple linked payments (+15000) -> netPaid 65000, outstanding 35000
+    const pay3Res = await request(app)
+      .post('/api/v1/party-payments')
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({
+        partyId: supAId,
+        type: 'supplier_payment',
+        amountPaise: 15000,
+        mode: 'bank',
+        purchaseId: p1Id,
+      });
+    expect(pay3Res.status).toBe(201);
+
+    // 4. Linked supplier refund (-5000) -> netPaid 60000, outstanding 40000
+    const refRes = await request(app)
+      .post('/api/v1/party-payments')
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({
+        partyId: supAId,
+        type: 'supplier_refund',
+        amountPaise: 5000,
+        mode: 'cash',
+        purchaseId: p1Id,
+      });
+    expect(refRes.status).toBe(201);
+
+    // 5. Soft-deleted linked payment in Kiln A and another kiln's payment referencing p1Id must be ignored
+    await PartyPayment.create({
+      kilnId: ownerA.kilnId,
+      entryDate: '2026-12-18',
+      partyId: supAId,
+      type: 'supplier_payment',
+      ledgerRole: 'supplier',
+      amountPaise: 99999,
+      mode: 'cash',
+      purchaseId: p1Id,
+      isDeleted: true,
+      createdBy: ownerA.userId,
+    });
+    await PartyPayment.create({
+      kilnId: ownerB.kilnId,
+      entryDate: '2026-12-18',
+      partyId: supAId,
+      type: 'supplier_payment',
+      ledgerRole: 'supplier',
+      amountPaise: 88888,
+      mode: 'cash',
+      purchaseId: p1Id,
+      createdBy: ownerB.userId,
+    });
+
+    listRes = await request(app)
+      .get('/api/v1/purchases')
+      .set('Authorization', `Bearer ${ownerA.token}`);
+    p1 = listRes.body.data.purchases.find((p) => p.id === p1Id);
+    expect(p1.linkedNetPaidPaise).toBe(60000);
+    expect(p1.outstandingPaise).toBe(40000);
+
+    // 6. Reversed purchase has outstandingPaise === 0
+    const revRes = await request(app)
+      .post(`/api/v1/purchases/${p1Id}/reverse`)
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({ reason: 'Reversed bill' });
+    expect(revRes.status).toBe(200);
+
+    listRes = await request(app)
+      .get('/api/v1/purchases')
+      .set('Authorization', `Bearer ${ownerA.token}`);
+    p1 = listRes.body.data.purchases.find((p) => p.id === p1Id);
+    expect(p1.status).toBe('reversed');
+    expect(p1.outstandingPaise).toBe(0);
+  });
 });

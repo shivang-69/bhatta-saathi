@@ -243,10 +243,56 @@ router.get('/', async (req, res, next) => {
         .lean(),
     ]);
 
+    const purchaseIds = docs.map((d) => d._id);
+    const paymentSums = purchaseIds.length
+      ? await PartyPayment.aggregate([
+          {
+            $match: {
+              kilnId: new mongoose.Types.ObjectId(req.kilnId),
+              purchaseId: { $in: purchaseIds },
+              isDeleted: false,
+              type: { $in: ['supplier_payment', 'supplier_refund'] },
+            },
+          },
+          {
+            $group: {
+              _id: '$purchaseId',
+              netPaidPaise: {
+                $sum: {
+                  $cond: [
+                    { $eq: ['$type', 'supplier_payment'] },
+                    '$amountPaise',
+                    { $multiply: ['$amountPaise', -1] },
+                  ],
+                },
+              },
+            },
+          },
+        ])
+      : [];
+
+    const netPaidByPurchase = new Map(
+      paymentSums.map((row) => [String(row._id), row.netPaidPaise || 0])
+    );
+
+    const purchases = docs.map((doc) => {
+      const formatted = formatPurchase(doc);
+      const linkedNetPaidPaise = netPaidByPurchase.get(formatted.id) || 0;
+      const outstandingPaise =
+        formatted.status === 'reversed'
+          ? 0
+          : Math.max(0, (formatted.totalPaise || 0) - linkedNetPaidPaise);
+      return {
+        ...formatted,
+        linkedNetPaidPaise,
+        outstandingPaise,
+      };
+    });
+
     return res.json({
       success: true,
       data: {
-        purchases: docs.map(formatPurchase),
+        purchases,
         pagination: {
           page: pageNum,
           limit: limitNum,

@@ -5,6 +5,7 @@ import { DisplayModeProvider } from '../context/DisplayModeContext';
 import RawStockSummaryPage from '../pages/RawStockSummaryPage';
 import RawStockConsumePage from '../pages/RawStockConsumePage';
 import RawStockAdjustPage from '../pages/RawStockAdjustPage';
+import RawStockLedgerPage from '../pages/RawStockLedgerPage';
 import * as apiClient from '../api/client';
 import * as AuthContext from '../context/AuthContext';
 
@@ -118,5 +119,70 @@ describe('Milestone D: Raw Stock UI & Munshi RBAC', () => {
 
     await waitFor(() => expect(screen.getByText(/500/)).toBeInTheDocument());
     expect(screen.getByText(/-50/)).toBeInTheDocument();
+  });
+
+  it('RawStockLedgerPage paginates across pages, preserves starting/closing balances, and resets page on filter change', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ activeRole: 'owner' });
+    const apiSpy = vi.spyOn(apiClient, 'apiRequest').mockImplementation(async (url) => {
+      if (url === '/raw-materials') {
+        return { materials: [{ id: 'm1', nameHi: 'कोयला', nameEn: 'Coal', baseUnit: 'kg' }] };
+      }
+      if (url.startsWith('/raw-stock/ledger')) {
+        const query = url.split('?')[1] || '';
+        const params = new URLSearchParams(query);
+        const page = Number(params.get('page') || '1');
+        return {
+          startingBalanceMilli: 100000,
+          closingBalanceMilli: 250000,
+          movements: [
+            {
+              id: `mv-${page}`,
+              entryDate: '2026-12-18',
+              movementType: 'purchase',
+              quantityMilli: page === 1 ? 100000 : 50000,
+              runningBalanceMilli: page === 1 ? 200000 : 250000,
+              reason: `Batch ${page}`,
+              rawMaterialId: { nameHi: 'कोयला', nameEn: 'Coal', baseUnit: 'kg' },
+            },
+          ],
+          pagination: { page, limit: 50, total: 80, totalPages: 2 },
+        };
+      }
+      return {};
+    });
+
+    render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <RawStockLedgerPage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText(/Batch 1/)).toBeInTheDocument());
+    expect(apiSpy).toHaveBeenCalledWith(expect.stringMatching(/\/raw-stock\/ledger\?.*page=1.*limit=50/));
+    expect(screen.getByRole('button', { name: /Previous|पिछला/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Next|आगे बढ़ें/ })).not.toBeDisabled();
+
+    // Select material so starting/closing balance cards render
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'm1' } });
+    await waitFor(() => expect(screen.getByText('100')).toBeInTheDocument());
+    expect(screen.getByText('250')).toBeInTheDocument();
+
+    // Go to page 2 -> preserves starting/closing balance and material filter
+    fireEvent.click(screen.getByRole('button', { name: /Next|आगे बढ़ें/ }));
+    await waitFor(() => expect(screen.getByText(/Batch 2/)).toBeInTheDocument());
+    expect(apiSpy).toHaveBeenCalledWith(expect.stringMatching(/\/raw-stock\/ledger\?.*rawMaterialId=m1.*page=2/));
+    expect(screen.getByText('100')).toBeInTheDocument();
+    expect(screen.getByText('250')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Next|आगे बढ़ें/ })).toBeDisabled();
+
+    // Changing movementType resets page to 1
+    fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: 'purchase' } });
+    await waitFor(() =>
+      expect(apiSpy).toHaveBeenCalledWith(
+        expect.stringMatching(/\/raw-stock\/ledger\?.*rawMaterialId=m1.*movementType=purchase.*page=1/)
+      )
+    );
   });
 });

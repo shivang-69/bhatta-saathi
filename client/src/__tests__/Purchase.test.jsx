@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DisplayModeProvider } from '../context/DisplayModeContext';
 import PurchaseEntryPage from '../pages/PurchaseEntryPage';
 import PurchaseDetailPage from '../pages/PurchaseDetailPage';
+import PurchaseListPage from '../pages/PurchaseListPage';
 import PartyListPage from '../pages/PartyListPage';
 import * as apiClient from '../api/client';
 import * as AuthContext from '../context/AuthContext';
@@ -184,5 +185,73 @@ describe('Milestone D: Purchase & Supplier UI', () => {
       const body = JSON.parse(postCall[1].body);
       expect(body.supplierOpeningBalancePaise).toBe(-25000);
     });
+  });
+
+  it('PurchaseListPage renders server outstandingPaise, paginates with filters preserved, and resets to page 1 on filter change', async () => {
+    const apiSpy = vi.spyOn(apiClient, 'apiRequest').mockImplementation(async (url) => {
+      if (url.startsWith('/parties')) {
+        return { parties: [{ id: 'sup1', name: 'Coal Traders', partyType: 'supplier' }] };
+      }
+      if (url.startsWith('/purchases')) {
+        const query = url.split('?')[1] || '';
+        const params = new URLSearchParams(query);
+        const page = Number(params.get('page') || '1');
+        return {
+          purchases: [
+            {
+              id: `p-${page}`,
+              entryDate: '2026-12-18',
+              billNumber: `B-${page}`,
+              status: 'posted',
+              totalPaise: 100000,
+              paidNowPaise: 20000,
+              outstandingPaise: page === 1 ? 50000 : 0,
+              supplierId: { _id: 'sup1', name: `Supplier Page ${page}` },
+              lines: [{ id: 'l1' }],
+            },
+          ],
+          pagination: { page, limit: 50, total: 80, totalPages: 2 },
+        };
+      }
+      return {};
+    });
+
+    render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <PurchaseListPage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText(/Supplier Page 1/)).toBeInTheDocument());
+    // Uses server outstandingPaise (₹ 500), not totalPaise - paidNowPaise (₹ 800)
+    expect(screen.getByText(/₹ 500/)).toBeInTheDocument();
+    expect(screen.queryByText(/₹ 800/)).not.toBeInTheDocument();
+
+    const prevBtn = screen.getByRole('button', { name: /Previous|पिछला/ });
+    const nextBtn = screen.getByRole('button', { name: /Next|आगे बढ़ें/ });
+    expect(prevBtn).toBeDisabled();
+    expect(nextBtn).not.toBeDisabled();
+
+    // Filter by status=posted before paging
+    const selects = screen.getAllByRole('combobox');
+    fireEvent.change(selects[1], { target: { value: 'posted' } });
+    await waitFor(() =>
+      expect(apiSpy).toHaveBeenCalledWith(expect.stringMatching(/\/purchases\?.*status=posted.*page=1/))
+    );
+
+    // Go to page 2 -> preserves status=posted
+    fireEvent.click(screen.getByRole('button', { name: /Next|आगे बढ़ें/ }));
+    await waitFor(() => expect(screen.getByText(/Supplier Page 2/)).toBeInTheDocument());
+    expect(apiSpy).toHaveBeenCalledWith(expect.stringMatching(/\/purchases\?.*status=posted.*page=2/));
+    expect(screen.getByRole('button', { name: /Next|आगे बढ़ें/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Previous|पिछला/ })).not.toBeDisabled();
+
+    // Changing supplier resets to page 1
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'sup1' } });
+    await waitFor(() =>
+      expect(apiSpy).toHaveBeenCalledWith(expect.stringMatching(/\/purchases\?.*supplierId=sup1.*status=posted.*page=1/))
+    );
   });
 });

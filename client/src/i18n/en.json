@@ -219,6 +219,8 @@
     "confirmSave": "Confirm & Save",
     "clear": "Clear",
     "next": "Next",
+    "previous": "Previous",
+    "pageOf": "Page {{page}} of {{totalPages}}",
     "back": "Back",
     "save": "Save",
     "all": "All",
