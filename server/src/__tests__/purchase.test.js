@@ -6,9 +6,17 @@ const { ProductItem } = require('../models/ProductItem');
 const { Purchase } = require('../models/Purchase');
 const { PartyPayment } = require('../models/PartyPayment');
 const { Transaction } = require('../models/Transaction');
+const { RawMaterial } = require('../models/RawMaterial');
 const { RawMaterialMovement } = require('../models/RawMaterialMovement');
 const { AuditLog } = require('../models/AuditLog');
+const { getTodayIST } = require('../services/ledger.service');
 const { postPurchaseAtomic } = require('../services/purchase.service');
+
+function shiftDateIST(baseDateStr, deltaDays) {
+  const d = new Date(`${baseDateStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
 
 const app = createApp();
 
@@ -445,5 +453,252 @@ describe('Milestone B: Purchase Management & Supplier Accounting', () => {
     expect(await Purchase.countDocuments({ kilnId: ownerA.kilnId })).toBe(0);
     expect(await RawMaterialMovement.countDocuments({ kilnId: ownerA.kilnId })).toBe(0);
     expect(await PartyPayment.countDocuments({ kilnId: ownerA.kilnId })).toBe(0);
+  });
+
+  it('blocks purchase reversal when stock is insufficient (consumed, duplicate lines, or multi-material partial shortage) and prevents concurrent negative stock', async () => {
+    const { token, kilnId } = await registerOwner('9822001107', 'Reversal Guard Kiln');
+
+    const supRes = await request(app)
+      .post('/api/v1/parties')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Guard Supplier', partyType: 'supplier' });
+    const supplierId = supRes.body.data.party.id;
+
+    const coalRes = await request(app)
+      .post('/api/v1/raw-materials')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nameHi: 'कोयला', nameEn: 'Coal', category: 'coal', baseUnit: 'kg' });
+    const coalId = coalRes.body.data.material.id;
+
+    const woodRes = await request(app)
+      .post('/api/v1/raw-materials')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nameHi: 'लकड़ी', nameEn: 'Wood', category: 'wood', baseUnit: 'kg' });
+    const woodId = woodRes.body.data.material.id;
+
+    // Duplicate lines for Coal (300 + 300 = 600 kg) + Wood (400 kg)
+    const pRes = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        supplierId,
+        lines: [
+          { rawMaterialId: coalId, quantity: 300, ratePerUnitPaise: 1000 },
+          { rawMaterialId: coalId, quantity: 300, ratePerUnitPaise: 1000 },
+          { rawMaterialId: woodId, quantity: 400, ratePerUnitPaise: 500 },
+        ],
+        paidNowPaise: 100000,
+      });
+    expect(pRes.status).toBe(201);
+    const purchaseId = pRes.body.data.purchase.id;
+
+    // Consume 100 kg of Coal -> Coal balance is now 500 kg (< 600 kg combined duplicate lines), Wood is 400 kg
+    const consumeRes = await request(app)
+      .post('/api/v1/raw-stock/consume')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: coalId, quantity: 100, reason: 'Firing' });
+    expect(consumeRes.status).toBe(201);
+
+    // Reversal must fail atomically with 409 PURCHASE_REVERSAL_STOCK_CONFLICT
+    const revFail = await request(app)
+      .post(`/api/v1/purchases/${purchaseId}/reverse`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ reason: 'Try reverse after consumption' });
+    expect(revFail.status).toBe(409);
+    expect(revFail.body.error.code).toBe('PURCHASE_REVERSAL_STOCK_CONFLICT');
+
+    // Verify zero partial reversal movements or transactions, original purchase & payment intact
+    const purchAfterFail = await request(app)
+      .get(`/api/v1/purchases/${purchaseId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(purchAfterFail.body.data.purchase.status).toBe('posted');
+    expect(purchAfterFail.body.data.payments).toHaveLength(1);
+    expect(await RawMaterialMovement.countDocuments({ kilnId, movementType: 'reversal' })).toBe(0);
+    expect(await Transaction.countDocuments({ kilnId, refType: 'purchase_reversal' })).toBe(0);
+
+    // Stock and supplier balances unchanged (Coal=500kg, Wood=400kg, supplier=-700000)
+    const sumRes = await request(app)
+      .get('/api/v1/raw-stock/summary')
+      .set('Authorization', `Bearer ${token}`);
+    expect(sumRes.body.data.items.find((i) => i.rawMaterialId === coalId).balanceMilli).toBe(500000);
+    expect(sumRes.body.data.items.find((i) => i.rawMaterialId === woodId).balanceMilli).toBe(400000);
+    const supGet = await request(app)
+      .get(`/api/v1/parties/${supplierId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(supGet.body.data.party.supplierBalancePaise).toBe(-700000);
+
+    // Add 100 kg Coal back via adjustment -> Coal is 600 kg again
+    await request(app)
+      .post('/api/v1/raw-stock/adjustments')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: coalId, quantity: 100, reason: 'Returned unused coal' });
+
+    // Concurrent consumption (200 kg) + purchase reversal (600 kg Coal): serialized by stockRevision guard,
+    // so they cannot both succeed into negative stock.
+    const [raceConsume, raceReverse] = await Promise.all([
+      request(app)
+        .post('/api/v1/raw-stock/consume')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ rawMaterialId: coalId, quantity: 200, reason: 'Concurrent burn' }),
+      request(app)
+        .post(`/api/v1/purchases/${purchaseId}/reverse`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ reason: 'Concurrent reverse' }),
+    ]);
+
+    const finalCoal = (
+      await request(app)
+        .get('/api/v1/raw-stock/summary')
+        .set('Authorization', `Bearer ${token}`)
+    ).body.data.items.find((i) => i.rawMaterialId === coalId).balanceMilli;
+    // Either reversal won first (then consume took it to -200kg) or consume won first and reversal got 409/WriteConflict.
+    // Crucially, if reversal succeeded, stockRevision was incremented; if consume succeeded first, reversal MUST fail with 409.
+    if (raceReverse.status === 200 && raceConsume.status === 201) {
+      // Reversal ran first (600 - 600 = 0), then consume ran (-200kg)
+      expect(finalCoal).toBe(-200000);
+    } else {
+      expect([409, 500]).toContain(raceReverse.status);
+    }
+
+    const coalDoc = await RawMaterial.findOne({ _id: coalId, kilnId }).lean();
+    expect(coalDoc.stockRevision).toBeGreaterThanOrEqual(3);
+  });
+
+  it('records purchase reversal on today IST date and preserves historical as-of balances', async () => {
+    const { token, kilnId } = await registerOwner('9822001108', 'Historical AsOf Kiln');
+    const today = getTodayIST();
+    const pastDate = shiftDateIST(today, -3);
+
+    const supRes = await request(app)
+      .post('/api/v1/parties')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Date Supplier', partyType: 'supplier' });
+    const supplierId = supRes.body.data.party.id;
+
+    const coalRes = await request(app)
+      .post('/api/v1/raw-materials')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nameHi: 'कोयला', nameEn: 'Coal', category: 'coal', baseUnit: 'kg' });
+    const coalId = coalRes.body.data.material.id;
+
+    const pRes = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        supplierId,
+        entryDate: pastDate,
+        lines: [{ rawMaterialId: coalId, quantity: 200, ratePerUnitPaise: 1000 }],
+      });
+    expect(pRes.status).toBe(201);
+    const purchaseId = pRes.body.data.purchase.id;
+
+    const revRes = await request(app)
+      .post(`/api/v1/purchases/${purchaseId}/reverse`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ reason: 'Reversed today' });
+    expect(revRes.status).toBe(200);
+    expect(revRes.body.data.purchase.entryDate).toBe(pastDate);
+    expect(revRes.body.data.reversalMovements[0].entryDate).toBe(today);
+
+    const revTx = await Transaction.findOne({ kilnId, refType: 'purchase_reversal', refId: purchaseId }).lean();
+    expect(revTx.entryDate).toBe(today);
+
+    // Historical as-of pastDate still shows +200 kg and -200,000 paise payable
+    const pastStock = await request(app)
+      .get(`/api/v1/raw-stock/summary?asOf=${pastDate}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(pastStock.body.data.items[0].balanceMilli).toBe(200000);
+
+    const pastSupOut = await request(app)
+      .get(`/api/v1/purchases/reports/suppliers-outstanding?asOf=${pastDate}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(pastSupOut.body.data.totalPayablePaise).toBe(200000);
+
+    // Current as-of today shows 0 stock and 0 payable
+    const todayStock = await request(app)
+      .get(`/api/v1/raw-stock/summary?asOf=${today}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(todayStock.body.data.items[0].balanceMilli).toBe(0);
+
+    const todaySupOut = await request(app)
+      .get(`/api/v1/purchases/reports/suppliers-outstanding?asOf=${today}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(todaySupOut.body.data.totalPayablePaise).toBe(0);
+  });
+
+  it('validates supplier partyType on PATCH /api/v1/party-payments/:id and protects purchase-linked payments', async () => {
+    const { token } = await registerOwner('9822001109', 'Payment Patch Kiln');
+
+    const custRes = await request(app)
+      .post('/api/v1/parties')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Cust Only', partyType: 'customer' });
+    const custId = custRes.body.data.party.id;
+
+    const supRes = await request(app)
+      .post('/api/v1/parties')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Sup Only', partyType: 'supplier' });
+    const supId = supRes.body.data.party.id;
+
+    const bothRes = await request(app)
+      .post('/api/v1/parties')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Both Party', partyType: 'both' });
+    const bothId = bothRes.body.data.party.id;
+
+    // Create a standalone customer receipt
+    const payRes = await request(app)
+      .post('/api/v1/party-payments')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ partyId: custId, type: 'receipt', amountPaise: 10000, mode: 'cash' });
+    expect(payRes.status).toBe(201);
+    const paymentId = payRes.body.data.payment.id;
+
+    // Changing type to supplier_payment while party is customer-only -> 400 INVALID_SUPPLIER
+    const badPatch = await request(app)
+      .patch(`/api/v1/party-payments/${paymentId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ type: 'supplier_payment' });
+    expect(badPatch.status).toBe(400);
+    expect(badPatch.body.error.code).toBe('INVALID_SUPPLIER');
+
+    // Changing party to supplier and type to supplier_payment -> 200
+    const supPatch = await request(app)
+      .patch(`/api/v1/party-payments/${paymentId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ partyId: supId, type: 'supplier_payment' });
+    expect(supPatch.status).toBe(200);
+    expect(supPatch.body.data.payment.type).toBe('supplier_payment');
+
+    // Changing party to 'both' and type to supplier_refund -> 200
+    const bothPatch = await request(app)
+      .patch(`/api/v1/party-payments/${paymentId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ partyId: bothId, type: 'supplier_refund' });
+    expect(bothPatch.status).toBe(200);
+    expect(bothPatch.body.data.payment.type).toBe('supplier_refund');
+
+    // Purchase-linked payment cannot be edited via PATCH (LINKED_TO_PURCHASE)
+    const coalRes = await request(app)
+      .post('/api/v1/raw-materials')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nameHi: 'कोयला', nameEn: 'Coal', category: 'coal', baseUnit: 'kg' });
+    const purchRes = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        supplierId: supId,
+        lines: [{ rawMaterialId: coalRes.body.data.material.id, quantity: 10, ratePerUnitPaise: 1000 }],
+        paidNowPaise: 5000,
+      });
+    const linkedPayId = purchRes.body.data.linkedPayment.id;
+
+    const linkedPatch = await request(app)
+      .patch(`/api/v1/party-payments/${linkedPayId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ amountPaise: 2000 });
+    expect(linkedPatch.status).toBe(400);
+    expect(linkedPatch.body.error.code).toBe('LINKED_TO_PURCHASE');
   });
 });

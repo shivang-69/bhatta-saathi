@@ -179,6 +179,20 @@ router.patch('/:id', validate(updatePartyPaymentSchema), async (req, res, next) 
     }
     const existing = await PartyPayment.findOne({ _id: req.params.id, kilnId: req.kilnId });
     if (!existing) throw new AppError('Party payment not found', 404, 'NOT_FOUND');
+    if (existing.saleId) {
+      throw new AppError(
+        'Payment linked to a sale can only be edited via the sale',
+        400,
+        'LINKED_TO_SALE'
+      );
+    }
+    if (existing.purchaseId) {
+      throw new AppError(
+        'Payment linked to a purchase cannot be edited directly',
+        400,
+        'LINKED_TO_PURCHASE'
+      );
+    }
 
     const nextDate = req.body.entryDate ?? existing.entryDate;
     if (nextDate > getTodayIST()) {
@@ -190,6 +204,12 @@ router.patch('/:id', validate(updatePartyPaymentSchema), async (req, res, next) 
     }
     const party = await Party.findOne({ _id: nextPartyId, kilnId: req.kilnId, isActive: true });
     if (!party) throw new AppError('Active party not found', 400, 'INVALID_PARTY');
+
+    const nextType = req.body.type ?? existing.type;
+    const isSupplierPayment = nextType === 'supplier_payment' || nextType === 'supplier_refund';
+    if (isSupplierPayment && party.partyType !== 'supplier' && party.partyType !== 'both') {
+      throw new AppError('Supplier payment requires a supplier party', 400, 'INVALID_SUPPLIER');
+    }
 
     const { payment, balancePaise } = await updatePartyPaymentAtomic({
       kilnId: req.kilnId,

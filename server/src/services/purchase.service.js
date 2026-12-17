@@ -4,8 +4,12 @@ const { RawMaterialMovement } = require('../models/RawMaterialMovement');
 const { PartyPayment } = require('../models/PartyPayment');
 const { Transaction } = require('../models/Transaction');
 const { recordAudit } = require('./audit.service');
-const { runAtomic } = require('./ledger.service');
+const { getTodayIST, runAtomic } = require('./ledger.service');
 const { computePartyBalance } = require('./partyLedger.service');
+const {
+  acquireMaterialStockGuards,
+  computeRawMaterialBalanceMap,
+} = require('./rawStock.service');
 const { parseDecimalToMilli, convertQuantityMilliToBase } = require('../utils/unitConversion');
 
 function computeLineTotalPaise(originalQuantityMilli, ratePerUnitPaise) {
@@ -98,6 +102,12 @@ async function postPurchaseAtomic({
 
   return runAtomic(async (session) => {
     const createOpts = session ? { session, ordered: true } : {};
+
+    await acquireMaterialStockGuards(
+      kilnId,
+      computedLines.map((l) => l.rawMaterialId),
+      session
+    );
 
     const [purchase] = await Purchase.create(
       [
@@ -267,9 +277,36 @@ async function reversePurchaseAtomic({ kilnId, actorId, purchaseId, reason }) {
 
     const before = purchase.toObject({ depopulate: true });
 
+    const requiredByMaterial = new Map();
+    for (const line of purchase.lines) {
+      const mId = String(line.rawMaterialId);
+      requiredByMaterial.set(mId, (requiredByMaterial.get(mId) || 0) + line.baseQuantityMilli);
+    }
+    const distinctMaterialIds = Array.from(requiredByMaterial.keys());
+
+    await acquireMaterialStockGuards(kilnId, distinctMaterialIds, session);
+    const balanceMap = await computeRawMaterialBalanceMap(
+      kilnId,
+      distinctMaterialIds,
+      null,
+      session
+    );
+
+    for (const [matId, requiredQty] of requiredByMaterial.entries()) {
+      const availableQty = balanceMap.get(matId) || 0;
+      if (availableQty < requiredQty) {
+        throw new AppError(
+          'Insufficient raw material stock to reverse purchase',
+          409,
+          'PURCHASE_REVERSAL_STOCK_CONFLICT'
+        );
+      }
+    }
+
+    const reversalDate = getTodayIST();
     const reversalMovements = purchase.lines.map((line) => ({
       kilnId,
-      entryDate: purchase.entryDate,
+      entryDate: reversalDate,
       rawMaterialId: line.rawMaterialId,
       movementType: 'reversal',
       quantityMilli: -line.baseQuantityMilli,
@@ -302,7 +339,7 @@ async function reversePurchaseAtomic({ kilnId, actorId, purchaseId, reason }) {
       [
         {
           kilnId,
-          entryDate: purchase.entryDate,
+          entryDate: reversalDate,
           accountType: 'party',
           ledgerRole: 'supplier',
           accountId: purchase.supplierId,

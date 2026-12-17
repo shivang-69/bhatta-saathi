@@ -4,6 +4,18 @@ const { RawMaterialMovement } = require('../models/RawMaterialMovement');
 const { runAtomic } = require('./ledger.service');
 const { recordAudit } = require('./audit.service');
 
+async function acquireMaterialStockGuards(kilnId, rawMaterialIds, session = null) {
+  const uniqueSorted = [...new Set(rawMaterialIds.map((id) => String(id)))].sort();
+  const opts = session ? { session } : {};
+  for (const id of uniqueSorted) {
+    await RawMaterial.updateOne(
+      { _id: id, kilnId },
+      { $inc: { stockRevision: 1 } },
+      opts
+    );
+  }
+}
+
 async function computeRawMaterialBalance({ kilnId, rawMaterialId, asOf = null }, session = null) {
   const match = {
     kilnId: new mongoose.Types.ObjectId(kilnId),
@@ -172,6 +184,7 @@ async function recordRawMovementAtomic({
   clientRequestHash,
 }) {
   return runAtomic(async (session) => {
+    await acquireMaterialStockGuards(kilnId, [rawMaterialId], session);
     const createOpts = session ? { session, ordered: true } : {};
     const [movement] = await RawMaterialMovement.create(
       [
@@ -227,6 +240,7 @@ async function reconcileRawMaterialAtomic({
   clientRequestHash,
 }) {
   return runAtomic(async (session) => {
+    await acquireMaterialStockGuards(kilnId, [rawMaterial._id], session);
     const systemBalanceMilli = await computeRawMaterialBalance(
       { kilnId, rawMaterialId: rawMaterial._id },
       session
@@ -293,6 +307,7 @@ async function reconcileRawMaterialAtomic({
 }
 
 module.exports = {
+  acquireMaterialStockGuards,
   computeRawMaterialBalance,
   computeRawMaterialBalanceMap,
   computeRawStockSummary,

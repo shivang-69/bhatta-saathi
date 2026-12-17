@@ -102,6 +102,14 @@ const rawMaterialSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    stockRevision: {
+      type: Number,
+      default: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: 'stockRevision must be an integer',
+      },
+    },
   },
   { timestamps: true }
 );
