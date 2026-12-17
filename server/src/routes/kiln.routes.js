@@ -3,6 +3,7 @@ const { z } = require('zod');
 const AppError = require('../utils/AppError');
 const { Kiln, KILN_TYPES } = require('../models/Kiln');
 const { recordAudit } = require('../services/audit.service');
+const { validateAllFuelInventoryMappings } = require('../services/fuelInventory.service');
 const { authenticate } = require('../middleware/auth');
 const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
@@ -25,6 +26,7 @@ const updateKilnSchema = z.object({
   maxKharabaQuantityPerEntry: z.number().int().positive().optional(),
   maxReportRangeDays: z.number().int().positive().optional(),
   allowJamadarJalayee: z.boolean().optional(),
+  autoDeductJalayeeFuel: z.boolean().optional(),
   maxFuelQuantityMilliPerEntryByUnit: z
     .object({
       kg: z.number().int().positive().optional(),
@@ -65,6 +67,7 @@ router.get('/', async (req, res, next) => {
             maxKharabaQuantityPerEntry: kiln.settings?.maxKharabaQuantityPerEntry ?? 100000,
             maxReportRangeDays: kiln.settings?.maxReportRangeDays ?? 366,
             allowJamadarJalayee: Boolean(kiln.settings?.allowJamadarJalayee),
+            autoDeductJalayeeFuel: Boolean(kiln.settings?.autoDeductJalayeeFuel),
             maxFuelQuantityMilliPerEntryByUnit: {
               kg: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.kg ?? 50000000,
               quintal: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.quintal ?? 500000,
@@ -135,6 +138,13 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
       kiln.settings = kiln.settings || {};
       kiln.settings.allowJamadarJalayee = req.body.allowJamadarJalayee;
     }
+    if (req.body.autoDeductJalayeeFuel !== undefined) {
+      if (req.body.autoDeductJalayeeFuel === true) {
+        await validateAllFuelInventoryMappings(req.kilnId);
+      }
+      kiln.settings = kiln.settings || {};
+      kiln.settings.autoDeductJalayeeFuel = req.body.autoDeductJalayeeFuel;
+    }
     if (req.body.maxFuelQuantityMilliPerEntryByUnit !== undefined) {
       kiln.settings = kiln.settings || {};
       kiln.settings.maxFuelQuantityMilliPerEntryByUnit = {
@@ -179,6 +189,7 @@ router.patch('/', requireRole('owner'), validate(updateKilnSchema), async (req, 
             maxKharabaQuantityPerEntry: kiln.settings?.maxKharabaQuantityPerEntry ?? 100000,
             maxReportRangeDays: kiln.settings?.maxReportRangeDays ?? 366,
             allowJamadarJalayee: Boolean(kiln.settings?.allowJamadarJalayee),
+            autoDeductJalayeeFuel: Boolean(kiln.settings?.autoDeductJalayeeFuel),
             maxFuelQuantityMilliPerEntryByUnit: {
               kg: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.kg ?? 50000000,
               quintal: kiln.settings?.maxFuelQuantityMilliPerEntryByUnit?.quintal ?? 500000,

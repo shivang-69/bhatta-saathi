@@ -79,7 +79,7 @@ describe('Backup Service', () => {
       }
     }
 
-    expect(manifest.schemaVersion).toBe(1);
+    expect(manifest.schemaVersion).toBe(2);
     expect(manifest.consistency).toBe('snapshot');
     expect(manifest.kiln._id).toBe(kilnId);
     expect(manifest.counts.labours).toBe(1);
@@ -94,7 +94,7 @@ describe('Backup Service', () => {
     expect(names).toContain('collections/users.ndjson');
     expect(names).toContain('collections/labours.ndjson');
     expect(names).toContain('collections/audit_logs.ndjson');
-    expect(names.length).toBe(25); // 24 collections + manifest.json
+    expect(names.length).toBe(28); // 27 collections + manifest.json
 
     // Verify SHA-256 for every collection entry
     for (const [entryName, expectedHash] of Object.entries(manifest.sha256)) {

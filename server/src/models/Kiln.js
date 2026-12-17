@@ -110,6 +110,10 @@ const kilnSchema = new mongoose.Schema(
         type: Boolean,
         default: false,
       },
+      autoDeductJalayeeFuel: {
+        type: Boolean,
+        default: false,
+      },
       maxFuelQuantityMilliPerEntryByUnit: {
         kg: { type: Number, default: 50000000, min: 1 },
         quintal: { type: Number, default: 500000, min: 1 },

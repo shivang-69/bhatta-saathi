@@ -17,7 +17,7 @@ const AdmZip = require('adm-zip');
 const { connectDB } = require('../server/src/db/connect');
 const { streamKilnBackupZip, KILN_COLLECTIONS } = require('../server/src/services/backup.service');
 
-const SUPPORTED_SCHEMA_VERSIONS = new Set([1]);
+const SUPPORTED_SCHEMA_VERSIONS = new Set([1, 2]);
 const CREDENTIAL_FIELDS = ['pinHash', 'passwordHash', 'refreshTokens', 'mustChangePin'];
 const KEY_TO_ENTRY_NAME = Object.fromEntries([
   ...KILN_COLLECTIONS.map((c) => [c.key, c.entryName]),

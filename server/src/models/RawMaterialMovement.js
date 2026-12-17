@@ -13,7 +13,13 @@ const RAW_MOVEMENT_TYPES = [
   'reversal',
 ];
 
-const RAW_REF_TYPES = ['purchase_line', 'jalayee_entry', 'purchase_reversal', 'manual'];
+const RAW_REF_TYPES = [
+  'purchase_line',
+  'jalayee_entry',
+  'jalayee_reversal',
+  'purchase_reversal',
+  'manual',
+];
 
 const rawMaterialMovementSchema = new mongoose.Schema(
   {
@@ -73,6 +79,14 @@ const rawMaterialMovementSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       default: null,
     },
+    refRevision: {
+      type: Number,
+      default: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: 'refRevision must be an integer',
+      },
+    },
     reason: {
       type: String,
       trim: true,
@@ -124,7 +138,19 @@ rawMaterialMovementSchema.index(
   {
     unique: true,
     partialFilterExpression: {
-      refType: { $type: 'string' },
+      refType: { $in: ['purchase_line', 'purchase_reversal'] },
+      refId: { $type: 'objectId' },
+      isDeleted: false,
+    },
+  }
+);
+
+rawMaterialMovementSchema.index(
+  { kilnId: 1, refType: 1, refId: 1, refRevision: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      refType: { $in: ['jalayee_entry', 'jalayee_reversal'] },
       refId: { $type: 'objectId' },
       isDeleted: false,
     },

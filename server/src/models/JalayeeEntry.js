@@ -65,6 +65,23 @@ const jalayeeEntrySchema = new mongoose.Schema(
       maxlength: 300,
       default: '',
     },
+    stockManaged: {
+      type: Boolean,
+      default: false,
+    },
+    rawMaterialId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'RawMaterial',
+      default: null,
+    },
+    stockRevision: {
+      type: Number,
+      default: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: 'stockRevision must be an integer',
+      },
+    },
     clientRequestId: {
       type: String,
       trim: true,

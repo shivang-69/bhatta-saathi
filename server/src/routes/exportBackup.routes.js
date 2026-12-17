@@ -31,6 +31,11 @@ const { Party } = require('../models/Party');
 const { Sale } = require('../models/Sale');
 const { PartyPayment } = require('../models/PartyPayment');
 const { Transaction } = require('../models/Transaction');
+const { RawMaterial } = require('../models/RawMaterial');
+const { RawMaterialMovement } = require('../models/RawMaterialMovement');
+const { Purchase } = require('../models/Purchase');
+const { computePartyRoleBalancesMap } = require('../services/partyLedger.service');
+const { computeRawMaterialBalanceMap } = require('../services/rawStock.service');
 
 const router = express.Router();
 
@@ -51,6 +56,9 @@ const DATASETS = [
   'parties-outstanding',
   'jalayee',
   'mitti',
+  'raw-materials',
+  'raw-stock-ledger',
+  'purchases',
 ];
 
 const MAX_DATE_RANGE_DAYS = 366;
@@ -379,7 +387,7 @@ router.get('/exports/csv', requireRole('owner', 'accountant'), exportRateLimiter
 
       setCsvHeaders();
       res.write('\uFEFF');
-      res.write(formatCsvRow(['EntryDate', 'AccountType', 'RefType', 'DebitRupees', 'CreditRupees', 'Mode', 'Narration']));
+      res.write(formatCsvRow(['EntryDate', 'AccountType', 'LedgerRole', 'RefType', 'DebitRupees', 'CreditRupees', 'Mode', 'Narration']));
 
       const cursor = Transaction.find(filter)
         .sort({ entryDate: -1, createdAt: -1 })
@@ -388,9 +396,11 @@ router.get('/exports/csv', requireRole('owner', 'accountant'), exportRateLimiter
       const streamed = await streamCursorRows(res, cursor, (t) => {
         totalDebit += BigInt(t.debitPaise || 0);
         totalCredit += BigInt(t.creditPaise || 0);
+        const roleCol = t.ledgerRole || (t.accountType === 'party' ? 'customer' : '');
         return [
           t.entryDate,
           t.accountType,
+          roleCol,
           t.refType,
           paiseToRupeesString(t.debitPaise || 0),
           paiseToRupeesString(t.creditPaise || 0),
@@ -400,7 +410,7 @@ router.get('/exports/csv', requireRole('owner', 'accountant'), exportRateLimiter
       });
       rowCount = streamed.rowCount;
       if (!streamed.aborted) {
-        res.write(formatCsvRow(['TOTAL', '', '', paiseToRupeesString(totalDebit), paiseToRupeesString(totalCredit), '', '']));
+        res.write(formatCsvRow(['TOTAL', '', '', '', paiseToRupeesString(totalDebit), paiseToRupeesString(totalCredit), '', '']));
       }
     } else if (dataset === 'stock-ledger') {
       const filter = { kilnId, ...dateFilter };
@@ -463,39 +473,87 @@ router.get('/exports/csv', requireRole('owner', 'accountant'), exportRateLimiter
       }
       res.write(formatCsvRow(['TOTAL', '', '', String(totalQty)]));
     } else if (dataset === 'parties-outstanding') {
-      assertRowCap(await Party.countDocuments({ kilnId }));
-      const txAgg = await Transaction.aggregate([
-        { $match: { kilnId, accountType: 'party', isDeleted: false } },
-        { $group: { _id: '$accountId', debit: { $sum: '$debitPaise' }, credit: { $sum: '$creditPaise' } } },
-      ]);
-      const txMap = new Map(txAgg.map((t) => [String(t._id), t]));
-      let totalOpening = 0n;
-      let totalBalance = 0n;
+      const parties = await Party.find({ kilnId }).sort({ name: 1 }).lean();
+      assertRowCap(parties.length);
+      const roleBalances = await computePartyRoleBalancesMap(kilnId, parties);
+
+      let totalCustOpening = 0n;
+      let totalCustReceivable = 0n;
+      let totalCustAdvance = 0n;
+      let totalSupOpening = 0n;
+      let totalSupPayable = 0n;
+      let totalSupAdvance = 0n;
 
       setCsvHeaders();
       res.write('\uFEFF');
-      res.write(formatCsvRow(['Name', 'Mobile', 'Village', 'Type', 'OpeningBalanceRupees', 'BalanceRupees']));
+      res.write(
+        formatCsvRow([
+          'Name',
+          'Mobile',
+          'Village',
+          'Type',
+          'CustomerOpeningRupees',
+          'CustomerReceivableRupees',
+          'CustomerAdvanceRupees',
+          'SupplierOpeningRupees',
+          'SupplierPayableRupees',
+          'SupplierAdvanceRupees',
+        ])
+      );
 
-      const cursor = Party.find({ kilnId }).sort({ name: 1 }).lean().cursor({ batchSize: 500 });
-      const streamed = await streamCursorRows(res, cursor, (p) => {
-        const agg = txMap.get(String(p._id)) || { debit: 0, credit: 0 };
-        const opening = BigInt(p.openingBalancePaise || 0);
-        const bal = opening + BigInt(agg.debit) - BigInt(agg.credit);
-        totalOpening += opening;
-        totalBalance += bal;
-        return [
-          p.name,
-          p.mobile || '',
-          p.village || '',
-          p.partyType,
-          paiseToRupeesString(opening),
-          paiseToRupeesString(bal),
-        ];
-      });
-      rowCount = streamed.rowCount;
-      if (!streamed.aborted) {
-        res.write(formatCsvRow(['TOTAL', '', '', '', paiseToRupeesString(totalOpening), paiseToRupeesString(totalBalance)]));
+      for (const p of parties) {
+        const { customerBalancePaise, supplierBalancePaise } = roleBalances.get(String(p._id)) || {
+          customerBalancePaise: 0,
+          supplierBalancePaise: 0,
+        };
+        const isCust = p.partyType === 'customer' || p.partyType === 'both';
+        const isSup = p.partyType === 'supplier' || p.partyType === 'both';
+
+        const custOpening = isCust ? BigInt(p.openingBalancePaise || 0) : 0n;
+        const custRec = isCust && customerBalancePaise > 0 ? BigInt(customerBalancePaise) : 0n;
+        const custAdv = isCust && customerBalancePaise < 0 ? BigInt(Math.abs(customerBalancePaise)) : 0n;
+
+        const supOpening = isSup ? BigInt(p.supplierOpeningBalancePaise || 0) : 0n;
+        const supPay = isSup && supplierBalancePaise < 0 ? BigInt(Math.abs(supplierBalancePaise)) : 0n;
+        const supAdv = isSup && supplierBalancePaise > 0 ? BigInt(supplierBalancePaise) : 0n;
+
+        totalCustOpening += custOpening;
+        totalCustReceivable += custRec;
+        totalCustAdvance += custAdv;
+        totalSupOpening += supOpening;
+        totalSupPayable += supPay;
+        totalSupAdvance += supAdv;
+
+        res.write(
+          formatCsvRow([
+            p.name,
+            p.mobile || '',
+            p.village || '',
+            p.partyType,
+            paiseToRupeesString(custOpening),
+            paiseToRupeesString(custRec),
+            paiseToRupeesString(custAdv),
+            paiseToRupeesString(supOpening),
+            paiseToRupeesString(supPay),
+            paiseToRupeesString(supAdv),
+          ])
+        );
+        rowCount += 1;
       }
+      res.write(
+        formatCsvRow([
+          'TOTAL',
+          '',
+          '',
+          '',
+          paiseToRupeesString(totalCustOpening),
+          paiseToRupeesString(totalCustReceivable),
+          paiseToRupeesString(totalCustAdvance),
+          paiseToRupeesString(totalSupOpening),
+          paiseToRupeesString(totalSupPayable),
+          paiseToRupeesString(totalSupAdvance),
+        ])
+      );
     } else if (dataset === 'jalayee') {
       const filter = { kilnId, ...dateFilter };
       assertRowCap(await JalayeeEntry.countDocuments(filter));
@@ -562,6 +620,184 @@ router.get('/exports/csv', requireRole('owner', 'accountant'), exportRateLimiter
       if (!streamed.aborted) {
         res.write(formatCsvRow(['TOTAL', '', '', String(totalMilli), '', paiseToRupeesString(totalCostPaise), '']));
       }
+    } else if (dataset === 'raw-materials') {
+      const materials = await RawMaterial.find({ kilnId }).sort({ category: 1, nameEn: 1 }).lean();
+      assertRowCap(materials.length);
+      const balanceMap = await computeRawMaterialBalanceMap(
+        kilnId,
+        materials.map((m) => m._id)
+      );
+      let totalBalanceMilli = 0n;
+
+      setCsvHeaders();
+      res.write('\uFEFF');
+      res.write(
+        formatCsvRow([
+          'NameHi',
+          'NameEn',
+          'Category',
+          'BaseUnit',
+          'ReorderLevelMilli',
+          'CurrentBalanceMilli',
+          'IsLowStock',
+          'IsActive',
+        ])
+      );
+
+      for (const m of materials) {
+        const bal = balanceMap.get(String(m._id)) || 0;
+        totalBalanceMilli += BigInt(bal);
+        const isLow =
+          m.reorderLevelMilli !== null &&
+          m.reorderLevelMilli !== undefined &&
+          bal <= m.reorderLevelMilli;
+        res.write(
+          formatCsvRow([
+            m.nameHi,
+            m.nameEn,
+            m.category,
+            m.baseUnit,
+            m.reorderLevelMilli ?? '',
+            bal,
+            isLow ? 'true' : 'false',
+            m.isActive ? 'true' : 'false',
+          ])
+        );
+        rowCount += 1;
+      }
+      res.write(formatCsvRow(['TOTAL', '', '', '', '', String(totalBalanceMilli), '', '']));
+    } else if (dataset === 'raw-stock-ledger') {
+      const filter = { kilnId, ...dateFilter };
+      assertRowCap(await RawMaterialMovement.countDocuments(filter));
+      let totalSignedMilli = 0n;
+
+      setCsvHeaders();
+      res.write('\uFEFF');
+      res.write(
+        formatCsvRow([
+          'EntryDate',
+          'Material',
+          'MovementType',
+          'SignedQuantityMilli',
+          'BaseUnit',
+          'OriginalQuantityMilli',
+          'OriginalUnit',
+          'Gher',
+          'RefType',
+          'Reason',
+        ])
+      );
+
+      const cursor = RawMaterialMovement.find(filter)
+        .populate({ path: 'rawMaterialId', select: 'nameEn baseUnit', match: { kilnId } })
+        .populate({ path: 'gherId', select: 'name', match: { kilnId } })
+        .sort({ entryDate: -1, createdAt: -1 })
+        .lean()
+        .cursor({ batchSize: 500 });
+      const streamed = await streamCursorRows(res, cursor, (mv) => {
+        totalSignedMilli += BigInt(mv.quantityMilli || 0);
+        return [
+          mv.entryDate,
+          mv.rawMaterialId?.nameEn || '',
+          mv.movementType,
+          mv.quantityMilli,
+          mv.rawMaterialId?.baseUnit || '',
+          mv.originalQuantityMilli,
+          mv.originalUnit,
+          mv.gherId?.name || '',
+          mv.refType || '',
+          mv.reason || '',
+        ];
+      });
+      rowCount = streamed.rowCount;
+      if (!streamed.aborted) {
+        res.write(formatCsvRow(['TOTAL', '', '', String(totalSignedMilli), '', '', '', '', '', '']));
+      }
+    } else if (dataset === 'purchases') {
+      const filter = { kilnId, ...dateFilter };
+      const purchases = await Purchase.find(filter)
+        .populate({ path: 'supplierId', select: 'name', match: { kilnId } })
+        .populate({ path: 'lines.rawMaterialId', select: 'nameEn', match: { kilnId } })
+        .sort({ entryDate: -1, createdAt: -1 })
+        .lean();
+      const totalLineRows = purchases.reduce((sum, p) => sum + (p.lines?.length || 1), 0);
+      assertRowCap(totalLineRows);
+
+      let totalLinePaise = 0n;
+      let totalOtherPaise = 0n;
+      let totalPaidPaise = 0n;
+      let totalPurchasePaise = 0n;
+
+      setCsvHeaders();
+      res.write('\uFEFF');
+      res.write(
+        formatCsvRow([
+          'EntryDate',
+          'BillNumber',
+          'Supplier',
+          'Status',
+          'RawMaterial',
+          'OriginalQuantityMilli',
+          'OriginalUnit',
+          'BaseQuantityMilli',
+          'BaseUnit',
+          'RatePerUnitRupees',
+          'LineTotalRupees',
+          'OtherChargesRupees',
+          'PaidNowRupees',
+          'PurchaseTotalRupees',
+        ])
+      );
+
+      for (const p of purchases) {
+        const lines = p.lines || [];
+        lines.forEach((l, idx) => {
+          const isFirst = idx === 0;
+          totalLinePaise += BigInt(l.lineTotalPaise || 0);
+          if (isFirst) {
+            totalOtherPaise += BigInt(p.otherChargesPaise || 0);
+            totalPaidPaise += BigInt(p.paidNowPaise || 0);
+            totalPurchasePaise += BigInt(p.totalPaise || 0);
+          }
+          res.write(
+            formatCsvRow([
+              p.entryDate,
+              p.billNumber || '',
+              p.supplierId?.name || '',
+              p.status,
+              l.rawMaterialId?.nameEn || '',
+              l.originalQuantityMilli,
+              l.originalUnit,
+              l.baseQuantityMilli,
+              l.baseUnit,
+              paiseToRupeesString(l.ratePerUnitPaise || 0),
+              paiseToRupeesString(l.lineTotalPaise || 0),
+              isFirst ? paiseToRupeesString(p.otherChargesPaise || 0) : '',
+              isFirst ? paiseToRupeesString(p.paidNowPaise || 0) : '',
+              isFirst ? paiseToRupeesString(p.totalPaise || 0) : '',
+            ])
+          );
+          rowCount += 1;
+        });
+      }
+      res.write(
+        formatCsvRow([
+          'TOTAL',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          paiseToRupeesString(totalLinePaise),
+          paiseToRupeesString(totalOtherPaise),
+          paiseToRupeesString(totalPaidPaise),
+          paiseToRupeesString(totalPurchasePaise),
+        ])
+      );
     }
 
     await recordAudit({
@@ -599,6 +835,9 @@ router.get('/backup/summary', requireRole('owner'), async (req, res, next) => {
       parties,
       sales,
       transactions,
+      rawMaterials,
+      rawMaterialMovements,
+      purchases,
       lastBackupAudit,
     ] = await Promise.all([
       Kiln.findById(kilnId).select('name kilnType location settings createdAt').lean(),
@@ -613,6 +852,9 @@ router.get('/backup/summary', requireRole('owner'), async (req, res, next) => {
       Party.countDocuments({ kilnId }),
       Sale.countDocuments({ kilnId }),
       Transaction.countDocuments({ kilnId }),
+      RawMaterial.countDocuments({ kilnId }),
+      RawMaterialMovement.countDocuments({ kilnId }),
+      Purchase.countDocuments({ kilnId }),
       AuditLog.findOne({ kilnId, entity: 'Backup', action: 'export' })
         .sort({ createdAt: -1 })
         .lean(),
@@ -642,6 +884,9 @@ router.get('/backup/summary', requireRole('owner'), async (req, res, next) => {
           parties,
           sales,
           transactions,
+          rawMaterials,
+          rawMaterialMovements,
+          purchases,
         },
       },
     });

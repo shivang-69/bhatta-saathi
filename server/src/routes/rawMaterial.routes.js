@@ -1,9 +1,11 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const AppError = require('../utils/AppError');
+const { Kiln } = require('../models/Kiln');
 const { RawMaterial } = require('../models/RawMaterial');
 const { RawMaterialMovement } = require('../models/RawMaterialMovement');
 const { FuelType } = require('../models/FuelType');
+const { validateAllFuelInventoryMappings } = require('../services/fuelInventory.service');
 const { isWeightUnit, parseDecimalToMilli } = require('../utils/unitConversion');
 const { authenticate } = require('../middleware/auth');
 const { scopeToKiln } = require('../middleware/tenantScope');
@@ -190,6 +192,13 @@ router.patch('/:id', requireRole('owner', 'accountant'), validate(updateRawMater
           ? null
           : parseDecimalToMilli(updates.reorderLevel, { allowNegative: false, allowZero: true });
       delete updates.reorderLevel;
+    }
+
+    const kiln = await Kiln.findById(req.kilnId).select('settings.autoDeductJalayeeFuel').lean();
+    if (kiln?.settings?.autoDeductJalayeeFuel) {
+      await validateAllFuelInventoryMappings(req.kilnId, {
+        overrideMaterial: { ...existing.toObject(), ...updates },
+      });
     }
 
     const updated = await runAtomic((session) =>

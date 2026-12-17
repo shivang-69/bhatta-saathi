@@ -28,6 +28,9 @@ const { StockMovement } = require('../models/StockMovement');
 const { Party } = require('../models/Party');
 const { Sale } = require('../models/Sale');
 const { PartyPayment } = require('../models/PartyPayment');
+const { RawMaterial } = require('../models/RawMaterial');
+const { RawMaterialMovement } = require('../models/RawMaterialMovement');
+const { Purchase } = require('../models/Purchase');
 const { AuditLog } = require('../models/AuditLog');
 
 const SENSITIVE_META_KEYS = new Set([
@@ -90,6 +93,9 @@ const KILN_COLLECTIONS = [
   { key: 'parties', entryName: 'collections/parties.ndjson', model: Party, buildFilter: (kilnId) => ({ kilnId }) },
   { key: 'sales', entryName: 'collections/sales.ndjson', model: Sale, buildFilter: (kilnId) => ({ kilnId }) },
   { key: 'partyPayments', entryName: 'collections/party_payments.ndjson', model: PartyPayment, buildFilter: (kilnId) => ({ kilnId }) },
+  { key: 'rawMaterials', entryName: 'collections/raw_materials.ndjson', model: RawMaterial, buildFilter: (kilnId) => ({ kilnId }) },
+  { key: 'rawMaterialMovements', entryName: 'collections/raw_material_movements.ndjson', model: RawMaterialMovement, buildFilter: (kilnId) => ({ kilnId }) },
+  { key: 'purchases', entryName: 'collections/purchases.ndjson', model: Purchase, buildFilter: (kilnId) => ({ kilnId }) },
   {
     key: 'auditLogs',
     entryName: 'collections/audit_logs.ndjson',
@@ -347,7 +353,7 @@ async function streamKilnBackupZip({
     }
 
     const manifest = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       appVersion,
       kiln: {
         _id: String(kiln._id),

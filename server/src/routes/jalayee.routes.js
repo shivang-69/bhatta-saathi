@@ -6,12 +6,18 @@ const { Gher } = require('../models/Gher');
 const { Labour } = require('../models/Labour');
 const { FuelType } = require('../models/FuelType');
 const { JalayeeEntry } = require('../models/JalayeeEntry');
+const { RawMaterialMovement } = require('../models/RawMaterialMovement');
 const { authenticate } = require('../middleware/auth');
 const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
 const { validate } = require('../middleware/validate');
 const { createWithAudit, updateWithAudit, softDeleteWithAudit } = require('../services/audit.service');
 const { getTodayIST, runAtomic, validateEntryDateForRole } = require('../services/ledger.service');
+const {
+  acquireMaterialStockGuards,
+  computeRawMaterialBalance,
+} = require('../services/rawStock.service');
+const { resolveFuelMaterialAndConvert } = require('../services/fuelInventory.service');
 const { hashRequestPayload } = require('../utils/idempotency');
 const { parseQuantityToMilli } = require('../validators/kachiMitti.validator');
 const { createJalayeeSchema, updateJalayeeSchema } = require('../validators/jalayee.validator');
@@ -250,8 +256,34 @@ router.post('/', validate(createJalayeeSchema), async (req, res, next) => {
       warnings.push({ code: 'GHER_ALREADY_COMPLETED_TODAY', gherId: String(gher._id) });
     }
 
-    const entry = await runAtomic((session) =>
-      createWithAudit(
+    const autoDeduct = Boolean(kilnSettings.autoDeductJalayeeFuel);
+    let fuelMapping = null;
+    if (autoDeduct) {
+      fuelMapping = await resolveFuelMaterialAndConvert({
+        kilnId: req.kilnId,
+        fuelTypeId: fuelType._id,
+        fuelQuantityMilli,
+        fuelUnit,
+      });
+    }
+
+    const entry = await runAtomic(async (session) => {
+      if (autoDeduct && fuelMapping) {
+        await acquireMaterialStockGuards(req.kilnId, [fuelMapping.material._id], session);
+        const available = await computeRawMaterialBalance(
+          { kilnId: req.kilnId, rawMaterialId: fuelMapping.material._id },
+          session
+        );
+        if (available < fuelMapping.baseQuantityMilli) {
+          throw new AppError(
+            'Insufficient raw material stock for fuel consumption',
+            409,
+            'INSUFFICIENT_RAW_STOCK'
+          );
+        }
+      }
+
+      const created = await createWithAudit(
         JalayeeEntry,
         {
           entryDate,
@@ -263,14 +295,41 @@ router.post('/', validate(createJalayeeSchema), async (req, res, next) => {
           fuelCostPaise: req.role === 'munshi' ? null : fuelCostPaise ?? null,
           stage,
           note: note || '',
+          stockManaged: autoDeduct,
+          rawMaterialId: autoDeduct && fuelMapping ? fuelMapping.material._id : null,
+          stockRevision: 0,
           clientRequestId,
           clientRequestHash: requestHash,
           createdBy: req.user._id,
         },
         { kilnId: req.kilnId, actorId: req.user._id, entity: 'JalayeeEntry' },
         session
-      )
-    );
+      );
+
+      if (autoDeduct && fuelMapping) {
+        await createWithAudit(
+          RawMaterialMovement,
+          {
+            entryDate,
+            rawMaterialId: fuelMapping.material._id,
+            movementType: 'fuel_consumption',
+            quantityMilli: -fuelMapping.baseQuantityMilli,
+            originalQuantityMilli: -fuelQuantityMilli,
+            originalUnit: fuelUnit,
+            gherId: gher._id,
+            refType: 'jalayee_entry',
+            refId: created._id,
+            refRevision: 0,
+            reason: `Jalayee (${stage})`,
+            createdBy: req.user._id,
+          },
+          { kilnId: req.kilnId, actorId: req.user._id, entity: 'RawMaterialMovement' },
+          session
+        );
+      }
+
+      return created;
+    });
 
     return res.status(201).json({
       success: true,
@@ -339,15 +398,97 @@ router.patch(
         );
       }
 
-      const updated = await runAtomic((session) =>
-        updateWithAudit(
+      let newFuelMapping = null;
+      if (existing.stockManaged) {
+        newFuelMapping = await resolveFuelMaterialAndConvert({
+          kilnId: req.kilnId,
+          fuelTypeId: updates.fuelTypeId || existing.fuelTypeId,
+          fuelQuantityMilli: nextQtyMilli,
+          fuelUnit: nextUnit,
+        });
+      }
+
+      const updated = await runAtomic(async (session) => {
+        if (existing.stockManaged && newFuelMapping) {
+          const currentRevision = existing.stockRevision || 0;
+          const nextRevision = currentRevision + 1;
+          const lastMovement = await RawMaterialMovement.findOne({
+            kilnId: req.kilnId,
+            refType: 'jalayee_entry',
+            refId: existing._id,
+            refRevision: currentRevision,
+          }).session(session || null);
+
+          const guardIds = [newFuelMapping.material._id];
+          if (lastMovement) guardIds.push(lastMovement.rawMaterialId);
+          await acquireMaterialStockGuards(req.kilnId, guardIds, session);
+
+          if (lastMovement) {
+            await createWithAudit(
+              RawMaterialMovement,
+              {
+                entryDate: updates.entryDate || existing.entryDate,
+                rawMaterialId: lastMovement.rawMaterialId,
+                movementType: 'reversal',
+                quantityMilli: Math.abs(lastMovement.quantityMilli),
+                originalQuantityMilli: Math.abs(lastMovement.originalQuantityMilli),
+                originalUnit: lastMovement.originalUnit,
+                gherId: existing.gherId,
+                refType: 'jalayee_reversal',
+                refId: existing._id,
+                refRevision: nextRevision,
+                reason: 'Jalayee entry updated',
+                createdBy: req.user._id,
+              },
+              { kilnId: req.kilnId, actorId: req.user._id, entity: 'RawMaterialMovement' },
+              session
+            );
+          }
+
+          const available = await computeRawMaterialBalance(
+            { kilnId: req.kilnId, rawMaterialId: newFuelMapping.material._id },
+            session
+          );
+          if (available < newFuelMapping.baseQuantityMilli) {
+            throw new AppError(
+              'Insufficient raw material stock for updated fuel consumption',
+              409,
+              'INSUFFICIENT_RAW_STOCK'
+            );
+          }
+
+          await createWithAudit(
+            RawMaterialMovement,
+            {
+              entryDate: updates.entryDate || existing.entryDate,
+              rawMaterialId: newFuelMapping.material._id,
+              movementType: 'fuel_consumption',
+              quantityMilli: -newFuelMapping.baseQuantityMilli,
+              originalQuantityMilli: -nextQtyMilli,
+              originalUnit: nextUnit,
+              gherId: updates.gherId || existing.gherId,
+              refType: 'jalayee_entry',
+              refId: existing._id,
+              refRevision: nextRevision,
+              reason: 'Jalayee entry updated',
+              createdBy: req.user._id,
+            },
+            { kilnId: req.kilnId, actorId: req.user._id, entity: 'RawMaterialMovement' },
+            session
+          );
+
+          updates.rawMaterialId = newFuelMapping.material._id;
+          updates.stockRevision = nextRevision;
+        }
+
+        return updateWithAudit(
           JalayeeEntry,
           { _id: req.params.id },
           updates,
           { kilnId: req.kilnId, actorId: req.user._id, entity: 'JalayeeEntry' },
           session
-        )
-      );
+        );
+      });
 
       return res.json({
         success: true,
@@ -364,14 +505,51 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       throw new AppError('Invalid jalayee ID', 400, 'INVALID_ID');
     }
-    const deleted = await runAtomic((session) =>
-      softDeleteWithAudit(
+    const existing = await JalayeeEntry.findOne({ _id: req.params.id, kilnId: req.kilnId });
+    if (!existing) throw new AppError('Jalayee entry not found', 404, 'NOT_FOUND');
+
+    const deleted = await runAtomic(async (session) => {
+      if (existing.stockManaged) {
+        const currentRevision = existing.stockRevision || 0;
+        const nextRevision = currentRevision + 1;
+        const lastMovement = await RawMaterialMovement.findOne({
+          kilnId: req.kilnId,
+          refType: 'jalayee_entry',
+          refId: existing._id,
+          refRevision: currentRevision,
+        }).session(session || null);
+
+        if (lastMovement) {
+          await acquireMaterialStockGuards(req.kilnId, [lastMovement.rawMaterialId], session);
+          await createWithAudit(
+            RawMaterialMovement,
+            {
+              entryDate: existing.entryDate,
+              rawMaterialId: lastMovement.rawMaterialId,
+              movementType: 'reversal',
+              quantityMilli: Math.abs(lastMovement.quantityMilli),
+              originalQuantityMilli: Math.abs(lastMovement.originalQuantityMilli),
+              originalUnit: lastMovement.originalUnit,
+              gherId: existing.gherId,
+              refType: 'jalayee_reversal',
+              refId: existing._id,
+              refRevision: nextRevision,
+              reason: 'Jalayee entry deleted',
+              createdBy: req.user._id,
+            },
+            { kilnId: req.kilnId, actorId: req.user._id, entity: 'RawMaterialMovement' },
+            session
+          );
+        }
+      }
+
+      return softDeleteWithAudit(
         JalayeeEntry,
         { _id: req.params.id },
         { kilnId: req.kilnId, actorId: req.user._id, entity: 'JalayeeEntry' },
         session
-      )
-    );
+      );
+    });
     if (!deleted) throw new AppError('Jalayee entry not found', 404, 'NOT_FOUND');
     return res.json({ success: true, data: { deleted: true } });
   } catch (err) {
