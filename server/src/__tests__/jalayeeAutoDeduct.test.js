@@ -8,6 +8,13 @@ const { Gher } = require('../models/Gher');
 const { JalayeeEntry } = require('../models/JalayeeEntry');
 const { Transaction } = require('../models/Transaction');
 const { RawMaterialMovement } = require('../models/RawMaterialMovement');
+const { getTodayIST } = require('../services/ledger.service');
+
+function shiftDateIST(baseDateStr, deltaDays) {
+  const d = new Date(`${baseDateStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
 
 const app = createApp();
 
@@ -409,5 +416,176 @@ describe('Milestone C: Jalayee Auto-Deduction, Exports & ZIP Backup', () => {
       const sha = crypto.createHash('sha256').update(buf).digest('hex');
       expect(manifest.sha256[entryName]).toBe(sha);
     }
+  });
+
+  it('blocks /fuel-types/seed while autoDeductJalayeeFuel is ON, preserves historical as-of balances on edit/delete, and fails closed if source movement is missing or raced', async () => {
+    const { token, kilnId } = await registerOwner('9833001105', 'Jalayee Hardening Kiln');
+    const today = getTodayIST();
+    const pastDate = shiftDateIST(today, -2);
+
+    // Seed works normally while OFF
+    const seedOff = await request(app)
+      .post('/api/v1/fuel-types/seed')
+      .set('Authorization', `Bearer ${token}`);
+    expect(seedOff.status).toBe(200);
+
+    const gherId = (
+      await request(app)
+        .post('/api/v1/ghers')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'Gher H' })
+    ).body.data.gher.id;
+
+    const fuels = await FuelType.find({ kilnId, isActive: true }).lean();
+    const coalFuel = fuels.find((f) => f.nameEn === 'Coal');
+    const woodFuel = fuels.find((f) => f.nameEn === 'Wood');
+    const otherFuel = fuels.find((f) => f.nameEn === 'Other Fuel');
+
+    const coalMat = (
+      await request(app)
+        .post('/api/v1/raw-materials')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ nameHi: 'कोयला', nameEn: 'Coal Stock', category: 'coal', baseUnit: 'kg', fuelTypeId: coalFuel._id })
+    ).body.data.material;
+    await request(app)
+      .post('/api/v1/raw-materials')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nameHi: 'लकड़ी', nameEn: 'Wood Stock', category: 'wood', baseUnit: 'kg', fuelTypeId: woodFuel._id });
+    await request(app)
+      .post('/api/v1/raw-materials')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nameHi: 'अन्य', nameEn: 'Other Stock', category: 'other', baseUnit: 'kg', fuelTypeId: otherFuel._id });
+
+    await request(app)
+      .patch('/api/v1/kiln')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ autoDeductJalayeeFuel: true });
+
+    // Seed blocked while autoDeductJalayeeFuel is ON
+    const seedOn = await request(app)
+      .post('/api/v1/fuel-types/seed')
+      .set('Authorization', `Bearer ${token}`);
+    expect(seedOn.status).toBe(400);
+    expect(seedOn.body.error.code).toBe('FUEL_INVENTORY_MAPPING_INCOMPLETE');
+
+    // Opening 5000 kg on pastDate
+    await request(app)
+      .post('/api/v1/raw-stock/opening')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: coalMat.id, entryDate: pastDate, quantity: 5000, unit: 'kg', reason: 'Opening' });
+
+    // Create stock-managed JalayeeEntry on pastDate (2000 kg)
+    const jRes = await request(app)
+      .post('/api/v1/jalayee')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        entryDate: pastDate,
+        gherId,
+        fuelTypeId: coalFuel._id,
+        fuelQuantity: 2000,
+        fuelUnit: 'kg',
+        stage: 'ongoing',
+      });
+    expect(jRes.status).toBe(201);
+    const jId = jRes.body.data.entry.id;
+
+    // Edit today to 1500 kg -> correction movements dated today IST, so pastDate asOf remains 3000 kg and today is 3500 kg
+    const editRes = await request(app)
+      .patch(`/api/v1/jalayee/${jId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ fuelQuantity: 1500 });
+    expect(editRes.status).toBe(200);
+
+    const revMov = await RawMaterialMovement.findOne({
+      kilnId,
+      refType: 'jalayee_reversal',
+      refId: jId,
+      refRevision: 1,
+    }).lean();
+    const newMov = await RawMaterialMovement.findOne({
+      kilnId,
+      refType: 'jalayee_entry',
+      refId: jId,
+      refRevision: 1,
+    }).lean();
+    expect(revMov.entryDate).toBe(today);
+    expect(newMov.entryDate).toBe(today);
+
+    const pastSum = await request(app)
+      .get(`/api/v1/raw-stock/summary?asOf=${pastDate}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(pastSum.body.data.items[0].balanceMilli).toBe(3000000);
+
+    const todaySum = await request(app)
+      .get(`/api/v1/raw-stock/summary?asOf=${today}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(todaySum.body.data.items[0].balanceMilli).toBe(3500000);
+
+    // Concurrent PATCH + DELETE on the same entry: at most one succeeds cleanly without duplicate corrections
+    const [racePatch, raceDelete] = await Promise.all([
+      request(app)
+        .patch(`/api/v1/jalayee/${jId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ fuelQuantity: 1000 }),
+      request(app)
+        .delete(`/api/v1/jalayee/${jId}`)
+        .set('Authorization', `Bearer ${token}`),
+    ]);
+    // After delete wins (either directly or after patch), entry is deleted and stock returns to 5000 kg (never double-reversed)
+    if (raceDelete.status === 200) {
+      const afterRaceSum = await request(app)
+        .get('/api/v1/raw-stock/summary')
+        .set('Authorization', `Bearer ${token}`);
+      expect(afterRaceSum.body.data.items[0].balanceMilli).toBe(5000000);
+    } else {
+      // If patch won and delete got 409 CONCURRENT_MODIFICATION, delete now succeeds cleanly
+      expect([409, 500]).toContain(raceDelete.status);
+      const delNow = await request(app)
+        .delete(`/api/v1/jalayee/${jId}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(delNow.status).toBe(200);
+      const afterCleanDel = await request(app)
+        .get('/api/v1/raw-stock/summary')
+        .set('Authorization', `Bearer ${token}`);
+      expect(afterCleanDel.body.data.items[0].balanceMilli).toBe(5000000);
+    }
+
+    // Fail closed when expected source movement is missing
+    const j2Res = await request(app)
+      .post('/api/v1/jalayee')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        gherId,
+        fuelTypeId: coalFuel._id,
+        fuelQuantity: 500,
+        fuelUnit: 'kg',
+        stage: 'ongoing',
+      });
+    const j2Id = j2Res.body.data.entry.id;
+
+    // Simulate missing/corrupted source movement by soft-deleting it directly
+    await RawMaterialMovement.updateMany(
+      { kilnId, refType: 'jalayee_entry', refId: j2Id },
+      { $set: { isDeleted: true, deletedAt: new Date() } }
+    );
+
+    const patchMissing = await request(app)
+      .patch(`/api/v1/jalayee/${j2Id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ fuelQuantity: 600 });
+    expect(patchMissing.status).toBe(409);
+    expect(patchMissing.body.error.code).toBe('JALAYEE_STOCK_MOVEMENT_MISSING');
+
+    const delMissing = await request(app)
+      .delete(`/api/v1/jalayee/${j2Id}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(delMissing.status).toBe(409);
+    expect(delMissing.body.error.code).toBe('JALAYEE_STOCK_MOVEMENT_MISSING');
+
+    // Entry j2 remains unmodified and not deleted, and zero reversal movements were created for j2
+    const j2Check = await JalayeeEntry.findOne({ _id: j2Id, kilnId }).lean();
+    expect(j2Check.fuelQuantityMilli).toBe(500000);
+    expect(j2Check.isDeleted).toBe(false);
+    expect(await RawMaterialMovement.countDocuments({ kilnId, refId: j2Id, refType: 'jalayee_reversal' })).toBe(0);
   });
 });

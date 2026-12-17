@@ -409,41 +409,63 @@ router.patch(
       }
 
       const updated = await runAtomic(async (session) => {
-        if (existing.stockManaged && newFuelMapping) {
-          const currentRevision = existing.stockRevision || 0;
+        const current = await JalayeeEntry.findOne({ _id: req.params.id, kilnId: req.kilnId }).session(session || null);
+        if (!current) throw new AppError('Jalayee entry not found', 404, 'NOT_FOUND');
+
+        if (current.stockManaged && newFuelMapping) {
+          const currentRevision = current.stockRevision || 0;
+          const lockedEntry = await JalayeeEntry.findOneAndUpdate(
+            { _id: current._id, kilnId: req.kilnId, stockRevision: currentRevision },
+            { $inc: { stockRevision: 1 } },
+            { new: false, session }
+          );
+          if (!lockedEntry) {
+            throw new AppError(
+              'Jalayee entry was modified concurrently',
+              409,
+              'CONCURRENT_MODIFICATION'
+            );
+          }
+
           const nextRevision = currentRevision + 1;
           const lastMovement = await RawMaterialMovement.findOne({
             kilnId: req.kilnId,
             refType: 'jalayee_entry',
-            refId: existing._id,
+            refId: current._id,
             refRevision: currentRevision,
           }).session(session || null);
 
-          const guardIds = [newFuelMapping.material._id];
-          if (lastMovement) guardIds.push(lastMovement.rawMaterialId);
-          await acquireMaterialStockGuards(req.kilnId, guardIds, session);
-
-          if (lastMovement) {
-            await createWithAudit(
-              RawMaterialMovement,
-              {
-                entryDate: updates.entryDate || existing.entryDate,
-                rawMaterialId: lastMovement.rawMaterialId,
-                movementType: 'reversal',
-                quantityMilli: Math.abs(lastMovement.quantityMilli),
-                originalQuantityMilli: Math.abs(lastMovement.originalQuantityMilli),
-                originalUnit: lastMovement.originalUnit,
-                gherId: existing.gherId,
-                refType: 'jalayee_reversal',
-                refId: existing._id,
-                refRevision: nextRevision,
-                reason: 'Jalayee entry updated',
-                createdBy: req.user._id,
-              },
-              { kilnId: req.kilnId, actorId: req.user._id, entity: 'RawMaterialMovement' },
-              session
+          if (!lastMovement) {
+            throw new AppError(
+              'Expected Jalayee stock movement is missing',
+              409,
+              'JALAYEE_STOCK_MOVEMENT_MISSING'
             );
           }
+
+          const guardIds = [lastMovement.rawMaterialId, newFuelMapping.material._id];
+          await acquireMaterialStockGuards(req.kilnId, guardIds, session);
+
+          const correctionDate = getTodayIST();
+          await createWithAudit(
+            RawMaterialMovement,
+            {
+              entryDate: correctionDate,
+              rawMaterialId: lastMovement.rawMaterialId,
+              movementType: 'reversal',
+              quantityMilli: Math.abs(lastMovement.quantityMilli),
+              originalQuantityMilli: Math.abs(lastMovement.originalQuantityMilli),
+              originalUnit: lastMovement.originalUnit,
+              gherId: current.gherId,
+              refType: 'jalayee_reversal',
+              refId: current._id,
+              refRevision: nextRevision,
+              reason: 'Jalayee entry updated',
+              createdBy: req.user._id,
+            },
+            { kilnId: req.kilnId, actorId: req.user._id, entity: 'RawMaterialMovement' },
+            session
+          );
 
           const available = await computeRawMaterialBalance(
             { kilnId: req.kilnId, rawMaterialId: newFuelMapping.material._id },
@@ -460,15 +482,15 @@ router.patch(
           await createWithAudit(
             RawMaterialMovement,
             {
-              entryDate: updates.entryDate || existing.entryDate,
+              entryDate: correctionDate,
               rawMaterialId: newFuelMapping.material._id,
               movementType: 'fuel_consumption',
               quantityMilli: -newFuelMapping.baseQuantityMilli,
               originalQuantityMilli: -nextQtyMilli,
               originalUnit: nextUnit,
-              gherId: updates.gherId || existing.gherId,
+              gherId: updates.gherId || current.gherId,
               refType: 'jalayee_entry',
-              refId: existing._id,
+              refId: current._id,
               refRevision: nextRevision,
               reason: 'Jalayee entry updated',
               createdBy: req.user._id,
@@ -509,38 +531,60 @@ router.delete('/:id', requireRole('owner', 'accountant'), async (req, res, next)
     if (!existing) throw new AppError('Jalayee entry not found', 404, 'NOT_FOUND');
 
     const deleted = await runAtomic(async (session) => {
-      if (existing.stockManaged) {
-        const currentRevision = existing.stockRevision || 0;
+      const current = await JalayeeEntry.findOne({ _id: req.params.id, kilnId: req.kilnId }).session(session || null);
+      if (!current) throw new AppError('Jalayee entry not found', 404, 'NOT_FOUND');
+
+      if (current.stockManaged) {
+        const currentRevision = current.stockRevision || 0;
+        const lockedEntry = await JalayeeEntry.findOneAndUpdate(
+          { _id: current._id, kilnId: req.kilnId, stockRevision: currentRevision },
+          { $inc: { stockRevision: 1 } },
+          { new: false, session }
+        );
+        if (!lockedEntry) {
+          throw new AppError(
+            'Jalayee entry was modified concurrently',
+            409,
+            'CONCURRENT_MODIFICATION'
+          );
+        }
+
         const nextRevision = currentRevision + 1;
         const lastMovement = await RawMaterialMovement.findOne({
           kilnId: req.kilnId,
           refType: 'jalayee_entry',
-          refId: existing._id,
+          refId: current._id,
           refRevision: currentRevision,
         }).session(session || null);
 
-        if (lastMovement) {
-          await acquireMaterialStockGuards(req.kilnId, [lastMovement.rawMaterialId], session);
-          await createWithAudit(
-            RawMaterialMovement,
-            {
-              entryDate: existing.entryDate,
-              rawMaterialId: lastMovement.rawMaterialId,
-              movementType: 'reversal',
-              quantityMilli: Math.abs(lastMovement.quantityMilli),
-              originalQuantityMilli: Math.abs(lastMovement.originalQuantityMilli),
-              originalUnit: lastMovement.originalUnit,
-              gherId: existing.gherId,
-              refType: 'jalayee_reversal',
-              refId: existing._id,
-              refRevision: nextRevision,
-              reason: 'Jalayee entry deleted',
-              createdBy: req.user._id,
-            },
-            { kilnId: req.kilnId, actorId: req.user._id, entity: 'RawMaterialMovement' },
-            session
+        if (!lastMovement) {
+          throw new AppError(
+            'Expected Jalayee stock movement is missing',
+            409,
+            'JALAYEE_STOCK_MOVEMENT_MISSING'
           );
         }
+
+        await acquireMaterialStockGuards(req.kilnId, [lastMovement.rawMaterialId], session);
+        await createWithAudit(
+          RawMaterialMovement,
+          {
+            entryDate: getTodayIST(),
+            rawMaterialId: lastMovement.rawMaterialId,
+            movementType: 'reversal',
+            quantityMilli: Math.abs(lastMovement.quantityMilli),
+            originalQuantityMilli: Math.abs(lastMovement.originalQuantityMilli),
+            originalUnit: lastMovement.originalUnit,
+            gherId: current.gherId,
+            refType: 'jalayee_reversal',
+            refId: current._id,
+            refRevision: nextRevision,
+            reason: 'Jalayee entry deleted',
+            createdBy: req.user._id,
+          },
+          { kilnId: req.kilnId, actorId: req.user._id, entity: 'RawMaterialMovement' },
+          session
+        );
       }
 
       return softDeleteWithAudit(

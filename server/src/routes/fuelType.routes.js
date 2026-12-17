@@ -34,6 +34,14 @@ router.get('/', async (req, res, next) => {
 // One-time idempotent seed path for existing kilns (owner-only, not on read)
 router.post('/seed', requireRole('owner'), async (req, res, next) => {
   try {
+    const kiln = await Kiln.findById(req.kilnId).select('settings.autoDeductJalayeeFuel').lean();
+    if (kiln?.settings?.autoDeductJalayeeFuel) {
+      throw new AppError(
+        'Cannot seed unmapped fuel types while autoDeductJalayeeFuel is enabled',
+        400,
+        'FUEL_INVENTORY_MAPPING_INCOMPLETE'
+      );
+    }
     const result = await seedDefaultFuelTypes(req.kilnId);
     const fuelTypes = await FuelType.find({ kilnId: req.kilnId }).sort({ createdAt: 1 }).lean();
     return res.status(result.alreadySeeded ? 200 : 201).json({
