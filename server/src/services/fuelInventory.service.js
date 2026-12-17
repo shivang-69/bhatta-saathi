@@ -100,12 +100,15 @@ async function resolveFuelMaterialAndConvert({
   fuelTypeId,
   fuelQuantityMilli,
   fuelUnit,
+  session = null,
 }) {
   const material = await RawMaterial.findOne({
     kilnId,
     fuelTypeId,
     isActive: true,
-  }).lean();
+  })
+    .session(session || null)
+    .lean();
   if (!material) {
     throw new AppError(
       'Active raw material mapping not found for this fuel type',

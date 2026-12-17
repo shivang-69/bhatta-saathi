@@ -588,4 +588,149 @@ describe('Milestone C: Jalayee Auto-Deduction, Exports & ZIP Backup', () => {
     expect(j2Check.isDeleted).toBe(false);
     expect(await RawMaterialMovement.countDocuments({ kilnId, refId: j2Id, refType: 'jalayee_reversal' })).toBe(0);
   });
+
+  it('keeps JalayeeEntry and stock movements consistent across overlapping PATCHes and preserves historical as-of balances on DELETE', async () => {
+    const { token, kilnId } = await registerOwner('9833001106', 'Overlap Patch & Delete Kiln');
+    const today = getTodayIST();
+    const pastDate = shiftDateIST(today, -3);
+
+    const gherId = (
+      await request(app)
+        .post('/api/v1/ghers')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'Gher Overlap' })
+    ).body.data.gher.id;
+
+    const fuels = await FuelType.find({ kilnId, isActive: true }).lean();
+    const coalFuel = fuels.find((f) => f.nameEn === 'Coal');
+    const woodFuel = fuels.find((f) => f.nameEn === 'Wood');
+    const otherFuel = fuels.find((f) => f.nameEn === 'Other Fuel');
+
+    const coalMat = (
+      await request(app)
+        .post('/api/v1/raw-materials')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ nameHi: 'कोयला', nameEn: 'Coal Stock', category: 'coal', baseUnit: 'kg', fuelTypeId: coalFuel._id })
+    ).body.data.material;
+    const woodMat = (
+      await request(app)
+        .post('/api/v1/raw-materials')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ nameHi: 'लकड़ी', nameEn: 'Wood Stock', category: 'wood', baseUnit: 'kg', fuelTypeId: woodFuel._id })
+    ).body.data.material;
+    await request(app)
+      .post('/api/v1/raw-materials')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nameHi: 'अन्य', nameEn: 'Other Stock', category: 'other', baseUnit: 'kg', fuelTypeId: otherFuel._id });
+
+    await request(app)
+      .patch('/api/v1/kiln')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ autoDeductJalayeeFuel: true });
+
+    // Opening: 5000 kg Coal, 5000 kg Wood on pastDate
+    await request(app)
+      .post('/api/v1/raw-stock/opening')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: coalMat.id, entryDate: pastDate, quantity: 5000, unit: 'kg', reason: 'Open coal' });
+    await request(app)
+      .post('/api/v1/raw-stock/opening')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawMaterialId: woodMat.id, entryDate: pastDate, quantity: 5000, unit: 'kg', reason: 'Open wood' });
+
+    // 1. Explicit DELETE historical-balance test
+    const oldEntryRes = await request(app)
+      .post('/api/v1/jalayee')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        entryDate: pastDate,
+        gherId,
+        fuelTypeId: coalFuel._id,
+        fuelQuantity: 1000,
+        fuelUnit: 'kg',
+        stage: 'ongoing',
+      });
+    expect(oldEntryRes.status).toBe(201);
+    const oldEntryId = oldEntryRes.body.data.entry.id;
+
+    const delRes = await request(app)
+      .delete(`/api/v1/jalayee/${oldEntryId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(delRes.status).toBe(200);
+
+    const delRevMov = await RawMaterialMovement.findOne({
+      kilnId,
+      refType: 'jalayee_reversal',
+      refId: oldEntryId,
+    }).lean();
+    expect(delRevMov.entryDate).toBe(today);
+
+    // Historical asOf pastDate still shows 4000 kg Coal, today shows 5000 kg Coal
+    const pastSum = await request(app)
+      .get(`/api/v1/raw-stock/summary?asOf=${pastDate}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(pastSum.body.data.items.find((i) => i.rawMaterialId === coalMat.id).balanceMilli).toBe(4000000);
+
+    const todaySum = await request(app)
+      .get(`/api/v1/raw-stock/summary?asOf=${today}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(todaySum.body.data.items.find((i) => i.rawMaterialId === coalMat.id).balanceMilli).toBe(5000000);
+
+    // 2. Overlapping two PATCH requests: one changes fuelTypeId to Wood, one changes fuelQuantity to 800
+    const j2Res = await request(app)
+      .post('/api/v1/jalayee')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        gherId,
+        fuelTypeId: coalFuel._id,
+        fuelQuantity: 500,
+        fuelUnit: 'kg',
+        stage: 'ongoing',
+      });
+    expect(j2Res.status).toBe(201);
+    const j2Id = j2Res.body.data.entry.id;
+
+    const [pFuel, pQty] = await Promise.all([
+      request(app)
+        .patch(`/api/v1/jalayee/${j2Id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ fuelTypeId: woodFuel._id }),
+      request(app)
+        .patch(`/api/v1/jalayee/${j2Id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ fuelQuantity: 800 }),
+    ]);
+
+    const finalEntry = await JalayeeEntry.findOne({ _id: j2Id, kilnId }).lean();
+    const finalMovement = await RawMaterialMovement.findOne({
+      kilnId,
+      refType: 'jalayee_entry',
+      refId: j2Id,
+      refRevision: finalEntry.stockRevision,
+    }).lean();
+
+    // Final entry and final stock-consumption movement must agree 100%
+    expect(finalMovement).toBeTruthy();
+    expect(String(finalEntry.rawMaterialId)).toBe(String(finalMovement.rawMaterialId));
+    expect(finalEntry.fuelQuantityMilli).toBe(Math.abs(finalMovement.originalQuantityMilli));
+    expect(finalEntry.fuelUnit).toBe(finalMovement.originalUnit);
+
+    const finalSummary = await request(app)
+      .get('/api/v1/raw-stock/summary')
+      .set('Authorization', `Bearer ${token}`);
+    const finalCoalBal = finalSummary.body.data.items.find((i) => i.rawMaterialId === coalMat.id).balanceMilli;
+    const finalWoodBal = finalSummary.body.data.items.find((i) => i.rawMaterialId === woodMat.id).balanceMilli;
+
+    // Exactly one of the two PATCHes succeeded (or if both ran sequentially, revision=2),
+    // and Coal + Wood balances always match the final entry's material & quantity
+    if (String(finalEntry.fuelTypeId) === String(woodFuel._id)) {
+      expect(pFuel.status).toBe(200);
+      expect(finalCoalBal).toBe(5000000);
+      expect(finalWoodBal).toBe(5000000 - finalEntry.fuelQuantityMilli);
+    } else {
+      expect(pQty.status).toBe(200);
+      expect(finalWoodBal).toBe(5000000);
+      expect(finalCoalBal).toBe(5000000 - finalEntry.fuelQuantityMilli);
+    }
+  });
 });

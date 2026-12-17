@@ -382,37 +382,34 @@ router.patch(
         }
       }
 
-      const nextUnit = updates.fuelUnit || existing.fuelUnit;
       if (updates.fuelQuantity !== undefined) {
         updates.fuelQuantityMilli = parseQuantityToMilli(updates.fuelQuantity);
         delete updates.fuelQuantity;
-      }
-      const nextQtyMilli = updates.fuelQuantityMilli ?? existing.fuelQuantityMilli;
-      const capForUnit =
-        kilnSettings.maxFuelQuantityMilliPerEntryByUnit?.[nextUnit] ?? DEFAULT_UNIT_CAPS[nextUnit];
-      if (nextQtyMilli > capForUnit) {
-        throw new AppError(
-          `Fuel quantity exceeds max for unit ${nextUnit}`,
-          400,
-          'MAX_QUANTITY_EXCEEDED'
-        );
-      }
-
-      let newFuelMapping = null;
-      if (existing.stockManaged) {
-        newFuelMapping = await resolveFuelMaterialAndConvert({
-          kilnId: req.kilnId,
-          fuelTypeId: updates.fuelTypeId || existing.fuelTypeId,
-          fuelQuantityMilli: nextQtyMilli,
-          fuelUnit: nextUnit,
-        });
       }
 
       const updated = await runAtomic(async (session) => {
         const current = await JalayeeEntry.findOne({ _id: req.params.id, kilnId: req.kilnId }).session(session || null);
         if (!current) throw new AppError('Jalayee entry not found', 404, 'NOT_FOUND');
 
-        if (current.stockManaged && newFuelMapping) {
+        const effectiveFuelTypeId = updates.fuelTypeId ?? current.fuelTypeId;
+        const effectiveUnit = updates.fuelUnit ?? current.fuelUnit;
+        const effectiveQtyMilli = updates.fuelQuantityMilli ?? current.fuelQuantityMilli;
+        const effectiveGherId = updates.gherId ?? current.gherId;
+
+        const capForUnit =
+          kilnSettings.maxFuelQuantityMilliPerEntryByUnit?.[effectiveUnit] ??
+          DEFAULT_UNIT_CAPS[effectiveUnit];
+        if (effectiveQtyMilli > capForUnit) {
+          throw new AppError(
+            `Fuel quantity exceeds max for unit ${effectiveUnit}`,
+            400,
+            'MAX_QUANTITY_EXCEEDED'
+          );
+        }
+
+        const effectiveUpdates = { ...updates };
+
+        if (current.stockManaged) {
           const currentRevision = current.stockRevision || 0;
           const lockedEntry = await JalayeeEntry.findOneAndUpdate(
             { _id: current._id, kilnId: req.kilnId, stockRevision: currentRevision },
@@ -426,6 +423,14 @@ router.patch(
               'CONCURRENT_MODIFICATION'
             );
           }
+
+          const newFuelMapping = await resolveFuelMaterialAndConvert({
+            kilnId: req.kilnId,
+            fuelTypeId: effectiveFuelTypeId,
+            fuelQuantityMilli: effectiveQtyMilli,
+            fuelUnit: effectiveUnit,
+            session,
+          });
 
           const nextRevision = currentRevision + 1;
           const lastMovement = await RawMaterialMovement.findOne({
@@ -486,9 +491,9 @@ router.patch(
               rawMaterialId: newFuelMapping.material._id,
               movementType: 'fuel_consumption',
               quantityMilli: -newFuelMapping.baseQuantityMilli,
-              originalQuantityMilli: -nextQtyMilli,
-              originalUnit: nextUnit,
-              gherId: updates.gherId || current.gherId,
+              originalQuantityMilli: -effectiveQtyMilli,
+              originalUnit: effectiveUnit,
+              gherId: effectiveGherId,
               refType: 'jalayee_entry',
               refId: current._id,
               refRevision: nextRevision,
@@ -499,14 +504,14 @@ router.patch(
             session
           );
 
-          updates.rawMaterialId = newFuelMapping.material._id;
-          updates.stockRevision = nextRevision;
+          effectiveUpdates.rawMaterialId = newFuelMapping.material._id;
+          effectiveUpdates.stockRevision = nextRevision;
         }
 
         return updateWithAudit(
           JalayeeEntry,
           { _id: req.params.id },
-          updates,
+          effectiveUpdates,
           { kilnId: req.kilnId, actorId: req.user._id, entity: 'JalayeeEntry' },
           session
         );
