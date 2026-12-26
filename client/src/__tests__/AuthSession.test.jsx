@@ -460,4 +460,168 @@ describe('AuthSession, in-memory tokens & service worker safety', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Load Report' }));
     await waitFor(() => expect(screen.getByText('Login Screen')).toBeInTheDocument());
   });
+
+  it('restores Owner and Munshi sessions across browser reload on /reports and /work, and blocks restoration after logout', async () => {
+    function RoleRouteProbe({ label }) {
+      const { user, activeRole, activeKiln, logout } = useAuth();
+      return (
+        <div>
+          <span data-testid="probe-label">{label}</span>
+          <span data-testid="probe-user">{user?.name}</span>
+          <span data-testid="probe-role">{activeRole}</span>
+          <span data-testid="probe-kiln">{activeKiln?.id}</span>
+          <button type="button" onClick={logout}>
+            Logout
+          </button>
+        </div>
+      );
+    }
+
+    // Simulate persistent HttpOnly cookies in the browser across reloads
+    let hasSessionCookies = true;
+    let currentRole = 'owner';
+    let currentUserName = 'Owner User';
+
+    global.fetch = vi.fn(async (url, opts = {}) => {
+      const u = String(url);
+      if (u.endsWith('/config/public')) {
+        return new Response(JSON.stringify({ success: true, data: { registrationMode: 'closed' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (u.endsWith('/auth/csrf')) {
+        expect(opts.credentials).toBe('include');
+        if (!hasSessionCookies) {
+          return new Response(JSON.stringify({ success: false, error: { code: 'UNAUTHORIZED' } }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ success: true, data: { csrfToken: 'cookie-csrf-1' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (u.endsWith('/auth/refresh')) {
+        expect(opts.credentials).toBe('include');
+        expect(opts.headers['X-CSRF-Token']).toBe('cookie-csrf-1');
+        if (!hasSessionCookies) {
+          return new Response(JSON.stringify({ success: false, error: { code: 'INVALID_REFRESH_TOKEN' } }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              accessToken: `access-${currentRole}`,
+              csrfToken: 'cookie-csrf-2',
+              user: { id: 'u1', name: currentUserName, displayMode: 'bilingual' },
+              activeKiln: { id: 'kiln-99', name: 'Bharat Kiln' },
+              activeRole: currentRole,
+              memberships: [],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (u.endsWith('/auth/logout')) {
+        hasSessionCookies = false;
+        return new Response(JSON.stringify({ success: true, data: { loggedOut: true } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ success: true, data: {} }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    // 1. Owner reloads on /reports -> memory cleared, restored via /auth/csrf + /auth/refresh
+    clearStoredTokens();
+    const ownerView = render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/reports/kachi-mitti']}>
+            <Routes>
+              <Route path="/login" element={<div>Login Screen</div>} />
+              <Route
+                path="/reports/kachi-mitti"
+                element={
+                  <ProtectedRoute allowedRoles={['owner', 'accountant']}>
+                    <RoleRouteProbe label="Reports Page" />
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('probe-label')).toHaveTextContent('Reports Page'));
+    expect(screen.getByTestId('probe-role')).toHaveTextContent('owner');
+    expect(screen.getByTestId('probe-kiln')).toHaveTextContent('kiln-99');
+    expect(screen.queryByText('Login Screen')).not.toBeInTheDocument();
+    ownerView.unmount();
+
+    // 2. Munshi reloads on /work -> memory cleared, restored with munshi role
+    clearStoredTokens();
+    currentRole = 'munshi';
+    currentUserName = 'Munshi User';
+    const munshiView = render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/work']}>
+            <Routes>
+              <Route path="/login" element={<div>Login Screen</div>} />
+              <Route
+                path="/work"
+                element={
+                  <ProtectedRoute>
+                    <RoleRouteProbe label="Work Page" />
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('probe-label')).toHaveTextContent('Work Page'));
+    expect(screen.getByTestId('probe-role')).toHaveTextContent('munshi');
+    expect(screen.getByTestId('probe-user')).toHaveTextContent('Munshi User');
+
+    // 3. Logout clears session cookies -> subsequent reload redirects to /login
+    fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
+    await waitFor(() => expect(screen.getByText('Login Screen')).toBeInTheDocument());
+    munshiView.unmount();
+
+    clearStoredTokens();
+    render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/work']}>
+            <Routes>
+              <Route path="/login" element={<div>Login Screen</div>} />
+              <Route
+                path="/work"
+                element={
+                  <ProtectedRoute>
+                    <RoleRouteProbe label="Work Page" />
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('Login Screen')).toBeInTheDocument());
+  });
 });
