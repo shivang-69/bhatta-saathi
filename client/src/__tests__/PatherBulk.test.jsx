@@ -65,7 +65,10 @@ describe('PatherBulkEntryPage', () => {
     const hero = screen.getByTestId('pather-hero-banner');
     expect(hero.style.backgroundImage).toContain('kiln-mitti-bg');
     expect(hero.parentElement.style.backgroundImage).toBe('');
-    expect(screen.getByText('कुल ईंट एंट्री')).toBeInTheDocument();
+    expect(hero).toHaveTextContent('पथाई एंट्री');
+    expect(hero).toHaveTextContent('Pather Entry');
+    expect(screen.getByText('कुल ईंट')).toBeInTheDocument();
+    expect(screen.getByText('Total Bricks')).toBeInTheDocument();
 
     // Enter 1200 for Ramesh (leave Suresh at 0/empty)
     fireEvent.click(screen.getByRole('button', { name: 'Ramesh' }));

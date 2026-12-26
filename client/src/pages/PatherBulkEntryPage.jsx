@@ -10,7 +10,7 @@ export default function PatherBulkEntryPage() {
       locationFieldName="patherLocationId"
       submitEndpoint="/pather-entries/bulk"
       heroBanner={{
-        titleKey: 'pather.totalBricksHero',
+        titleKey: 'pather.entryHeroTitle',
         image: kilnBg,
       }}
       twoColumnWorkers
