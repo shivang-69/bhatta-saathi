@@ -585,4 +585,45 @@ describe('Mitti & Kachi Bharayee API', () => {
       .send({ mittiSourceId: sourceId, materialType: 'mitti', quantity: 1, unit: 'trolley' });
     expect(delSrc.status).toBe(400);
   });
+
+  test('Kachi Bharayee daily and by-labour reports resolve labour names', async () => {
+    const today = getTodayIST();
+    const kachiRes = await request(app)
+      .post('/api/v1/labour')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Kachi Worker', labourType: 'kachi_bharayee', wageType: 'per_thousand', defaultRatePaise: 50000 });
+    expect(kachiRes.status).toBe(201);
+    const kId = kachiRes.body.data.labour.id;
+
+    const gherRes = await request(app)
+      .post('/api/v1/ghers')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Gher Report Test' });
+    const gId = gherRes.body.data.gher.id;
+
+    const itemRes = await request(app)
+      .post('/api/v1/product-items')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ nameHi: 'अव्वल', nameEn: 'First Class' });
+    const itId = itemRes.body.data.item.id;
+
+    await request(app)
+      .post('/api/v1/kachi-bharayee/bulk')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ entryDate: today, gherId: gId, productItemId: itId, entries: [{ labourId: kId, quantity: 2000 }] });
+
+    const dailyRes = await request(app)
+      .get(`/api/v1/reports/kachi-bharayee/daily?date=${today}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(dailyRes.status).toBe(200);
+    const row = dailyRes.body.data.byLabour.find((r) => String(r.labourId) === kId);
+    expect(row?.name).toBe('Kachi Worker');
+
+    const byLabourRes = await request(app)
+      .get(`/api/v1/reports/kachi-bharayee/by-labour?from=${today}&to=${today}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(byLabourRes.status).toBe(200);
+    const rangeRow = byLabourRes.body.data.rows.find((r) => String(r.labourId) === kId);
+    expect(rangeRow?.name).toBe('Kachi Worker');
+  });
 });

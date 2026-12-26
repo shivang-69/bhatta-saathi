@@ -501,4 +501,62 @@ describe('Pather Module API', () => {
 
     await expect(PatherEntry.find({})).rejects.toThrow(/Tenant scope violation/);
   });
+
+  test('Pather daily and by-labour reports resolve Pathera and Jamadar names from Labour collection', async () => {
+    const date = getTodayIST();
+    const jamadarRes = await request(app)
+      .post('/api/v1/labour')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'jamadar1', labourType: 'jamadar', wageType: 'daily', defaultRatePaise: 0 });
+    expect(jamadarRes.status).toBe(201);
+    const jamadarId = jamadarRes.body.data.labour.id;
+
+    const munaRes = await request(app)
+      .post('/api/v1/labour')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        name: 'muna',
+        labourType: 'pathera',
+        wageType: 'per_thousand',
+        defaultRatePaise: 100000,
+        agentId: jamadarId,
+      });
+    expect(munaRes.status).toBe(201);
+    const munaId = munaRes.body.data.labour.id;
+
+    const entryRes = await request(app)
+      .post('/api/v1/pather-entries/bulk')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        entryDate: date,
+        patherLocationId: locationId,
+        productItemId: itemId,
+        entries: [{ labourId: munaId, quantity: 3000 }],
+      });
+    expect(entryRes.status).toBe(201);
+
+    const dailyRes = await request(app)
+      .get(`/api/v1/reports/pather/daily?date=${date}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(dailyRes.status).toBe(200);
+    const munaRow = dailyRes.body.data.byLabour.find((r) => String(r.labourId) === munaId);
+    expect(munaRow).toBeDefined();
+    expect(munaRow.name).toBe('muna');
+    expect(munaRow.totalBricks).toBe(3000);
+    expect(munaRow.totalWagePaise).toBe(300000);
+
+    const jamRow = dailyRes.body.data.byAgent.find((r) => String(r.agentId) === jamadarId);
+    expect(jamRow).toBeDefined();
+    expect(jamRow.name).toBe('jamadar1');
+
+    const byLabourRes = await request(app)
+      .get(`/api/v1/reports/pather/by-labour?from=${date}&to=${date}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(byLabourRes.status).toBe(200);
+    const rangeMuna = byLabourRes.body.data.rows.find((r) => String(r.labourId) === munaId);
+    expect(rangeMuna).toBeDefined();
+    expect(rangeMuna.name).toBe('muna');
+    expect(rangeMuna.totalBricks).toBe(3000);
+    expect(rangeMuna.totalWagePaise).toBe(300000);
+  });
 });

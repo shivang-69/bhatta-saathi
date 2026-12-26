@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { PatherEntry } = require('../models/PatherEntry');
+const { Labour } = require('../models/Labour');
 const { authenticate } = require('../middleware/auth');
 const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
@@ -38,7 +39,7 @@ router.get('/daily', async (req, res, next) => {
         },
         {
           $lookup: {
-            from: 'labours',
+            from: Labour.collection.name,
             localField: '_id',
             foreignField: '_id',
             as: 'labour',
@@ -66,7 +67,7 @@ router.get('/daily', async (req, res, next) => {
         },
         {
           $lookup: {
-            from: 'labours',
+            from: Labour.collection.name,
             localField: '_id',
             foreignField: '_id',
             as: 'agent',
@@ -182,7 +183,7 @@ router.get('/by-labour', async (req, res, next) => {
       },
       {
         $lookup: {
-          from: 'labours',
+          from: Labour.collection.name,
           localField: '_id',
           foreignField: '_id',
           as: 'labour',

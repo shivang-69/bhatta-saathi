@@ -4,6 +4,7 @@ const AppError = require('../utils/AppError');
 const { Kiln } = require('../models/Kiln');
 const { NikashiEntry } = require('../models/NikashiEntry');
 const { KharabaEntry } = require('../models/KharabaEntry');
+const { Labour } = require('../models/Labour');
 const { authenticate } = require('../middleware/auth');
 const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
@@ -57,7 +58,7 @@ router.get('/nikashi/daily', async (req, res, next) => {
             totalWagePaise: { $sum: '$wagePaise' },
           },
         },
-        { $lookup: { from: 'labours', localField: '_id', foreignField: '_id', as: 'labour' } },
+        { $lookup: { from: Labour.collection.name, localField: '_id', foreignField: '_id', as: 'labour' } },
         { $unwind: { path: '$labour', preserveNullAndEmptyArrays: true } },
         { $project: { labourId: '$_id', name: '$labour.name', totalBricks: 1, totalWagePaise: 1 } },
         { $sort: { totalBricks: -1 } },
@@ -148,7 +149,7 @@ router.get('/nikashi/by-labour', async (req, res, next) => {
           entryCount: { $sum: 1 },
         },
       },
-      { $lookup: { from: 'labours', localField: '_id', foreignField: '_id', as: 'labour' } },
+      { $lookup: { from: Labour.collection.name, localField: '_id', foreignField: '_id', as: 'labour' } },
       { $unwind: { path: '$labour', preserveNullAndEmptyArrays: true } },
       {
         $project: {

@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { KachiBharayeeEntry } = require('../models/KachiBharayeeEntry');
 const { MittiEntry } = require('../models/MittiEntry');
+const { Labour } = require('../models/Labour');
 const { authenticate } = require('../middleware/auth');
 const { scopeToKiln } = require('../middleware/tenantScope');
 const { requireRole } = require('../middleware/roles');
@@ -39,7 +40,7 @@ router.get('/kachi-bharayee/daily', async (req, res, next) => {
         },
         {
           $lookup: {
-            from: 'labours',
+            from: Labour.collection.name,
             localField: '_id',
             foreignField: '_id',
             as: 'labour',
@@ -154,7 +155,7 @@ router.get('/kachi-bharayee/by-labour', async (req, res, next) => {
       },
       {
         $lookup: {
-          from: 'labours',
+          from: Labour.collection.name,
           localField: '_id',
           foreignField: '_id',
           as: 'labour',

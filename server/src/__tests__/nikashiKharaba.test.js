@@ -731,4 +731,33 @@ describe('Nikashi & Kharaba API', () => {
       });
     expect(ownerOld.status).toBe(201);
   });
+
+  test('Nikashi daily and by-labour reports resolve labour names', async () => {
+    const today = getTodayIST();
+    const nikRes = await request(app)
+      .post('/api/v1/labour')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Nikashi Worker', labourType: 'nikashi', wageType: 'per_thousand', defaultRatePaise: 60000 });
+    expect(nikRes.status).toBe(201);
+    const nId = nikRes.body.data.labour.id;
+
+    await request(app)
+      .post('/api/v1/nikashi/bulk')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ entryDate: today, gherId, chakkaId, productItemId: grade1Id, entries: [{ labourId: nId, quantity: 1000 }] });
+
+    const dailyRes = await request(app)
+      .get(`/api/v1/reports/nikashi/daily?date=${today}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(dailyRes.status).toBe(200);
+    const row = dailyRes.body.data.byLabour.find((r) => String(r.labourId) === nId);
+    expect(row?.name).toBe('Nikashi Worker');
+
+    const byLabourRes = await request(app)
+      .get(`/api/v1/reports/nikashi/by-labour?from=${today}&to=${today}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(byLabourRes.status).toBe(200);
+    const rangeRow = byLabourRes.body.data.rows.find((r) => String(r.labourId) === nId);
+    expect(rangeRow?.name).toBe('Nikashi Worker');
+  });
 });
