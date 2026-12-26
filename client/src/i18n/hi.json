@@ -740,5 +740,15 @@
     "repRawStockDesc": "कोयला, लकड़ी, मिट्टी व रेत का स्टॉक",
     "repPurchaseReportsDesc": "सप्लायर बकाया और कम स्टॉक चेतावनी",
     "masRawMaterialDesc": "कच्चा माल, इकाई रूपांतरण व कम स्टॉक स्तर"
+  },
+  "quickDate": {
+    "today": "आज",
+    "yesterday": "कल",
+    "last7Days": "पिछले 7 दिन",
+    "thisMonth": "इस महीने",
+    "lastMonth": "पिछले महीने",
+    "customRange": "अपनी तारीख चुनें",
+    "customDate": "तारीख चुनें",
+    "invalidRange": "शुरुआती तारीख अंतिम तारीख से बाद की नहीं हो सकती"
   }
 }

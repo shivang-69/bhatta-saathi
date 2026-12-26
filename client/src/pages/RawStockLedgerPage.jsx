@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import BiText from '../components/BiText';
+import QuickDateFilter from '../components/QuickDateFilter';
 
 function formatMilli(milli) {
   const n = Number(milli) || 0;
@@ -75,50 +76,45 @@ export default function RawStockLedgerPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-4">
-        <select
-          value={rawMaterialId}
-          onChange={(e) => {
-            setRawMaterialId(e.target.value);
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <select
+            value={rawMaterialId}
+            onChange={(e) => {
+              setRawMaterialId(e.target.value);
+              setPage(1);
+            }}
+            className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+          >
+            <option value="">{t('rawMaterials.title')}</option>
+            {materials.map((m) => (
+              <option key={m.id} value={m.id}>{m.nameHi} / {m.nameEn}</option>
+            ))}
+          </select>
+          <select
+            value={movementType}
+            onChange={(e) => {
+              setMovementType(e.target.value);
+              setPage(1);
+            }}
+            className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+          >
+            <option value="">{t('rawStock.movementType')}</option>
+            {['opening', 'purchase', 'production_consumption', 'fuel_consumption', 'adjustment', 'reversal'].map((mt) => (
+              <option key={mt} value={mt}>{t(`rawStock.types.${mt}`)}</option>
+            ))}
+          </select>
+        </div>
+        <QuickDateFilter
+          mode="range"
+          from={from}
+          to={to}
+          onChange={({ from: nextFrom, to: nextTo }) => {
+            setFrom(nextFrom);
+            setTo(nextTo);
             setPage(1);
           }}
-          className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
-        >
-          <option value="">{t('rawMaterials.title')}</option>
-          {materials.map((m) => (
-            <option key={m.id} value={m.id}>{m.nameHi} / {m.nameEn}</option>
-          ))}
-        </select>
-        <select
-          value={movementType}
-          onChange={(e) => {
-            setMovementType(e.target.value);
-            setPage(1);
-          }}
-          className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
-        >
-          <option value="">{t('rawStock.movementType')}</option>
-          {['opening', 'purchase', 'production_consumption', 'fuel_consumption', 'adjustment', 'reversal'].map((mt) => (
-            <option key={mt} value={mt}>{t(`rawStock.types.${mt}`)}</option>
-          ))}
-        </select>
-        <input
-          type="date"
-          value={from}
-          onChange={(e) => {
-            setFrom(e.target.value);
-            setPage(1);
-          }}
-          className="min-h-[48px] rounded-xl border border-slate-300 px-3 text-sm"
-        />
-        <input
-          type="date"
-          value={to}
-          onChange={(e) => {
-            setTo(e.target.value);
-            setPage(1);
-          }}
-          className="min-h-[48px] rounded-xl border border-slate-300 px-3 text-sm"
+          className="border-0 p-0 shadow-none"
         />
       </div>
 

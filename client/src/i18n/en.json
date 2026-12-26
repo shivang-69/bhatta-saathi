@@ -740,5 +740,15 @@
     "repRawStockDesc": "Coal, wood, mitti & sand stock balances",
     "repPurchaseReportsDesc": "Supplier outstanding & low-stock alerts",
     "masRawMaterialDesc": "Materials, unit conversions & reorder levels"
+  },
+  "quickDate": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "last7Days": "Last 7 Days",
+    "thisMonth": "This Month",
+    "lastMonth": "Last Month",
+    "customRange": "Custom Range",
+    "customDate": "Custom Date",
+    "invalidRange": "From date cannot be later than To date"
   }
 }

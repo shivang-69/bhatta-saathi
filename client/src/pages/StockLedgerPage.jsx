@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { formatIndianNumber } from '../utils/money';
 import BiText from '../components/BiText';
+import QuickDateFilter from '../components/QuickDateFilter';
 
 function getTodayIST() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -132,20 +133,15 @@ export default function StockLedgerPage() {
           </select>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            className="min-h-[48px] w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-base font-bold text-slate-900"
-          />
-          <input
-            type="date"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            className="min-h-[48px] w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-base font-bold text-slate-900"
-          />
-        </div>
+        <QuickDateFilter
+          mode="range"
+          from={fromDate}
+          to={toDate}
+          onChange={({ from, to }) => {
+            setFromDate(from);
+            setToDate(to);
+          }}
+        />
       </div>
 
       {error && (

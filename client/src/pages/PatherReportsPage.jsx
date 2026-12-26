@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   BarChart3,
   Boxes,
-  CalendarDays,
   Layers,
   MapPin,
   User,
@@ -11,12 +10,10 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { formatIndianNumber, formatRupees } from '../utils/money';
+import { getTodayIST } from '../utils/date';
 import BiText from '../components/BiText';
+import QuickDateFilter from '../components/QuickDateFilter';
 import patherReportsBg from '../assets/kiln-pather-reports-bg.jpg';
-
-function getTodayIST() {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-}
 
 export default function PatherReportsPage() {
   const [tab, setTab] = useState('daily');
@@ -161,23 +158,7 @@ export default function PatherReportsPage() {
 
       {tab === 'daily' ? (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-[#E5EAE6] bg-white p-4 shadow-sm">
-            <label className="mb-2 flex items-center gap-2">
-              <CalendarDays className="h-4 w-4 text-[#17633D]" />
-              <BiText
-                k="labour.date"
-                layout="inline"
-                hiClassName="text-sm font-bold text-[#243129]"
-                enClassName="text-xs font-semibold text-[#68736C]"
-              />
-            </label>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-xl border border-[#E5EAE6] bg-white px-3.5 py-2.5 text-sm font-bold text-[#243129] focus:border-[#17633D] focus:outline-none focus:ring-2 focus:ring-[#17633D]/20"
-            />
-          </div>
+          <QuickDateFilter mode="single" date={date} onChange={setDate} />
 
           {loading ? (
             <div className="py-8 text-center">
@@ -244,32 +225,15 @@ export default function PatherReportsPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#E5EAE6] bg-white p-4 shadow-sm sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 flex items-center gap-1.5">
-                <CalendarDays className="h-4 w-4 text-[#17633D]" />
-                <BiText k="pather.fromDate" layout="inline" hiClassName="text-xs font-bold text-[#243129]" />
-              </label>
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="w-full rounded-xl border border-[#E5EAE6] bg-white px-3 py-2 text-sm font-bold text-[#243129] focus:border-[#17633D] focus:outline-none focus:ring-2 focus:ring-[#17633D]/20"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 flex items-center gap-1.5">
-                <CalendarDays className="h-4 w-4 text-[#17633D]" />
-                <BiText k="pather.toDate" layout="inline" hiClassName="text-xs font-bold text-[#243129]" />
-              </label>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="w-full rounded-xl border border-[#E5EAE6] bg-white px-3 py-2 text-sm font-bold text-[#243129] focus:border-[#17633D] focus:outline-none focus:ring-2 focus:ring-[#17633D]/20"
-              />
-            </div>
-          </div>
+          <QuickDateFilter
+            mode="range"
+            from={fromDate}
+            to={toDate}
+            onChange={({ from, to }) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
+          />
 
           {loading ? (
             <div className="py-8 text-center">

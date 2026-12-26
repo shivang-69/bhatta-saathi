@@ -3,12 +3,10 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ShoppingCart, Wallet } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { formatIndianNumber, formatRupees } from '../utils/money';
+import { getTodayIST } from '../utils/date';
 import BiText from '../components/BiText';
+import QuickDateFilter from '../components/QuickDateFilter';
 import StatCard from '../components/StatCard';
-
-function getTodayIST() {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-}
 
 export default function SaleReportsPage() {
   const [tab, setTab] = useState('daily');
@@ -73,12 +71,7 @@ export default function SaleReportsPage() {
       </div>
 
       {tab === 'daily' && (
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className="min-h-[48px] w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-base font-bold text-slate-900"
-        />
+        <QuickDateFilter mode="single" date={date} onChange={setDate} />
       )}
 
       {loading ? (
