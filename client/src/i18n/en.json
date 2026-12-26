@@ -751,5 +751,17 @@
     "customRange": "Custom Range",
     "customDate": "Custom Date",
     "invalidRange": "From date cannot be later than To date"
+  },
+  "wagePreview": {
+    "estimatedWage": "Estimated Wage",
+    "totalWage": "Total Wage",
+    "workersWithEntries": "Workers",
+    "rateUnitPer1000": "/ 1,000 bricks",
+    "rateUnitDaily": "/ day",
+    "rateUnitMonthly": "/ month",
+    "overrideRate": "Override Rate (₹ / 1,000)",
+    "setRateInLedger": "Set rate in Labour profile",
+    "costPreview": "Cost Preview",
+    "workerProfileRate": "Worker Configured Rate"
   }
 }

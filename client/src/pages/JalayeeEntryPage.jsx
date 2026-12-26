@@ -17,7 +17,7 @@ import {
 import jalaiBg from '../assets/kiln-jalai-bg.jpg';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { rupeesToPaise } from '../utils/money';
+import { formatRupees, rupeesToPaise } from '../utils/money';
 import BiText from '../components/BiText';
 import NumericKeypad from '../components/NumericKeypad';
 import ConfirmActionModal from '../components/ConfirmActionModal';
@@ -97,6 +97,14 @@ export default function JalayeeEntryPage() {
 
   const selectedGher = ghers.find((g) => g.id === gherId);
   const selectedFuel = fuelTypes.find((f) => f.id === fuelTypeId);
+  const selectedLabour = labours.find((l) => l.id === labourId);
+
+  let parsedCostPaise = 0;
+  try {
+    parsedCostPaise = canSetCost && costRupees.trim() ? rupeesToPaise(costRupees) : 0;
+  } catch {
+    parsedCostPaise = 0;
+  }
 
   const summaryHi = `${selectedGher?.name || ''} — ${fuelQuantity || '0'} ${t(`jalayee.units.${fuelUnit}`, { lng: 'hi' })} ${selectedFuel?.nameHi || ''} (${t(`jalayee.stages.${stage}`, { lng: 'hi' })})`;
   const summaryEn = `${selectedGher?.name || ''} — ${fuelQuantity || '0'} ${t(`jalayee.units.${fuelUnit}`, { lng: 'en' })} ${selectedFuel?.nameEn || ''} (${t(`jalayee.stages.${stage}`, { lng: 'en' })})`;
@@ -380,9 +388,33 @@ export default function JalayeeEntryPage() {
                 placeholder={t('jalayee.fuelCostRupees')}
                 className="w-full rounded-xl border border-[#E5EAE6] bg-white px-3.5 py-2.5 text-base font-semibold text-ink placeholder:text-placeholder focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
               />
+              {parsedCostPaise > 0 && (
+                <div
+                  data-testid="jalayee-cost-preview"
+                  className="mt-2 flex items-center justify-between rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-xs font-bold text-forest"
+                >
+                  <BiText k="wagePreview.costPreview" layout="inline" hiClassName="text-xs" enClassName="text-[11px] text-muted" />
+                  <span className="text-sm font-black tabular-nums">{formatRupees(parsedCostPaise)}</span>
+                </div>
+              )}
             </div>
           )}
         </div>
+
+        {canSetCost && selectedLabour && (
+          <div
+            data-testid="jalayee-labour-rate"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5EAE6] bg-[#F5F7F5] px-3 py-2 text-xs"
+          >
+            <span className="font-bold text-ink">
+              {selectedLabour.name} ·{' '}
+              <BiText k={`labour.wageTypes.${selectedLabour.wageType || 'daily'}`} layout="inline" hiClassName="text-xs" enClassName="text-[11px] text-muted" />
+            </span>
+            <span className="font-extrabold tabular-nums text-forest">
+              {formatRupees(selectedLabour.defaultRatePaise || 0)}
+            </span>
+          </div>
+        )}
 
         {labours.length > 0 && (
           <div>

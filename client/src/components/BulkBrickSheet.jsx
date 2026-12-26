@@ -14,7 +14,14 @@ import {
   User,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
-import { formatIndianNumber } from '../utils/money';
+import { useAuth } from '../context/AuthContext';
+import {
+  computePerThousandPaise,
+  formatIndianNumber,
+  formatRupees,
+  paiseToRupees,
+  rupeesToPaise,
+} from '../utils/money';
 import BiText from './BiText';
 import NumericKeypad from './NumericKeypad';
 import ConfirmActionModal from './ConfirmActionModal';
@@ -37,6 +44,12 @@ function isStaleDate(entryDate) {
   return diff > 30;
 }
 
+function getRateUnitKey(wageType) {
+  if (wageType === 'daily') return 'wagePreview.rateUnitDaily';
+  if (wageType === 'monthly') return 'wagePreview.rateUnitMonthly';
+  return 'wagePreview.rateUnitPer1000';
+}
+
 export default function BulkBrickSheet({
   labourType,
   locationEndpoint,
@@ -53,6 +66,8 @@ export default function BulkBrickSheet({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { activeRole } = useAuth() || {};
+  const canViewMoney = activeRole === 'owner' || activeRole === 'accountant';
 
   const [entryDate, setEntryDate] = useState(getTodayIST);
   const [locations, setLocations] = useState([]);
@@ -67,6 +82,7 @@ export default function BulkBrickSheet({
   const [jamadarFilter, setJamadarFilter] = useState('');
 
   const [quantities, setQuantities] = useState({});
+  const [rateOverrides, setRateOverrides] = useState({});
   const [activeLabourId, setActiveLabourId] = useState(null);
   const [rowErrors, setRowErrors] = useState({});
   const [error, setError] = useState('');
@@ -78,8 +94,8 @@ export default function BulkBrickSheet({
 
   const requestIdsRef = useRef({});
 
-  const getOrCreateRequestId = (labourId, quantity) => {
-    const signature = `${entryDate}|${selectedLocationId}|${selectedSecondaryId}|${productItemId}|${quantity}`;
+  const getOrCreateRequestId = (labourId, quantity, rateKey = '') => {
+    const signature = `${entryDate}|${selectedLocationId}|${selectedSecondaryId}|${productItemId}|${quantity}|${rateKey}`;
     const existing = requestIdsRef.current[labourId];
     if (existing && existing.signature === signature) {
       return existing.id;
@@ -125,14 +141,47 @@ export default function BulkBrickSheet({
     ? workers.filter((p) => String(p.agentId || '') === jamadarFilter)
     : workers;
 
+  const getRowRateInfo = (worker) => {
+    const wageType = worker.wageType || 'per_thousand';
+    const baseRate = worker.defaultRatePaise || 0;
+    if (!canViewMoney || wageType !== 'per_thousand') {
+      return { ratePaise: baseRate, isOverridden: false };
+    }
+    const rawOverride = (rateOverrides[worker.id] || '').trim();
+    if (!rawOverride) {
+      return { ratePaise: baseRate, isOverridden: false };
+    }
+    try {
+      const parsed = rupeesToPaise(rawOverride);
+      if (parsed >= 0) {
+        return { ratePaise: parsed, isOverridden: true };
+      }
+    } catch {
+      // Ignore invalid partial input; fallback to configured defaultRatePaise
+    }
+    return { ratePaise: baseRate, isOverridden: false };
+  };
+
   const nonZeroRows = workers
-    .map((p) => ({
-      labour: p,
-      quantity: parseInt(quantities[p.id] || '0', 10) || 0,
-    }))
+    .map((p) => {
+      const quantity = parseInt(quantities[p.id] || '0', 10) || 0;
+      const { ratePaise, isOverridden } = getRowRateInfo(p);
+      const wagePaise =
+        canViewMoney && quantity > 0 && (p.wageType || 'per_thousand') === 'per_thousand' && ratePaise > 0
+          ? computePerThousandPaise(quantity, ratePaise)
+          : 0;
+      return {
+        labour: p,
+        quantity,
+        ratePaise,
+        isOverridden,
+        wagePaise,
+      };
+    })
     .filter((r) => r.quantity > 0);
 
   const totalBricks = nonZeroRows.reduce((sum, r) => sum + r.quantity, 0);
+  const totalWagePaise = canViewMoney ? nonZeroRows.reduce((sum, r) => sum + r.wagePaise, 0) : 0;
   const staleWarning = isStaleDate(entryDate);
 
   const handleConfirmSave = async () => {
@@ -146,11 +195,21 @@ export default function BulkBrickSheet({
         entryDate,
         [locationFieldName]: selectedLocationId,
         productItemId,
-        entries: nonZeroRows.map((r) => ({
-          labourId: r.labour.id,
-          quantity: r.quantity,
-          clientRequestId: getOrCreateRequestId(r.labour.id, r.quantity),
-        })),
+        entries: nonZeroRows.map((r) => {
+          const entry = {
+            labourId: r.labour.id,
+            quantity: r.quantity,
+            clientRequestId: getOrCreateRequestId(
+              r.labour.id,
+              r.quantity,
+              r.isOverridden ? String(r.ratePaise) : ''
+            ),
+          };
+          if (r.isOverridden) {
+            entry.ratePerThousandPaise = r.ratePaise;
+          }
+          return entry;
+        }),
       };
       if (secondaryFieldName && selectedSecondaryId) {
         payload[secondaryFieldName] = selectedSecondaryId;
@@ -164,6 +223,7 @@ export default function BulkBrickSheet({
       setConfirmOpen(false);
       setSavedResult({
         totalBricks,
+        totalWagePaise,
         count: (data.entries || nonZeroRows).length,
         warnings: data.warnings || [],
       });
@@ -192,6 +252,7 @@ export default function BulkBrickSheet({
   const handleAddMore = () => {
     requestIdsRef.current = {};
     setQuantities({});
+    setRateOverrides({});
     setActiveLabourId(null);
     setRowErrors({});
     setError('');
@@ -220,6 +281,11 @@ export default function BulkBrickSheet({
           {formatIndianNumber(savedResult.totalBricks)}
         </p>
         <BiText k="pather.bricksUnit" className="items-center text-green-900" />
+        {canViewMoney && savedResult.totalWagePaise > 0 && (
+          <p className="text-lg font-extrabold tabular-nums text-forest">
+            {formatRupees(savedResult.totalWagePaise)}
+          </p>
+        )}
 
         {savedResult.warnings.length > 0 && (
           <div className="space-y-2 rounded-xl border-2 border-amber-500 bg-amber-50 p-3 text-left text-amber-950">
@@ -262,12 +328,13 @@ export default function BulkBrickSheet({
     );
   }
 
+  const wageSummarySuffix = canViewMoney && totalWagePaise > 0 ? ` · ${formatRupees(totalWagePaise)}` : '';
   const summaryHi = `${nonZeroRows
     .map((r) => `${r.labour.name} ${formatIndianNumber(r.quantity)}`)
-    .join(', ')} — कुल ${formatIndianNumber(totalBricks)} ईंट`;
+    .join(', ')} — कुल ${formatIndianNumber(totalBricks)} ईंट${wageSummarySuffix}`;
   const summaryEn = `${nonZeroRows
     .map((r) => `${r.labour.name} ${formatIndianNumber(r.quantity)}`)
-    .join(', ')} — Total ${formatIndianNumber(totalBricks)} bricks`;
+    .join(', ')} — Total ${formatIndianNumber(totalBricks)} bricks${wageSummarySuffix}`;
 
   return (
     <section className="space-y-4" data-unsaved={nonZeroRows.length > 0 ? 'true' : 'false'}>
@@ -310,8 +377,8 @@ export default function BulkBrickSheet({
       <div
         className={`${
           heroBanner
-            ? 'flex items-center justify-between rounded-2xl bg-forest px-5 py-3.5 text-white shadow-sm'
-            : 'sticky top-16 z-10 flex items-center justify-between rounded-2xl border-2 border-green-700 bg-green-700 px-4 py-3 text-white shadow'
+            ? 'flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-forest px-5 py-3.5 text-white shadow-sm'
+            : 'sticky top-16 z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-green-700 bg-green-700 px-4 py-3 text-white shadow'
         }`}
       >
         <div className="flex items-center gap-2.5">
@@ -322,17 +389,43 @@ export default function BulkBrickSheet({
             hiClassName="text-base font-extrabold text-white"
             enClassName="text-xs font-medium text-green-100"
           />
+          {nonZeroRows.length > 0 && (
+            <span className="rounded-lg bg-white/15 px-2 py-0.5 text-xs font-bold text-green-100">
+              {nonZeroRows.length}{' '}
+              <BiText
+                k="wagePreview.workersWithEntries"
+                layout="inline"
+                hiClassName="text-[11px]"
+                enClassName="text-[11px]"
+              />
+            </span>
+          )}
         </div>
-        <div className="inline-flex items-baseline gap-1.5 rounded-xl bg-white/15 px-3 py-1 text-right">
-          <span data-testid="running-total" className="text-2xl font-black tabular-nums">
-            {formatIndianNumber(totalBricks)}
-          </span>
-          <BiText
-            k="pather.bricksUnit"
-            layout="inline"
-            hiClassName="text-xs font-bold text-green-100"
-            enClassName="text-[11px] text-green-100"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-baseline gap-1.5 rounded-xl bg-white/15 px-3 py-1 text-right">
+            <span data-testid="running-total" className="text-2xl font-black tabular-nums">
+              {formatIndianNumber(totalBricks)}
+            </span>
+            <BiText
+              k="pather.bricksUnit"
+              layout="inline"
+              hiClassName="text-xs font-bold text-green-100"
+              enClassName="text-[11px] text-green-100"
+            />
+          </div>
+          {canViewMoney && (
+            <div className="inline-flex items-baseline gap-1.5 rounded-xl bg-white/15 px-3 py-1 text-right">
+              <BiText
+                k="wagePreview.totalWage"
+                layout="inline"
+                hiClassName="text-xs font-bold text-green-100"
+                enClassName="text-[11px] text-green-100"
+              />
+              <span data-testid="running-total-wage" className="text-lg font-black tabular-nums text-white">
+                {formatRupees(totalWagePaise)}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -474,6 +567,14 @@ export default function BulkBrickSheet({
             const qtyNum = parseInt(qtyStr || '0', 10) || 0;
             const isActive = activeLabourId === p.id;
             const rowErr = rowErrors[p.id];
+            const wageType = p.wageType || 'per_thousand';
+            const { ratePaise, isOverridden } = getRowRateInfo(p);
+            const rowWagePaise =
+              canViewMoney && qtyNum > 0 && wageType === 'per_thousand' && ratePaise > 0
+                ? computePerThousandPaise(qtyNum, ratePaise)
+                : 0;
+            const missingPerThousandRate =
+              canViewMoney && wageType === 'per_thousand' && ratePaise <= 0;
             const jamadarName = p.agentId
               ? typeof p.agentId === 'object'
                 ? p.agentId.name
@@ -484,6 +585,7 @@ export default function BulkBrickSheet({
             return (
               <div
                 key={p.id}
+                data-testid={`worker-row-${p.id}`}
                 className={`rounded-2xl border bg-white p-4 shadow-sm transition-colors ${
                   rowErr
                     ? 'border-danger bg-red-50'
@@ -530,6 +632,38 @@ export default function BulkBrickSheet({
                   </button>
                 </div>
 
+                {canViewMoney && (
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F5F7F5] px-3 py-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5 text-muted">
+                      <span className="rounded-md bg-white px-2 py-0.5 font-bold text-ink border border-[#E5EAE6]">
+                        <BiText k={`labour.wageTypes.${wageType}`} layout="inline" hiClassName="text-[11px]" enClassName="text-[11px]" />
+                      </span>
+                      {missingPerThousandRate ? (
+                        <Link
+                          to={`/labour/${p.id}/edit`}
+                          className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-900 underline"
+                        >
+                          <BiText k="wagePreview.setRateInLedger" layout="inline" hiClassName="text-[11px]" enClassName="text-[11px]" />
+                        </Link>
+                      ) : (
+                        <span className="font-bold tabular-nums text-ink">
+                          {formatRupees(ratePaise)}{' '}
+                          <BiText k={getRateUnitKey(wageType)} layout="inline" hiClassName="text-[11px] font-medium text-muted" enClassName="text-[11px] font-medium text-muted" />
+                          {isOverridden ? ' *' : ''}
+                        </span>
+                      )}
+                    </div>
+                    {qtyNum > 0 && (
+                      <div className="flex items-baseline gap-1 font-extrabold tabular-nums text-forest">
+                        <BiText k="wagePreview.estimatedWage" layout="inline" hiClassName="text-[11px] text-muted" enClassName="text-[11px] text-muted" />
+                        <span data-testid={`worker-wage-${p.id}`} className="text-sm font-black text-forest">
+                          {formatRupees(rowWagePaise)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {rowErr && (
                   <div className="mt-2 rounded-lg bg-red-100 px-2.5 py-1.5 text-red-900">
                     {rowErr === keys.missingRateError ? (
@@ -541,7 +675,25 @@ export default function BulkBrickSheet({
                 )}
 
                 {isActive && (
-                  <div className="mt-3 border-t border-slate-200 pt-3">
+                  <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+                    {canViewMoney && wageType === 'per_thousand' && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5EAE6] bg-[#F5F7F5] px-3 py-2">
+                        <label htmlFor={`rate-override-${p.id}`} className="text-xs font-bold text-ink">
+                          <BiText k="wagePreview.overrideRate" layout="inline" hiClassName="text-xs" enClassName="text-[11px] text-muted" />
+                        </label>
+                        <input
+                          id={`rate-override-${p.id}`}
+                          type="text"
+                          inputMode="decimal"
+                          value={rateOverrides[p.id] || ''}
+                          onChange={(e) =>
+                            setRateOverrides((prev) => ({ ...prev, [p.id]: e.target.value }))
+                          }
+                          placeholder={p.defaultRatePaise ? paiseToRupees(p.defaultRatePaise) : '0'}
+                          className="w-28 rounded-lg border border-[#E5EAE6] bg-white px-2.5 py-1.5 text-right text-sm font-bold tabular-nums text-ink focus:border-forest focus:outline-none"
+                        />
+                      </div>
+                    )}
                     <NumericKeypad
                       value={qtyStr}
                       onChange={(val) =>

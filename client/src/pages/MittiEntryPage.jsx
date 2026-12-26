@@ -21,7 +21,7 @@ import {
 import kilnBg from '../assets/kiln-mitti-bg.jpg';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { rupeesToPaise } from '../utils/money';
+import { formatRupees, rupeesToPaise } from '../utils/money';
 import BiText from '../components/BiText';
 import NumericKeypad from '../components/NumericKeypad';
 import ConfirmActionModal from '../components/ConfirmActionModal';
@@ -89,6 +89,12 @@ export default function MittiEntryPage() {
   };
 
   const selectedSource = sources.find((s) => s.id === mittiSourceId);
+  let parsedCostPaise = 0;
+  try {
+    parsedCostPaise = canSetCost && costRupees.trim() ? rupeesToPaise(costRupees) : 0;
+  } catch {
+    parsedCostPaise = 0;
+  }
   const summaryHi = `${selectedSource?.name || ''} — ${quantity || '0'} ${t(`mitti.units.${unit}`, { lng: 'hi' })} ${t(`mitti.materials.${materialType}`, { lng: 'hi' })}`;
   const summaryEn = `${selectedSource?.name || ''} — ${quantity || '0'} ${t(`mitti.units.${unit}`, { lng: 'en' })} ${t(`mitti.materials.${materialType}`, { lng: 'en' })}`;
 
@@ -425,6 +431,15 @@ export default function MittiEntryPage() {
                   placeholder={t('mitti.costRupees')}
                   className="w-full rounded-xl border border-[#E5EAE6] bg-white px-3.5 py-2.5 text-base font-semibold text-ink placeholder:text-placeholder focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
                 />
+                {parsedCostPaise > 0 && (
+                  <div
+                    data-testid="mitti-cost-preview"
+                    className="mt-2 flex items-center justify-between rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-xs font-bold text-forest"
+                  >
+                    <BiText k="wagePreview.costPreview" layout="inline" hiClassName="text-xs" enClassName="text-[11px] text-muted" />
+                    <span className="text-sm font-black tabular-nums">{formatRupees(parsedCostPaise)}</span>
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -751,5 +751,17 @@
     "customRange": "अपनी तारीख चुनें",
     "customDate": "तारीख चुनें",
     "invalidRange": "शुरुआती तारीख अंतिम तारीख से बाद की नहीं हो सकती"
+  },
+  "wagePreview": {
+    "estimatedWage": "अनुमानित मज़दूरी",
+    "totalWage": "कुल मज़दूरी",
+    "workersWithEntries": "मज़दूर",
+    "rateUnitPer1000": "/ 1,000 ईंट",
+    "rateUnitDaily": "/ दिन",
+    "rateUnitMonthly": "/ माह",
+    "overrideRate": "दर बदलें (₹ / 1,000)",
+    "setRateInLedger": "लेबर प्रोफ़ाइल में दर सेट करें",
+    "costPreview": "लागत पूर्वावलोकन",
+    "workerProfileRate": "मज़दूर की तय दर"
   }
 }
