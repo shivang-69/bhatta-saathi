@@ -90,9 +90,22 @@ export function AuthProvider({ children }) {
     const onMustChangePin = () => {
       setUser((prev) => (prev ? { ...prev, mustChangePin: true } : prev));
     };
+    const onSessionExpired = () => {
+      clearStoredTokens();
+      resetMode();
+      setConnectionError(false);
+      setUser(null);
+      setActiveKiln(null);
+      setActiveRole(null);
+      setMemberships([]);
+    };
     window.addEventListener('bs:must-change-pin', onMustChangePin);
-    return () => window.removeEventListener('bs:must-change-pin', onMustChangePin);
-  }, []);
+    window.addEventListener('bs:session-expired', onSessionExpired);
+    return () => {
+      window.removeEventListener('bs:must-change-pin', onMustChangePin);
+      window.removeEventListener('bs:session-expired', onSessionExpired);
+    };
+  }, [resetMode]);
 
   const login = async (payload) => {
     const data = await apiRequest('/auth/login', {

@@ -221,6 +221,7 @@
     "next": "Next",
     "previous": "Previous",
     "pageOf": "Page {{page}} of {{totalPages}}",
+    "retry": "Retry",
     "back": "Back",
     "save": "Save",
     "all": "All",

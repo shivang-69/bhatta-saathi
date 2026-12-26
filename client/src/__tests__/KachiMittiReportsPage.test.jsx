@@ -66,4 +66,40 @@ describe('KachiMittiReportsPage redesign', () => {
     await waitFor(() => expect(screen.getByText('East Field')).toBeInTheDocument());
     expect(screen.getByText('₹ 1,500')).toBeInTheDocument();
   });
+
+  it('displays translated Retry label (never raw common.retry) and repeats the failed request on click', async () => {
+    let attempts = 0;
+    apiClient.apiRequest.mockImplementation((path) => {
+      if (path.startsWith('/reports/kachi-bharayee/daily')) {
+        attempts += 1;
+        if (attempts === 1) {
+          return Promise.reject(new Error('Temporary network error'));
+        }
+        return Promise.resolve({
+          summary: { totalBricks: 1200, totalWagePaise: 36000 },
+          byGher: [{ name: 'Gher 2', totalBricks: 1200, totalWagePaise: 36000 }],
+          byItem: [],
+          byLabour: [],
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <KachiMittiReportsPage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Temporary network error'));
+    expect(screen.queryByText('common.retry')).not.toBeInTheDocument();
+    const retryBtn = screen.getByRole('button', { name: /पुनः प्रयास करें|Retry/ });
+    expect(retryBtn).toBeInTheDocument();
+
+    fireEvent.click(retryBtn);
+    await waitFor(() => expect(screen.getByText('Gher 2')).toBeInTheDocument());
+    expect(attempts).toBe(2);
+  });
 });

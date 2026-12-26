@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { DisplayModeProvider } from '../context/DisplayModeContext';
 import { AuthProvider, useAuth } from '../context/AuthContext';
@@ -339,5 +339,125 @@ describe('AuthSession, in-memory tokens & service worker safety', () => {
     );
 
     await waitFor(() => expect(screen.getByTestId('reg-mode')).toHaveTextContent('closed'));
+  });
+
+  it('redirects to /login when an authenticated apiRequest gets 401 and silentRefresh is unauthorized, and retries cleanly when silentRefresh succeeds', async () => {
+    // Part 1: silentRefresh succeeds after 401 -> retries with new token and succeeds
+    setStoredTokens({ accessToken: 'expired-tok', csrfToken: 'csrf-1', kilnId: 'k1' });
+    let reportCalls = 0;
+    global.fetch = vi.fn(async (url, opts) => {
+      const u = String(url);
+      if (u.endsWith('/auth/refresh')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              accessToken: 'fresh-tok',
+              csrfToken: 'csrf-2',
+              user: { id: 'u1', name: 'Owner', displayMode: 'bilingual' },
+              activeKiln: { id: 'k1', name: 'Kiln' },
+              activeRole: 'owner',
+              memberships: [],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (u.includes('/reports/mitti/summary')) {
+        reportCalls += 1;
+        if (opts?.headers?.Authorization === 'Bearer fresh-tok') {
+          return new Response(JSON.stringify({ success: true, data: { rows: [] } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(
+          JSON.stringify({ success: false, error: { code: 'INVALID_TOKEN', message: 'Invalid or expired access token' } }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(JSON.stringify({ success: true, data: {} }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const refreshedData = await apiRequest('/reports/mitti/summary?from=2026-12-27&to=2026-12-27');
+    expect(refreshedData).toEqual({ rows: [] });
+    expect(reportCalls).toBe(2);
+
+    // Part 2: authenticated user in AuthContext hits 401 and silentRefresh returns 401 -> redirects to /login
+    global.fetch = vi.fn(async (url) => {
+      const u = String(url);
+      if (u.endsWith('/config/public')) {
+        return new Response(JSON.stringify({ success: true, data: { registrationMode: 'closed' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (u.endsWith('/auth/refresh')) {
+        // Initial restoreSession succeeds
+        if (global.fetch.mock.calls.filter((c) => String(c[0]).endsWith('/auth/refresh')).length === 1) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              data: {
+                accessToken: 'tok-init',
+                csrfToken: 'csrf-init',
+                user: { id: 'u1', name: 'Owner', displayMode: 'bilingual' },
+                activeKiln: { id: 'k1', name: 'Kiln' },
+                activeRole: 'owner',
+                memberships: [],
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        // Subsequent refresh fails with 401
+        return new Response(
+          JSON.stringify({ success: false, error: { code: 'INVALID_REFRESH_TOKEN', message: 'Invalid refresh token' } }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({ success: false, error: { code: 'UNAUTHORIZED', message: 'Authentication required' } }),
+        { status: 401, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    function TriggerReportCall() {
+      return (
+        <button
+          type="button"
+          onClick={() => apiRequest('/reports/kachi-bharayee/daily?date=2026-12-27').catch(() => {})}
+        >
+          Load Report
+        </button>
+      );
+    }
+
+    render(
+      <DisplayModeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/reports']}>
+            <Routes>
+              <Route path="/login" element={<div>Login Screen</div>} />
+              <Route
+                path="/reports"
+                element={
+                  <ProtectedRoute>
+                    <TriggerReportCall />
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </DisplayModeProvider>
+    );
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Load Report' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Load Report' }));
+    await waitFor(() => expect(screen.getByText('Login Screen')).toBeInTheDocument());
   });
 });

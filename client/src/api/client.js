@@ -172,6 +172,9 @@ export async function apiRequest(path, options = {}) {
       ({ res, data } = await rawRequest(path, { ...options, _retried: true }));
     } else if (refreshed.reason === 'unauthorized') {
       clearStoredTokens();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('bs:session-expired'));
+      }
     }
   }
 
@@ -206,6 +209,9 @@ export async function apiDownload(path) {
       res = await fetchFile();
     } else if (refreshed.reason === 'unauthorized') {
       clearStoredTokens();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('bs:session-expired'));
+      }
     }
   }
 
