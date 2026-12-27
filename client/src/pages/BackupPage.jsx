@@ -72,19 +72,23 @@ export default function BackupPage() {
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm14 bg-cream text-brick">
           <Database className="h-6 w-6" />
         </div>
-        <div className="min-w-0">
-          <BiText
-            k="backupPage.title"
-            className="block"
-            hiClassName="text-lg font-extrabold text-ink sm:text-xl"
-            enClassName="text-xs font-semibold text-muted"
-          />
-          <BiText
-            k="backupPage.subtitle"
-            className="block"
-            hiClassName="text-xs text-muted"
-            enClassName="text-[11px] text-placeholder"
-          />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="block">
+            <BiText
+              k="backupPage.title"
+              className="block"
+              hiClassName="text-lg font-extrabold text-ink sm:text-xl"
+              enClassName="text-xs font-semibold text-muted"
+            />
+          </h1>
+          <p className="block">
+            <BiText
+              k="backupPage.subtitle"
+              className="block"
+              hiClassName="text-xs text-muted"
+              enClassName="text-[11px] text-placeholder"
+            />
+          </p>
         </div>
       </div>
 

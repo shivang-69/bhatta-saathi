@@ -423,19 +423,23 @@ export default function HomePage() {
 
   const quickActionsSection = (
     <section className="rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
-      <div className="mb-4 space-y-1">
-        <BiText
-          k="home.quickActionsTitle"
-          className="block"
-          hiClassName="font-devanagari text-lg font-extrabold text-ink"
-          enClassName="text-xs font-medium text-muted"
-        />
-        <BiText
-          k="home.quickActionsSubtitle"
-          className="block"
-          hiClassName="text-xs text-muted"
-          enClassName="text-[11px] text-muted"
-        />
+      <div className="mb-4 flex flex-col gap-1">
+        <h2 className="block">
+          <BiText
+            k="home.quickActionsTitle"
+            className="block"
+            hiClassName="font-devanagari text-lg font-extrabold text-ink"
+            enClassName="text-xs font-medium text-muted"
+          />
+        </h2>
+        <p className="block">
+          <BiText
+            k="home.quickActionsSubtitle"
+            className="block"
+            hiClassName="text-xs text-muted"
+            enClassName="text-[11px] text-muted"
+          />
+        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -524,17 +528,23 @@ export default function HomePage() {
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber/15 text-amber">
               <Database className="h-5 w-5" />
             </div>
-            <div className="min-w-0">
-              <BiText
-                k="backupPage.reminderTitle"
-                hiClassName="text-sm font-extrabold text-ink"
-                enClassName="text-xs font-semibold text-muted"
-              />
-              <BiText
-                k="backupPage.reminderBody"
-                hiClassName="text-xs text-muted"
-                enClassName="text-[11px] text-placeholder"
-              />
+            <div className="flex min-w-0 flex-col gap-1">
+              <h3 className="block">
+                <BiText
+                  k="backupPage.reminderTitle"
+                  className="block"
+                  hiClassName="text-sm font-extrabold text-ink"
+                  enClassName="text-xs font-semibold text-muted"
+                />
+              </h3>
+              <p className="block">
+                <BiText
+                  k="backupPage.reminderBody"
+                  className="block"
+                  hiClassName="text-xs text-muted"
+                  enClassName="text-[11px] text-placeholder"
+                />
+              </p>
             </div>
           </div>
           <Link

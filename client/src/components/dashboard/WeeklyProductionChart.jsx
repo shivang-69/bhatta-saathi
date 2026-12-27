@@ -8,19 +8,23 @@ export default function WeeklyProductionChart({ days = [] }) {
   return (
     <div className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 shadow-sm">
       <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="space-y-1">
-          <BiText
-            k="home.weeklyProduction"
-            className="block"
-            hiClassName="font-devanagari text-base font-bold text-ink"
-            enClassName="text-xs font-medium text-muted"
-          />
-          <BiText
-            k="home.weeklyProductionSub"
-            className="block"
-            hiClassName="text-[11px] text-muted"
-            enClassName="text-[11px] text-muted"
-          />
+        <div className="flex flex-col gap-1">
+          <h3 className="block">
+            <BiText
+              k="home.weeklyProduction"
+              className="block"
+              hiClassName="font-devanagari text-base font-bold text-ink"
+              enClassName="text-xs font-medium text-muted"
+            />
+          </h3>
+          <p className="block">
+            <BiText
+              k="home.weeklyProductionSub"
+              className="block"
+              hiClassName="text-[11px] text-muted"
+              enClassName="text-[11px] text-muted"
+            />
+          </p>
         </div>
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
           <BarChart3 className="h-4 w-4" />

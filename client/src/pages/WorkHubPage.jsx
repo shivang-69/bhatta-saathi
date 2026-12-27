@@ -192,7 +192,7 @@ export default function WorkHubPage() {
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
             <Hammer className="h-5 w-5" />
           </div>
-          <div className="min-w-0 space-y-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <BiText
               k="workHub.title"
               className="block"
@@ -239,7 +239,7 @@ export default function WorkHubPage() {
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
             <Layers className="h-4 w-4" />
           </div>
-          <div className="space-y-1">
+          <div className="flex flex-col gap-1">
             <BiText
               k="workHub.entriesSection"
               className="block"
@@ -268,7 +268,7 @@ export default function WorkHubPage() {
                 >
                   <Icon className="h-5 w-5" />
                 </span>
-                <div className="min-w-0 space-y-0.5">
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <BiText
                     k={key}
                     className="block"
@@ -298,7 +298,7 @@ export default function WorkHubPage() {
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
                   <BarChart3 className="h-4 w-4" />
                 </div>
-                <div className="space-y-1">
+                <div className="flex flex-col gap-1">
                   <BiText
                     k="workHub.reportsSection"
                     className="block"
@@ -381,7 +381,7 @@ export default function WorkHubPage() {
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
                         <BarChart3 className="h-5 w-5" />
                       </span>
-                      <div className="min-w-0 space-y-0.5">
+                      <div className="flex min-w-0 flex-col gap-0.5">
                         <BiText
                           k={key}
                           className="block"
@@ -409,7 +409,7 @@ export default function WorkHubPage() {
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
                 <SlidersHorizontal className="h-4 w-4" />
               </div>
-              <div className="space-y-1">
+              <div className="flex flex-col gap-1">
                 <BiText
                   k="workHub.mastersSection"
                   className="block"
@@ -438,7 +438,7 @@ export default function WorkHubPage() {
                     >
                       <Icon className="h-5 w-5" />
                     </span>
-                    <div className="min-w-0 space-y-0.5">
+                    <div className="flex min-w-0 flex-col gap-0.5">
                       <BiText
                         k={key}
                         className="block"

@@ -180,7 +180,36 @@ describe('HomePage role-based layout', () => {
     );
 
     await waitFor(() => expect(screen.getByRole('region', { name: 'Backup reminder' })).toBeInTheDocument());
-    expect(screen.getByText(/No backup in the last 7 days/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: /No backup in the last 7 days/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Backup Now/i })).toHaveAttribute('href', '/settings/backup');
+  });
+
+  it('backup reminder renders heading and description as separate block elements in en mode', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      activeRole: 'owner',
+      user: { name: 'Bharat Sharma' },
+      activeKiln: { name: 'Bharat Brick Kiln', kilnType: 'BTK', location: 'Greater Noida' },
+    });
+    apiClient.apiRequest.mockImplementation((path) => {
+      if (path === '/backup/summary') return Promise.resolve({ needsBackupReminder: true });
+      if (path.includes('today-summary')) return Promise.resolve({ totalBricks: 0 });
+      return Promise.resolve({});
+    });
+
+    render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="en">
+          <HomePage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    const region = await waitFor(() => screen.getByRole('region', { name: 'Backup reminder' }));
+    const heading = screen.getByRole('heading', { level: 3, name: 'No backup in the last 7 days' });
+    expect(heading).toBeInTheDocument();
+    const desc = region.querySelector('p');
+    expect(desc).not.toBeNull();
+    expect(desc.textContent).toMatch(/Download a full ZIP/i);
+    expect(heading.textContent).not.toContain('Download');
   });
 });
