@@ -465,6 +465,7 @@ export default function BulkBrickSheet({
             {locations.length === 0 ? (
               <EmptyMasterHint
                 titleKey={keys.noLocations}
+                descriptionKey="emptyState.masterSetupDesc"
                 addTo={
                   labourType === 'pathera'
                     ? '/pather/masters'
@@ -494,7 +495,11 @@ export default function BulkBrickSheet({
               <BiText k="pather.productItem" layout="inline" hiClassName="text-sm font-bold text-ink" enClassName="text-xs text-muted" />
             </label>
             {items.length === 0 ? (
-              <EmptyMasterHint titleKey="pather.noItemsHint" addTo="/pather/masters" />
+              <EmptyMasterHint
+                titleKey="pather.noItemsHint"
+                descriptionKey="emptyState.masterSetupDesc"
+                addTo="/pather/masters"
+              />
             ) : (
               <select
                 value={productItemId}
@@ -553,7 +558,13 @@ export default function BulkBrickSheet({
       </div>
 
       {visibleWorkers.length === 0 ? (
-        <EmptyMasterHint titleKey={keys.noWorkers} addTo="/labour/new" />
+        <EmptyMasterHint
+          variant="worker"
+          titleKey={keys.noWorkers}
+          descriptionKey={keys.noWorkersDesc}
+          actionLabelKey="emptyState.addWorker"
+          addTo="/labour/new"
+        />
       ) : (
         <div
           className={

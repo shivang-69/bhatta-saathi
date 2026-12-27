@@ -18,6 +18,7 @@ export default function KachiBulkEntryPage() {
         locationLabel: 'kachi.gher',
         noLocations: 'kachi.noGhers',
         noWorkers: 'kachi.noWorkers',
+        noWorkersDesc: 'emptyState.kachiWorkersDesc',
         savedSuccess: 'kachi.savedSuccess',
         missingRateError: 'pather.missingRateRowError',
         duplicateWarning: 'kachi.duplicateWarning',

@@ -221,7 +221,7 @@ export default function SaleEntryPage() {
         <div className="space-y-3 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
           <BiText k="sales.selectParty" hiClassName="text-base font-extrabold text-slate-900" enClassName="text-[13px] text-slate-600" />
           {parties.length === 0 ? (
-            <EmptyMasterHint titleKey="parties.title" addTo="/parties" />
+            <EmptyMasterHint titleKey="parties.title" descriptionKey="emptyState.masterSetupDesc" addTo="/parties" />
           ) : (
             <div className="space-y-2">
               {parties.map((p) => (

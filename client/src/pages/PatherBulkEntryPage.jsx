@@ -18,6 +18,7 @@ export default function PatherBulkEntryPage() {
         locationLabel: 'pather.location',
         noLocations: 'pather.noLocations',
         noWorkers: 'pather.noPatheras',
+        noWorkersDesc: 'emptyState.patherWorkersDesc',
         savedSuccess: 'pather.savedSuccess',
         missingRateError: 'pather.missingRateRowError',
         duplicateWarning: 'pather.duplicateWarning',

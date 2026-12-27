@@ -224,7 +224,7 @@ export default function JalayeeEntryPage() {
             <span className="text-danger" aria-hidden="true">*</span>
           </label>
           {ghers.length === 0 ? (
-            <EmptyMasterHint titleKey="kachi.noGhers" addTo="/kachi/masters" />
+            <EmptyMasterHint titleKey="kachi.noGhers" descriptionKey="emptyState.masterSetupDesc" addTo="/kachi/masters" />
           ) : (
             <div className="relative">
               <select
@@ -252,7 +252,7 @@ export default function JalayeeEntryPage() {
             <span className="text-danger" aria-hidden="true">*</span>
           </div>
           {fuelTypes.length === 0 ? (
-            <EmptyMasterHint titleKey="jalayee.fuelType" addTo="/jalayee/masters" />
+            <EmptyMasterHint titleKey="jalayee.fuelType" descriptionKey="emptyState.masterSetupDesc" addTo="/jalayee/masters" />
           ) : (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {fuelTypes.map((ft) => {

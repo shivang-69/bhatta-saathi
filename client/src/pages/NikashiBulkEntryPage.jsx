@@ -24,6 +24,7 @@ export default function NikashiBulkEntryPage() {
         locationLabel: 'kachi.gher',
         noLocations: 'kachi.noGhers',
         noWorkers: 'nikashi.noWorkers',
+        noWorkersDesc: 'emptyState.nikashiWorkersDesc',
         savedSuccess: 'nikashi.savedSuccess',
         missingRateError: 'pather.missingRateRowError',
         duplicateWarning: 'nikashi.duplicateWarning',

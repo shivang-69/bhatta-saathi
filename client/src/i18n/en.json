@@ -342,7 +342,7 @@
   },
   "kachi": {
     "title": "Kachi Bharayee Entry",
-    "detailsHero": "Kacchi Bharai Details",
+    "detailsHero": "Kachi Bharayee Entry",
     "entriesTitle": "Kachi Bharayee List",
     "loadedToday": "Loaded today",
     "gher": "Gher / Chamber",
@@ -763,5 +763,13 @@
     "setRateInLedger": "Set rate in Labour profile",
     "costPreview": "Cost Preview",
     "workerProfileRate": "Worker Configured Rate"
+  },
+  "emptyState": {
+    "addWorker": "Add Worker",
+    "addItem": "Add Now",
+    "patherWorkersDesc": "Add active pathera workers in the Labour Ledger to start recording daily brick moulding.",
+    "kachiWorkersDesc": "Add active kachi bharayee workers in the Labour Ledger to record kiln loading entries.",
+    "nikashiWorkersDesc": "Add active nikashi workers in the Labour Ledger to record brick unloading entries.",
+    "masterSetupDesc": "Set up this master record first so it appears in the entry form."
   }
 }

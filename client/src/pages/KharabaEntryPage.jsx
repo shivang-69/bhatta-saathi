@@ -254,7 +254,7 @@ export default function KharabaEntryPage() {
             />
           </label>
           {items.length === 0 ? (
-            <EmptyMasterHint titleKey="pather.noItemsHint" addTo="/pather/masters" />
+            <EmptyMasterHint titleKey="pather.noItemsHint" descriptionKey="emptyState.masterSetupDesc" addTo="/pather/masters" />
           ) : (
             <select
               value={productItemId}

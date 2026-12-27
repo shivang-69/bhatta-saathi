@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DisplayModeProvider } from '../context/DisplayModeContext';
 import * as AuthContextModule from '../context/AuthContext';
 import PatherBulkEntryPage from '../pages/PatherBulkEntryPage';
+import KachiBulkEntryPage from '../pages/KachiBulkEntryPage';
 import SettingsPage from '../pages/SettingsPage';
 import * as apiClient from '../api/client';
 
@@ -20,7 +21,7 @@ describe('EmptyMasterHint role behavior & SettingsPage PIN reset', () => {
     vi.clearAllMocks();
   });
 
-  it('owner sees + Add links when masters/labours are empty', async () => {
+  it('owner sees clean Add Worker and Add Now links (no duplicate + or amber warning box) when masters/labours are empty', async () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({ activeRole: 'owner' });
     apiClient.apiRequest.mockImplementation(() => Promise.resolve({ locations: [], items: [], labours: [] }));
 
@@ -32,8 +33,33 @@ describe('EmptyMasterHint role behavior & SettingsPage PIN reset', () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => expect(screen.getAllByText('+ जोड़ें').length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(screen.getAllByText('अभी जोड़ें').length).toBeGreaterThanOrEqual(2));
+    const addWorkerLink = screen.getByRole('link', { name: /मज़दूर जोड़ें|Add Worker/ });
+    expect(addWorkerLink).toHaveAttribute('href', '/labour/new');
+    expect(addWorkerLink.textContent).not.toContain('+');
+    expect(screen.getByTestId('empty-state-worker').className).not.toContain('bg-amber-50');
     expect(screen.queryByText('मालिक से कहें कि जोड़ दें')).toBeNull();
+    expect(screen.getByRole('button', { name: /सेव करें|Save/ })).toBeDisabled();
+  });
+
+  it('KachiBulkEntryPage displays Kachi Bharayee Entry hero title and module-specific worker empty state', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({ activeRole: 'owner' });
+    apiClient.apiRequest.mockImplementation(() => Promise.resolve({ ghers: [], items: [], labours: [] }));
+
+    render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="bilingual">
+          <KachiBulkEntryPage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('No active kachi bharayee workers found')).toBeInTheDocument()
+    );
+    expect(screen.getByText('Kachi Bharayee Entry')).toBeInTheDocument();
+    expect(screen.getByText('कच्ची भराई एंट्री')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /मज़दूर जोड़ें|Add Worker/ })).toHaveAttribute('href', '/labour/new');
   });
 
   it('munshi sees Ask owner message with no Add button when masters/labours are empty', async () => {
@@ -51,7 +77,8 @@ describe('EmptyMasterHint role behavior & SettingsPage PIN reset', () => {
     await waitFor(() =>
       expect(screen.getAllByText('मालिक से कहें कि जोड़ दें').length).toBeGreaterThanOrEqual(2)
     );
-    expect(screen.queryByText('+ जोड़ें')).toBeNull();
+    expect(screen.queryByText('अभी जोड़ें')).toBeNull();
+    expect(screen.queryByText('मज़दूर जोड़ें')).toBeNull();
   });
 
   it('SettingsPage lets owner reset staff PIN with confirm modal and displays PIN once with privacy warning', async () => {

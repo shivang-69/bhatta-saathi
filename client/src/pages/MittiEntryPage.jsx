@@ -230,7 +230,7 @@ export default function MittiEntryPage() {
               </label>
 
               {sources.length === 0 ? (
-                <EmptyMasterHint titleKey="mitti.noSources" addTo="/kachi/masters" />
+                <EmptyMasterHint titleKey="mitti.noSources" descriptionKey="emptyState.masterSetupDesc" addTo="/kachi/masters" />
               ) : (
                 <div className="relative">
                   <select

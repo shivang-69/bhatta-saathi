@@ -54,7 +54,8 @@ describe('KachiBulkEntryPage & MittiEntryPage', () => {
     const hero = screen.getByTestId('pather-hero-banner');
     expect(hero.style.backgroundImage).toContain('kiln-kachi-bg');
     expect(hero.parentElement.style.backgroundImage).toBe('');
-    expect(screen.getByText('कच्ची भराई विवरण')).toBeInTheDocument();
+    expect(screen.getByText('कच्ची भराई एंट्री')).toBeInTheDocument();
+    expect(screen.getByText('Kachi Bharayee Entry')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Gopal' }));
     fireEvent.click(screen.getByRole('button', { name: '5' }));
