@@ -27,3 +27,25 @@
     min-height: 48px;
   }
 }
+
+.pill-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(23, 99, 61, 0.25) transparent;
+}
+
+.pill-scrollbar::-webkit-scrollbar {
+  height: 5px;
+}
+
+.pill-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pill-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(23, 99, 61, 0.22);
+  border-radius: 9999px;
+}
+
+.pill-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(23, 99, 61, 0.4);
+}

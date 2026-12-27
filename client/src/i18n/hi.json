@@ -291,7 +291,9 @@
       "wage_payment": "मज़दूरी भुगतान",
       "advance_return": "अग्रिम वापसी",
       "settlement": "हिसाब",
-      "pather_entry": "पाथर मजदूरी"
+      "pather_entry": "पाथर मजदूरी",
+      "kachi_bharayee_entry": "कच्ची भराई मजदूरी",
+      "nikashi_entry": "निकासी मजदूरी"
     }
   },
   "pather": {

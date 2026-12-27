@@ -68,16 +68,70 @@ describe('LabourListPage redesign & Give Advance modal', () => {
     fireEvent.change(dialog.querySelector('textarea'), { target: { value: 'Festival' } });
     fireEvent.submit(dialog.querySelector('form'));
 
-    await waitFor(() => {
-      expect(apiClient.apiRequest).toHaveBeenCalledWith(
-        '/advances',
-        expect.objectContaining({
-          method: 'POST',
-          body: expect.stringContaining('"amountPaise":50000'),
-        })
-      );
-    });
+    await waitFor(() => expect(apiClient.apiRequest).toHaveBeenCalledWith(
+      '/advances',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"amountPaise":50000'),
+      })
+    ));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('displays English search placeholder, positive absolute balances with clear labels, and styled horizontal filter scrollbar in en mode', async () => {
+    apiClient.apiRequest.mockImplementation((path) => {
+      if (path.startsWith('/kiln')) {
+        return Promise.resolve({ kiln: { settings: { advanceLimitPaise: 500000 } } });
+      }
+      if (path.startsWith('/labour')) {
+        return Promise.resolve({
+          labours: [
+            {
+              id: 'l1',
+              name: 'Kishan',
+              village: 'Bhind',
+              labourType: 'kachi_bharayee',
+              balancePaise: -100000,
+              isDefaulter: false,
+            },
+            {
+              id: 'l2',
+              name: 'Mohan',
+              village: 'Agra',
+              labourType: 'nikashi',
+              balancePaise: 50000,
+              isDefaulter: false,
+            },
+          ],
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    const { container } = render(
+      <MemoryRouter>
+        <DisplayModeProvider initialMode="en">
+          <LabourListPage />
+        </DisplayModeProvider>
+      </MemoryRouter>
+    );
+
+    const searchInput = screen.getByPlaceholderText('Search name, mobile or village');
+    expect(searchInput).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('नाम, मोबाइल या गाँव खोजें')).not.toBeInTheDocument();
+
+    const pillContainer = container.querySelector('.pill-scrollbar');
+    expect(pillContainer).toBeInTheDocument();
+    expect(pillContainer.className).toContain('overflow-x-auto');
+
+    await waitFor(() => expect(screen.getByText('Kishan')).toBeInTheDocument());
+
+    expect(screen.getByText('₹ 1,000')).toBeInTheDocument();
+    expect(screen.queryByText('-₹ 1,000')).not.toBeInTheDocument();
+    expect(screen.getByText('Wage Payable')).toBeInTheDocument();
+
+    expect(screen.getByText('₹ 500')).toBeInTheDocument();
+    expect(screen.getByText('Advance Outstanding')).toBeInTheDocument();
   });
 });

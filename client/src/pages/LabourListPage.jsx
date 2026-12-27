@@ -190,7 +190,7 @@ export default function LabourListPage() {
       </div>
 
       {/* Pill Filters */}
-      <div className="flex gap-2 overflow-x-auto pb-1 md:flex-wrap">
+      <div className="pill-scrollbar flex gap-2 overflow-x-auto pb-2 md:flex-wrap">
         {TYPES.map((type) => {
           const active = selectedType === type;
           return (
@@ -294,7 +294,7 @@ export default function LabourListPage() {
                           isDue ? 'text-[#BD4545]' : 'text-[#17633D]'
                         }`}
                       >
-                        {formatRupees(bal)}
+                        {formatRupees(Math.abs(bal))}
                       </div>
                       <BiText
                         k={bal > 0 ? 'labour.owesUs' : bal < 0 ? 'labour.weOwe' : 'labour.settled'}

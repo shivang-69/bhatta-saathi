@@ -239,8 +239,8 @@
     "noResults": "No labour found",
     "defaulterBadge": "Defaulter",
     "defaulterFilter": "Defaulters only",
-    "owesUs": "Advance due",
-    "weOwe": "Wage payable",
+    "owesUs": "Advance Outstanding",
+    "weOwe": "Wage Payable",
     "settled": "Settled",
     "giveAdvance": "Give Advance",
     "wagePayment": "Wage Payment",
@@ -291,7 +291,9 @@
       "wage_payment": "Wage Payment",
       "advance_return": "Advance Return",
       "settlement": "Settlement",
-      "pather_entry": "Pather Wage"
+      "pather_entry": "Pather Wage",
+      "kachi_bharayee_entry": "Kachi Bharayee Wage",
+      "nikashi_entry": "Nikashi Wage"
     }
   },
   "pather": {

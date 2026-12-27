@@ -150,7 +150,7 @@ export default function LabourDetailPage() {
           {typeof labour.balancePaise === 'number' && (
             <div className="text-right">
               <div className={`text-2xl font-black tabular-nums ${isDue ? 'text-red-800' : 'text-green-800'}`}>
-                {formatRupees(bal)}
+                {formatRupees(Math.abs(bal))}
               </div>
               <BiText
                 k={bal > 0 ? 'labour.owesUs' : bal < 0 ? 'labour.weOwe' : 'labour.settled'}
