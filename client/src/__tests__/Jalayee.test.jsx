@@ -126,6 +126,9 @@ describe('JalayeeEntryPage & JalayeeReportsPage', () => {
     expect(container.firstChild.style.backgroundImage).toBe('');
     expect(screen.getByText('जलाई व ईंधन रिपोर्ट')).toBeInTheDocument();
     expect(screen.getByText('Jalayee & Fuel Reports')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('By Gher / Chamber')).toBeInTheDocument());
+    expect(screen.getByText('घेर / चेंबर अनुसार')).toBeInTheDocument();
+    expect(screen.queryByText('Pather Location')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText('प्रति 1000 ईंट ईंधन'));
 

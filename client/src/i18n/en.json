@@ -447,6 +447,7 @@
     "wholeCycleNote": "Note: Date ranges must cover whole firing cycles for meaningful averages.",
     "bricksLoaded": "Bricks Loaded",
     "perThousand": "Per 1000 Bricks",
+    "byGherChamber": "By Gher / Chamber",
     "addFuelType": "Add Fuel Type",
     "seedDefaults": "Seed Default Fuels (Coal, Wood)",
     "completedWarning": "Attention: This gher already has a completed firing entry today",

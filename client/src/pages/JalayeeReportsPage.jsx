@@ -167,7 +167,7 @@ export default function JalayeeReportsPage() {
             <div className="mb-3 flex items-center gap-2">
               <MapPin className="h-4 w-4 text-[#17633D]" />
               <BiText
-                k="pather.location"
+                k="jalayee.byGherChamber"
                 layout="inline"
                 hiClassName="text-sm font-bold text-[#243129]"
                 enClassName="text-xs font-semibold text-[#68736C]"
