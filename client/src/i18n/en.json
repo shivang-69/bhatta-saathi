@@ -354,7 +354,8 @@
     "mastersTitle": "Ghers & Mitti Sources",
     "addGher": "Add Gher",
     "gherName": "Gher name (e.g., Gher 1)",
-    "byGher": "By Gher"
+    "byGher": "By Gher",
+    "byWorker": "By Bharayee Worker"
   },
   "mitti": {
     "title": "Mitti / Sand Entry",
@@ -399,7 +400,8 @@
     "chakkaName": "Chakka name (e.g., Chakka A)",
     "byChakka": "By Chakka",
     "byGrade": "By Grade",
-    "gradePercentage": "Grade Percentage"
+    "gradePercentage": "Grade Percentage",
+    "byWorker": "By Nikashi Worker"
   },
   "kharaba": {
     "title": "Kharaba (Wastage)",

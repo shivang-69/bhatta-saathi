@@ -73,6 +73,9 @@ describe('NikashiKharabaReportsPage redesign', () => {
     expect(screen.getByText('Nikashi & Kharaba Reports')).toBeInTheDocument();
 
     await waitFor(() => expect(screen.getByText('Chakka A')).toBeInTheDocument());
+    expect(screen.getByText('By Nikashi Worker')).toBeInTheDocument();
+    expect(screen.getByText('निकासी मज़दूर अनुसार')).toBeInTheDocument();
+    expect(screen.queryByText('By Pathera')).not.toBeInTheDocument();
     expect(screen.getAllByText('1,800').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('₹ 540').length).toBeGreaterThanOrEqual(1);
 

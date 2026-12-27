@@ -245,7 +245,7 @@ export default function NikashiKharabaReportsPage() {
                 {renderPanel('nikashi.byGrade', dailyData?.byGrade || [], (r) => `${r.nameHi || ''} / ${r.nameEn || ''}`, Layers)}
                 {renderPanel('kachi.byGher', dailyData?.byGher || [], (r) => r.name || '—', MapPin)}
                 {renderPanel('nikashi.byChakka', dailyData?.byChakka || [], (r) => r.name || '—', Disc)}
-                {renderPanel('pather.byLabour', dailyData?.byLabour || [], (r) => r.name || '—', Users)}
+                {renderPanel('nikashi.byWorker', dailyData?.byLabour || [], (r) => r.name || '—', Users)}
               </div>
             </>
           )}

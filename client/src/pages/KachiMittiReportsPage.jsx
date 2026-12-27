@@ -250,7 +250,7 @@ export default function KachiMittiReportsPage() {
                 {renderPanel('kachi.byGher', dailyData?.byGher || [], (r) => r.name || '—', MapPin)}
                 {renderPanel('pather.byItem', dailyData?.byItem || [], (r) => `${r.nameHi || ''} / ${r.nameEn || ''}`, Boxes)}
               </div>
-              {renderPanel('pather.byLabour', dailyData?.byLabour || [], (r) => r.name || '—', Users)}
+              {renderPanel('kachi.byWorker', dailyData?.byLabour || [], (r) => r.name || '—', Users)}
             </>
           )}
         </div>

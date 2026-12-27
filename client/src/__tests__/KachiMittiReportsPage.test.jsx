@@ -59,6 +59,9 @@ describe('KachiMittiReportsPage redesign', () => {
     expect(screen.getByText('Kachi & Mitti Reports')).toBeInTheDocument();
 
     await waitFor(() => expect(screen.getByText('Gher 1')).toBeInTheDocument());
+    expect(screen.getByText('By Bharayee Worker')).toBeInTheDocument();
+    expect(screen.getByText('भराई मज़दूर अनुसार')).toBeInTheDocument();
+    expect(screen.queryByText('By Pathera')).not.toBeInTheDocument();
     expect(screen.getAllByText('3,200').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('₹ 960').length).toBeGreaterThanOrEqual(1);
 
