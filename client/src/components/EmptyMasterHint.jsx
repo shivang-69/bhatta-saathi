@@ -20,28 +20,32 @@ export default function EmptyMasterHint({
   return (
     <div
       data-testid={`empty-state-${variant}`}
-      className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-[#E5EAE6] bg-[#F5F7F5]/90 px-5 py-7 text-center shadow-sm"
+      className="flex flex-col items-center gap-4 rounded-2xl border border-[#E5EAE6] bg-[#F5F7F5]/90 px-5 py-8 text-center shadow-sm"
     >
-      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#17633D]/10 text-[#17633D]">
-        <IconBadge className="h-6 w-6" />
+      <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-2xl bg-[#17633D]/10 text-[#17633D]">
+        <IconBadge className="h-7 w-7" />
       </div>
 
-      <div className="max-w-md space-y-1.5">
+      <div className="flex w-full flex-col items-center gap-2">
         {titleKey && (
-          <BiText
-            k={titleKey}
-            className="items-center"
-            hiClassName="text-base font-extrabold text-[#243129]"
-            enClassName="text-xs font-semibold text-[#68736C]"
-          />
+          <h3 className="block w-full text-lg font-semibold leading-snug text-[#243129]">
+            <BiText
+              k={titleKey}
+              className="items-center"
+              hiClassName="text-lg font-semibold leading-snug text-[#243129]"
+              enClassName="text-xs font-medium text-[#68736C]"
+            />
+          </h3>
         )}
         {descriptionKey && (
-          <BiText
-            k={descriptionKey}
-            className="items-center"
-            hiClassName="text-xs font-medium text-[#68736C]"
-            enClassName="text-[11px] text-[#68736C]"
-          />
+          <p className="block w-full max-w-sm text-sm leading-relaxed text-gray-500">
+            <BiText
+              k={descriptionKey}
+              className="items-center"
+              hiClassName="text-sm leading-relaxed text-gray-500"
+              enClassName="text-xs leading-relaxed text-gray-500"
+            />
+          </p>
         )}
       </div>
 
@@ -59,12 +63,14 @@ export default function EmptyMasterHint({
           />
         </Link>
       ) : (
-        <BiText
-          k="common.askOwnerToAdd"
-          className="items-center"
-          hiClassName="text-sm font-bold text-[#243129]"
-          enClassName="text-xs font-medium text-[#68736C]"
-        />
+        <p className="block w-full max-w-sm text-sm font-semibold text-[#243129]">
+          <BiText
+            k="common.askOwnerToAdd"
+            className="items-center"
+            hiClassName="text-sm font-bold text-[#243129]"
+            enClassName="text-xs font-medium text-[#68736C]"
+          />
+        </p>
       )}
     </div>
   );

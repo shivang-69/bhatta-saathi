@@ -55,8 +55,9 @@ describe('EmptyMasterHint role behavior & SettingsPage PIN reset', () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText('No active kachi bharayee workers found')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 3, name: /No Bharayee Workers Added/ })).toBeInTheDocument()
     );
+    expect(screen.getByText('Add a worker to start recording Kachi Bharayee entries.')).toBeInTheDocument();
     expect(screen.getByText('Kachi Bharayee Entry')).toBeInTheDocument();
     expect(screen.getByText('कच्ची भराई एंट्री')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /मज़दूर जोड़ें|Add Worker/ })).toHaveAttribute('href', '/labour/new');
